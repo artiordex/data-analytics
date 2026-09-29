@@ -172,11 +172,21 @@ from data_analytics.anomaly_triage import (
     MultivariateAnomalyEngine,
     generate_synthetic_transaction_stream,
 )
+from data_analytics.bayesian_ab import (
+    BayesianABEngine,
+    BayesianABResult,
+    BayesianVariantResult,
+    MultiArmBayesianResult,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 __all__ = [
     "DataLoader",
+    "BayesianABEngine",
+    "BayesianABResult",
+    "BayesianVariantResult",
+    "MultiArmBayesianResult",
     "MultivariateAnomalyEngine",
     "AnomalyRecord",
     "AnomalyTriageResult",
