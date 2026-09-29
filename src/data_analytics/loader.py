@@ -1,0 +1,137 @@
+"""Multi-Source Data Loader with Pandas, Polars, DuckDB, and Company NAS Integration."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any, Literal, Optional, Union
+
+import duckdb
+import pandas as pd
+import polars as pl
+
+from data_analytics.config import NAS_STORAGE_DIR, RAW_DATA_DIR, SAMPLES_DATA_DIR
+
+logger = logging.getLogger("data_analytics.loader")
+
+
+class DataLoader:
+    """Unified loader supporting Pandas, Polars, and DuckDB querying."""
+
+    @staticmethod
+    def read_csv(
+        file_path: Union[str, Path],
+        engine: Literal["pandas", "polars"] = "pandas",
+        **kwargs: Any,
+    ) -> Union[pd.DataFrame, pl.DataFrame]:
+        """Load a CSV file using either Pandas or Polars."""
+        p = Path(file_path)
+        if not p.exists():
+            raise FileNotFoundError(f"File not found: {p}")
+
+        if engine == "polars":
+            return pl.read_csv(p, **kwargs)
+        return pd.read_csv(p, **kwargs)
+
+    @staticmethod
+    def read_parquet(
+        file_path: Union[str, Path],
+        engine: Literal["pandas", "polars"] = "pandas",
+        **kwargs: Any,
+    ) -> Union[pd.DataFrame, pl.DataFrame]:
+        """Load a Parquet file using either Pandas or Polars."""
+        p = Path(file_path)
+        if not p.exists():
+            raise FileNotFoundError(f"File not found: {p}")
+
+        if engine == "polars":
+            return pl.read_parquet(p, **kwargs)
+        return pd.read_parquet(p, **kwargs)
+
+    @staticmethod
+    def read_excel(
+        file_path: Union[str, Path],
+        sheet_name: Union[str, int] = 0,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Load an Excel workbook sheet into a Pandas DataFrame."""
+        p = Path(file_path)
+        if not p.exists():
+            raise FileNotFoundError(f"File not found: {p}")
+        return pd.read_excel(p, sheet_name=sheet_name, **kwargs)
+
+    @staticmethod
+    def query_duckdb(
+        query: str,
+        tables: Optional[dict[str, Union[pd.DataFrame, pl.DataFrame]]] = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Execute a DuckDB SQL query directly over in-memory DataFrames or files."""
+        if tables:
+            con = duckdb.connect()
+            try:
+                for name, df in tables.items():
+                    con.register(name, df if isinstance(df, pd.DataFrame) else df.to_pandas())
+                return con.execute(query).df()
+            finally:
+                con.close()
+        return duckdb.sql(query).df()
+
+    @classmethod
+    def list_nas_files(cls, extension: Optional[str] = None) -> list[Path]:
+        """List files available in the company Internal-NAS storage."""
+        if not NAS_STORAGE_DIR.exists():
+            return []
+
+        pattern = f"**/*{extension}" if extension else "**/*"
+        files = [
+            f for f in NAS_STORAGE_DIR.glob(pattern)
+            if f.is_file() and not f.name.startswith(".") and ".meta" not in f.parts and ".backups" not in f.parts
+        ]
+        return sorted(files)
+
+    @classmethod
+    def load_from_nas(
+        cls,
+        relative_path: str,
+        engine: Literal["pandas", "polars"] = "pandas",
+    ) -> Union[pd.DataFrame, pl.DataFrame]:
+        """Load a dataset stored in the company Internal-NAS."""
+        full_path = (NAS_STORAGE_DIR / relative_path.lstrip("/")).resolve()
+        if not full_path.is_relative_to(NAS_STORAGE_DIR):
+            raise ValueError(f"Path traversal detected: {relative_path}")
+
+        suffix = full_path.suffix.lower()
+        if suffix in [".csv", ".tsv"]:
+            return cls.read_csv(full_path, engine=engine)
+        elif suffix in [".parquet", ".pq"]:
+            return cls.read_parquet(full_path, engine=engine)
+        elif suffix in [".xlsx", ".xls"]:
+            return cls.read_excel(full_path)
+        else:
+            raise ValueError(f"Unsupported file format: {suffix}")
+
+    @staticmethod
+    def dataset_overview(df: pd.DataFrame) -> dict[str, Any]:
+        """Return comprehensive metadata and health indicators for a DataFrame."""
+        total_rows = len(df)
+        total_cols = len(df.columns)
+        memory_mb = df.memory_usage(deep=True).sum() / (1024 * 1024)
+
+        col_stats = []
+        for col in df.columns:
+            n_null = df[col].isnull().sum()
+            col_stats.append({
+                "column": str(col),
+                "dtype": str(df[col].dtype),
+                "null_count": int(n_null),
+                "null_pct": round((n_null / total_rows) * 100.0, 2) if total_rows > 0 else 0.0,
+                "n_unique": int(df[col].nunique()),
+            })
+
+        return {
+            "total_rows": total_rows,
+            "total_columns": total_cols,
+            "memory_mb": round(memory_mb, 2),
+            "columns": col_stats,
+        }
