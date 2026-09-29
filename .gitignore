@@ -48,6 +48,10 @@ outputs/figures/*
 !outputs/figures/.gitkeep
 outputs/reports/*
 !outputs/reports/.gitkeep
+outputs/exports/*
+!outputs/exports/.gitkeep
+outputs/*.json
+outputs/*.duckdb
 
 # OS & Editors
 .DS_Store

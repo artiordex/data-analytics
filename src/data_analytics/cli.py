@@ -21,19 +21,24 @@ from data_analytics.clustering import CustomerClusteringEngine
 from data_analytics.clv_btyd import BTYDEngine
 from data_analytics.config import (
     FIGURES_DIR,
+    OUTPUTS_DIR,
     REPORTS_DIR,
     SAMPLES_DATA_DIR,
 )
 from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
 from data_analytics.drift import DataDriftDetector
+from data_analytics.exporter import DataExporter
 from data_analytics.forecasting import TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
+from data_analytics.pipeline import BatchAnalyticsPipeline
 from data_analytics.profiling import DataProfiler
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
 from data_analytics.semantic_layer import SemanticMetricsEngine
+from data_analytics.sequential_test import SequentialTestingEngine
 from data_analytics.survival import CustomerSurvivalAnalyzer
+from data_analytics.ts_econometrics import TimeSeriesEconometricsEngine
 from data_analytics.tuner import BayesianModelTuner
 from data_analytics.visualizer import Visualizer
 
@@ -651,6 +656,116 @@ def cmd_semantic(_: argparse.Namespace) -> None:
     print(f"  ✓ 연도별/월별 분할 Parquet 저장 완료: {lake_path}\n")
 
 
+def cmd_pipeline(_: argparse.Namespace) -> None:
+    """Run full automated batch data analytics pipeline."""
+    print("\n==================================================================")
+    print(" 🚀 End-to-End Automated Batch Analytics Pipeline")
+    print("==================================================================\n")
+    runner = BatchAnalyticsPipeline()
+    report = runner.run()
+
+    rows = []
+    for s in report.steps:
+        detail_str = ", ".join([f"{k}={v}" for k, v in list(s.details.items())[:2]])
+        rows.append([s.step_name, s.status, f"{s.duration_seconds:.3f}초", detail_str])
+
+    print(tabulate(rows, headers=["파이프라인 단계", "상태", "소요 시간", "핵심 결과"], tablefmt="pretty"))
+    status_icon = "✅ 성공 (All Steps Passed)" if report.success else "⚠️ 실패 또는 경고 발생"
+    print(f"\n  ✓ 파이프라인 실행 상태: {status_icon}")
+    print(f"  ✓ 총 소요 시간: {report.total_duration_seconds:.3f}초 | 실행 ID: {report.run_id}")
+    print(f"  ✓ 파이프라인 매니페스트 저장: outputs/pipeline_manifest.json\n")
+
+
+def cmd_sequential(_: argparse.Namespace) -> None:
+    """Run mSPRT sequential testing and Thompson Sampling MAB simulation."""
+    print("\n==================================================================")
+    print(" 🎲 Sequential Experimentation & Multi-Armed Bandit (MAB)")
+    print("==================================================================\n")
+    # 1. mSPRT simulation
+    np.random.seed(42)
+    c_stream = np.random.binomial(1, 0.05, 4000)
+    t_stream = np.random.binomial(1, 0.072, 4000)
+    sprt = SequentialTestingEngine.mixture_sprt(c_stream, t_stream, alpha=0.05)
+
+    print("[1/2] 혼합 순차 확률비 검정 (mSPRT - 피킹 방지 상시 유효 가설검정)")
+    print(f"  ✓ 관측 표본 수: {sprt.observed_steps:,}쌍")
+    print(f"  ✓ 검정 통계량 Lambda: {sprt.test_statistic_lambda:.4f} (임계값: {sprt.boundary_threshold:.1f})")
+    print(f"  ✓ 상시 유효 P-value: {sprt.always_valid_p_value:.5f} (처치군 전환율 리프트: {sprt.treatment_lift*100:+.2f}%p)")
+    print(f"  ✓ 의사결정: {sprt.decision}\n")
+
+    print("[2/2] 톰슨 샘플링 (Thompson Sampling) 멀티암드 밴딧 시뮬레이션 (5,000회)")
+    true_arms = {"안A(기존)": 0.040, "안B(신규문구)": 0.045, "안C(원클릭결제)": 0.082}
+    mab = SequentialTestingEngine.simulate_thompson_sampling(true_arms, n_rounds=5000)
+
+    arm_rows = []
+    for state in mab.arm_states:
+        alloc_pct = (state.trials / mab.total_rounds) * 100.0
+        arm_rows.append([
+            state.arm_name,
+            f"{state.trials:,}회 ({alloc_pct:.1f}%)",
+            f"{state.successes:,}건",
+            f"{state.conversion_rate*100:.2f}%",
+            f"Beta({state.posterior_alpha:.0f}, {state.posterior_beta:.0f})",
+        ])
+    print(tabulate(arm_rows, headers=["실험 대안(Arm)", "트래픽 동적 할당", "전환 성공", "관측 전환율", "베이지안 사후분포"], tablefmt="pretty"))
+    print(f"\n  ✓ 최적 대안 자동 확정: '{mab.winning_arm}' (누적 후회 최소화: {mab.cumulative_regret:.1f})\n")
+
+
+def cmd_timeseries(_: argparse.Namespace) -> None:
+    """Run stationarity ADF test, Granger causality, and auto-ARIMA forecast."""
+    print("\n==================================================================")
+    print(" 📉 Time-Series Econometrics: Stationarity, Granger Causality & ARIMA")
+    print("==================================================================\n")
+    mrr_df = SemanticMetricsEngine.query_mrr_decomposition()
+
+    print("[1/3] 단위근 및 시계열 정상성 검정 (ADF & KPSS Tests)")
+    stat_res = TimeSeriesEconometricsEngine.test_stationarity(mrr_df["total_mrr"], "Total_MRR")
+    print(f"  ✓ ADF 검정 통계량: {stat_res.adf_statistic:.4f} (p-value: {stat_res.adf_p_value:.4f})")
+    print(f"  ✓ KPSS 검정 통계량: {stat_res.kpss_statistic:.4f} (p-value: {stat_res.kpss_p_value:.4f})")
+    print(f"  ✓ 진단 결론: {stat_res.conclusion}\n")
+
+    print("[2/3] 그랜저 인과관계 검정 (Granger Causality Test)")
+    granger = TimeSeriesEconometricsEngine.test_granger_causality(
+        mrr_df["new_mrr"], mrr_df["total_mrr"], cause_name="New_MRR_유입", effect_name="Total_MRR_총매출"
+    )
+    lag_rows = [[f"Lag {k}", f"{v:.4f}", "유의미함 (p < 0.05)" if v < 0.05 else "유의하지 않음"] for k, v in granger.lag_p_values.items()]
+    print(tabulate(lag_rows, headers=["시차 (Lag)", "p-value", "판정"], tablefmt="pretty"))
+    print(f"  ✓ {granger.summary_text}\n")
+
+    print("[3/3] 최적 ARIMA(p, d, q) 모형 자동 탐색 및 향후 3개월 예측")
+    arima_res = TimeSeriesEconometricsEngine.fit_auto_arima(mrr_df["total_mrr"], forecast_steps=3)
+    print(f"  ✓ 최적 선택 차수: ARIMA{arima_res.best_order} (AIC={arima_res.aic:.1f}, BIC={arima_res.bic:.1f})")
+    print("  ✓ 향후 3개월 점예측 및 95% 신뢰구간:")
+    fc_rows = []
+    for i, (pt, lo, hi) in enumerate(zip(arima_res.forecast_points, arima_res.forecast_ci_lower, arima_res.forecast_ci_upper), start=1):
+        fc_rows.append([f"+{i}개월 후", f"{pt:,.0f}원", f"[{lo:,.0f}원, {hi:,.0f}원]"])
+    print(tabulate(fc_rows, headers=["예측 시점", "예상 MRR", "95% 신뢰구간"], tablefmt="pretty"))
+    print()
+
+
+def cmd_export(_: argparse.Namespace) -> None:
+    """Export datasets to Parquet, Arrow IPC, JSONL, Gzip CSV, and DuckDB store."""
+    print("\n==================================================================")
+    print(" 📦 Multi-Format Data Lake Export & Interoperability Engine")
+    print("==================================================================\n")
+    tx = DataLoader.load_sample_transactions()
+    rfm = RFMAnalyzer.calculate_rfm(tx)
+
+    print(f"[*] Serializing transactions ({len(tx):,} rows) across standard open formats...")
+    res = DataExporter.export_all_formats(tx, "transactions_export")
+
+    rows = []
+    for fmt, p in res.items():
+        size_kb = p.stat().st_size / 1024.0
+        rows.append([fmt, p.name, f"{size_kb:.1f} KB", str(p.relative_to(OUTPUTS_DIR.parent))])
+    print(tabulate(rows, headers=["포맷 (Format)", "파일명", "파일 크기", "상대 경로"], tablefmt="pretty"))
+
+    db_path = DataExporter.export_to_duckdb_file({"transactions": tx, "rfm_segments": rfm})
+    db_size_kb = db_path.stat().st_size / 1024.0
+    print(f"\n  ✓ 임베디드 DuckDB 데이터베이스 파일 저장 완료: {db_path.name} ({db_size_kb:.1f} KB)")
+    print("  ✓ Parquet, Feather(Arrow IPC), JSONL, Gzip CSV 4대 표준 포맷 즉시 연계 가능\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -753,6 +868,22 @@ def main() -> None:
     # 20. DuckDB Semantic Metrics Layer & Partitioned Lake
     p_sem = subparsers.add_parser("semantic", help="Run DuckDB semantic metrics layer (MRR, unit economics, partitioning)")
     p_sem.set_defaults(func=cmd_semantic)
+
+    # 21. End-to-End Batch Pipeline Orchestrator
+    p_pipe = subparsers.add_parser("pipeline", help="Run automated end-to-end data analytics batch pipeline")
+    p_pipe.set_defaults(func=cmd_pipeline)
+
+    # 22. Sequential Experimentation & Multi-Armed Bandit
+    p_seq = subparsers.add_parser("sequential", help="Run mSPRT peeking-safe A/B testing & Thompson Sampling MAB")
+    p_seq.set_defaults(func=cmd_sequential)
+
+    # 23. Econometric Time-Series Analysis (ADF, Granger, Auto-ARIMA)
+    p_ts = subparsers.add_parser("timeseries", help="Run stationarity testing, Granger causality, and Auto-ARIMA")
+    p_ts.set_defaults(func=cmd_timeseries)
+
+    # 24. Multi-Format Data Lake Exporter (Parquet, Arrow, JSONL, DuckDB)
+    p_exp = subparsers.add_parser("export", help="Export analytics datasets to Parquet, Arrow IPC, JSONL, DuckDB")
+    p_exp.set_defaults(func=cmd_export)
 
     args = parser.parse_args()
     if not args.command:

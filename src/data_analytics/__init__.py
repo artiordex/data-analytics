@@ -2,6 +2,10 @@
 
 Core modules:
 - DataLoader: Fast multi-format loading with Pandas, Polars, DuckDB, and NAS integration
+- BatchAnalyticsPipeline: Automated batch pipeline orchestrator
+- SequentialTestingEngine: mSPRT sequential A/B testing and Thompson Sampling MAB
+- TimeSeriesEconometricsEngine: ADF/KPSS unit root testing, Granger causality, and auto-ARIMA
+- DataExporter: Parquet, Arrow IPC, JSONL, Gzip CSV, and DuckDB multi-format export
 - CausalInferenceEngine: Difference-in-Differences (DiD) and Propensity Score Matching (PSM)
 - BTYDEngine: BG/NBD and Gamma-Gamma non-contractual customer lifetime value models
 - MultiTouchAttributionEngine: Markov Chain removal effects and heuristic attribution models
@@ -74,25 +78,55 @@ from data_analytics.drift import (
     DatasetDriftSummary,
     FeatureDriftReport,
 )
+from data_analytics.exporter import DataExporter
 from data_analytics.forecasting import ForecastResult, TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
+from data_analytics.pipeline import (
+    BatchAnalyticsPipeline,
+    PipelineRunReport,
+    PipelineStepResult,
+)
 from data_analytics.profiling import DataProfiler, ProfileReport
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
 from data_analytics.semantic_layer import SemanticMetricsEngine, UnitEconomicsResult
+from data_analytics.sequential_test import (
+    BanditArmState,
+    BanditSimulationResult,
+    MSPRTResult,
+    SequentialTestingEngine,
+)
 from data_analytics.survival import (
     CohortComparisonResult,
     CoxHazardResult,
     CustomerSurvivalAnalyzer,
     SurvivalKMResult,
 )
+from data_analytics.ts_econometrics import (
+    AutoARIMAResult,
+    GrangerCausalityResult,
+    StationarityTestResult,
+    TimeSeriesEconometricsEngine,
+)
 from data_analytics.tuner import BayesianModelTuner, TuningResult
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
     "DataLoader",
+    "BatchAnalyticsPipeline",
+    "PipelineRunReport",
+    "PipelineStepResult",
+    "SequentialTestingEngine",
+    "MSPRTResult",
+    "BanditSimulationResult",
+    "BanditArmState",
+    "TimeSeriesEconometricsEngine",
+    "StationarityTestResult",
+    "GrangerCausalityResult",
+    "AutoARIMAResult",
+    "DataExporter",
     "CausalInferenceEngine",
     "DiDResult",
     "PSMResult",
