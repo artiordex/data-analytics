@@ -184,9 +184,16 @@ from data_analytics.price_elasticity import (
     PriceElasticityResult,
     generate_saas_pricing_dataset,
 )
+from data_analytics.funnel_analytics import (
+    FunnelAnalyticsEngine,
+    FunnelReport,
+    FunnelStep,
+    generate_synthetic_saas_funnel_events,
+    event_log_to_funnel_counts,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
