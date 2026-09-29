@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 import numpy as np
@@ -42,7 +42,7 @@ class RFMAnalyzer:
 
         if reference_date is None:
             # Use max transaction date + 1 day as the analysis reference
-            ref_dt = temp[date_col].max() + pd.Timedelta(days=1)
+            ref_dt = pd.to_datetime(temp[date_col].max()) + timedelta(days=1)
         else:
             ref_dt = pd.to_datetime(reference_date)
 

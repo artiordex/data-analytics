@@ -49,6 +49,9 @@ outputs/figures/*
 outputs/reports/*
 !outputs/reports/.gitkeep
 
-# OS
+# OS & Editors
 .DS_Store
 Thumbs.db
+.vscode/
+*.code-snippets
+

@@ -11,18 +11,24 @@ import pandas as pd
 from tabulate import tabulate
 
 from data_analytics.ab_test import ABTestingEngine
+from data_analytics.accelerator import NumbaMonteCarloEngine
+from data_analytics.advanced_stats import AdvancedStatisticalAnalyzer
+from data_analytics.boosting_model import BoostingAnalyticsEngine
 from data_analytics.churn_model import ChurnPredictor
 from data_analytics.config import (
     FIGURES_DIR,
     REPORTS_DIR,
     SAMPLES_DATA_DIR,
 )
+from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
 from data_analytics.forecasting import TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
 from data_analytics.profiling import DataProfiler
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
+from data_analytics.survival import CustomerSurvivalAnalyzer
+from data_analytics.tuner import BayesianModelTuner
 from data_analytics.visualizer import Visualizer
 
 
@@ -286,6 +292,177 @@ def cmd_query(args: argparse.Namespace) -> None:
     print()
 
 
+def cmd_survival(_: argparse.Namespace) -> None:
+    """Run Kaplan-Meier survival curves, cohort log-rank tests, and Cox Proportional Hazards regression."""
+    print("\n==================================================================")
+    print(" ⏳ Customer Survival Analysis & Hazard Regression (Lifelines)")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    surv_df = CustomerSurvivalAnalyzer.prepare_duration_data(users, tx)
+
+    print(f"[*] Analyzing {len(surv_df):,} customers with right-censoring...")
+    km_res = CustomerSurvivalAnalyzer.fit_kaplan_meier(surv_df)
+
+    print("\n[전체 고객 잔존율 생존 함수 (Kaplan-Meier Milestones)]")
+    rows = []
+    for day, info in sorted(km_res.summary_milestones.items()):
+        rows.append([f"{day}일 차", f"{info['retention_rate_pct']:.1f}%", f"[{info['ci_lower_95']*100:.1f}%, {info['ci_upper_95']*100:.1f}%]"])
+    print(tabulate(rows, headers=["경과 기간", "잔존 확률(Retention)", "95% 신뢰구간"], tablefmt="pretty"))
+    print(f"  ✓ 고객 중간 생존 기간(Median Lifespan): {km_res.median_survival_days if km_res.median_survival_days else '365일 초과'}일")
+    print(f"  ✓ 관측 이탈(Event=1): {km_res.observed_churn_events:,}명 | 활성 잔존(Censored=0): {km_res.censored_samples:,}명\n")
+
+    print("[유입 채널별 생존 곡선 비교 (Log-Rank Test)]")
+    cohort_res = CustomerSurvivalAnalyzer.compare_cohorts(surv_df, cohort_col="channel")
+    c_rows = []
+    for grp, r90 in cohort_res.group_90d_retention.items():
+        med = cohort_res.group_medians.get(grp)
+        c_rows.append([grp, f"{med:.0f}일" if med else ">365일", f"{r90:.1f}%"])
+    print(tabulate(c_rows, headers=["유입 채널(Cohort)", "중앙 생존 기간", "90일차 잔존율"], tablefmt="pretty"))
+    sig_str = "통계적으로 유의미한 차이 존재" if cohort_res.is_statistically_significant else "채널 간 유의미한 생존율 차이 없음"
+    print(f"  ✓ Log-Rank p-value: {cohort_res.logrank_test_p_value:.4f} ({sig_str})\n")
+
+    print("[콕스 비례위험 회귀분석 (Cox Proportional Hazards Regression)]")
+    cox_res = CustomerSurvivalAnalyzer.fit_cox_hazard(surv_df, covariate_cols=["channel", "total_spend"])
+    print(f"  ✓ Model Concordance Index (C-Index): {cox_res.concordance_index:.4f} (변별력 양호)")
+    print("  ✓ 핵심 이탈 위험 동인 해석:")
+    for ins in cox_res.insights:
+        print(f"    • {ins}")
+    print()
+
+
+def cmd_boost(_: argparse.Namespace) -> None:
+    """Benchmark LightGBM vs XGBoost for churn classification and CLV prediction."""
+    print("\n==================================================================")
+    print(" ⚡ Gradient Boosting Analytics: LightGBM vs XGBoost")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    df = ChurnPredictor.prepare_features(tx, users)
+    feature_cols = ["total_spend", "transaction_count", "avg_ticket_size", "tenure_days", "payment_frequency_ratio"]
+    X = df[feature_cols]
+    y = df["is_churned"]
+
+    print("[1/2] 고객 이탈 예측 벤치마크 (불균형 데이터 가중치 적용)")
+    comp_df = BoostingAnalyticsEngine.compare_models(X, y)
+    print(tabulate(comp_df, headers="keys", tablefmt="pretty", showindex=False))
+
+    print("\n[2/2] 고객 생애 가치(CLV) 매출 예측 회귀 모델 (LightGBM)")
+    clv_target = df["total_spend"]
+    clv_features = df[["transaction_count", "avg_ticket_size", "tenure_days", "payment_frequency_ratio"]]
+    clv_res = BoostingAnalyticsEngine.train_clv_regressor(clv_features, clv_target, algorithm="lightgbm")
+    print(f"  ✓ RMSE: {clv_res.rmse:,.0f}원 | MAE: {clv_res.mae:,.0f}원 | R² Score: {clv_res.r2:.4f} | MAPE: {clv_res.mape:.1f}%")
+    print("\n  [CLV 기여도 피처 중요도 (Feature Importance %)]")
+    imp_rows = [[k, f"{v:.1f}%"] for k, v in list(clv_res.feature_importances.items())]
+    print(tabulate(imp_rows, headers=["피처", "기여도"], tablefmt="pretty"))
+    print()
+
+
+def cmd_tune(args: argparse.Namespace) -> None:
+    """Run Optuna Bayesian hyperparameter optimization."""
+    print("\n==================================================================")
+    print(f" 🎯 Optuna Bayesian Hyperparameter Tuning ({args.algorithm.upper()})")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    df = ChurnPredictor.prepare_features(tx, users)
+    feature_cols = ["total_spend", "transaction_count", "avg_ticket_size", "tenure_days", "payment_frequency_ratio"]
+    X = df[feature_cols]
+    y = df["is_churned"]
+
+    print(f"[*] Running {args.trials} Bayesian trials with 3-Fold Stratified Cross-Validation...")
+    res = BayesianModelTuner.tune_churn_classifier(X, y, algorithm=args.algorithm, n_trials=args.trials)
+    print(f"\n  ✓ 최적 교차검증 점수 ({res.target_metric}): {res.best_score:.4f}")
+    print("  ✓ 최적 탐색 하이퍼파라미터 조합:")
+    param_rows = [[k, v if not isinstance(v, float) else f"{v:.6f}"] for k, v in res.best_params.items()]
+    print(tabulate(param_rows, headers=["파라미터", "최적 설정값"], tablefmt="pretty"))
+    print()
+
+
+def cmd_bayes(_: argparse.Namespace) -> None:
+    """Run Bayesian hypothesis testing, Two-Way ANOVA, and partial correlation."""
+    print("\n==================================================================")
+    print(" 🔬 Scientific Behavioral Statistics & Bayesian Testing (Pingouin)")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    merged = pd.merge(tx, users, on="user_id", how="inner")
+
+    print("[1/3] 베이지안 A/B 가설 검정 (Bayes Factor BF10)")
+    seo_spend = merged[merged["channel"] == "SEO 검색"]["amount"].dropna()
+    ads_spend = merged[merged["channel"] == "유료 광고(SNS)"]["amount"].dropna()
+    bf_res = AdvancedStatisticalAnalyzer.bayesian_ttest(seo_spend, ads_spend)
+    print(f"  ✓ t-stat: {bf_res.t_stat:.4f} | p-value: {bf_res.p_value:.4f} | Cohen's d: {bf_res.cohen_d:.4f}")
+    print(f"  ✓ 베이즈 인자(BF10): {bf_res.bf10:.4f}")
+    print(f"  ✓ 해석: {bf_res.evidence_interpretation}")
+
+    print("\n[2/3] 이원 분산분석 (Two-Way Factorial ANOVA & Interaction Effects)")
+    anova_res = AdvancedStatisticalAnalyzer.two_way_anova(merged, dv="amount", factor_a="channel", factor_b="initial_plan")
+    for ins in anova_res.insights:
+        print(f"  • {ins}")
+
+    print("\n[3/3] 편상관분석 (Partial Correlation Controlling Confounders)")
+    user_agg = tx.groupby("user_id").agg(total_spend=("amount", "sum"), tx_count=("amount", "count")).reset_index()
+    users_with_spend = pd.merge(users, user_agg, on="user_id", how="left").fillna(0)
+    users_with_spend["signup_date"] = pd.to_datetime(users_with_spend["signup_date"])
+    ref_dt = users_with_spend["signup_date"].max()
+    users_with_spend["tenure_days"] = (ref_dt - users_with_spend["signup_date"]).dt.days
+
+    pcorr = AdvancedStatisticalAnalyzer.partial_correlation(users_with_spend, x="tx_count", y="total_spend", covariates="tenure_days")
+    print(f"  ✓ {pcorr.interpretation}")
+    print()
+
+
+def cmd_monte_carlo(args: argparse.Namespace) -> None:
+    """Run Numba JIT accelerated Monte Carlo revenue simulation and VaR risk calculation."""
+    print("\n==================================================================")
+    print(" ⚡ Numba JIT Monte Carlo Financial Acceleration & Risk Engine")
+    print("==================================================================\n")
+    print(f"[*] Simulating {args.sims:,} stochastic 12-month business revenue paths...")
+    res = NumbaMonteCarloEngine.simulate_revenue_risk(
+        current_mrr=args.mrr,
+        monthly_churn_rate=0.04,
+        churn_volatility=0.015,
+        monthly_growth_rate=0.06,
+        growth_volatility=0.03,
+        n_simulations=args.sims,
+    )
+
+    print(f"\n  ✓ 연산 완료 속도 (Numba JIT): {res.execution_time_ms:.2f} ms ({args.sims:,}회 시뮬레이션)")
+    print(f"  ✓ 12개월 기대 연매출(ARR Mean): {res.mean_projected_arr:,.0f}원")
+    print(f"  ✓ 95% 신뢰수준 최대 하방위험(VaR 95%): {res.var_95:,.0f}원")
+    print(f"  ✓ 극단적 하방위험 평균손실(CVaR 95%): {res.cvar_95:,.0f}원\n")
+
+    print("[분위수별 연간 매출 시나리오 분포]")
+    p_rows = [[k, f"{v:,.0f}원"] for k, v in res.percentiles.items()]
+    print(tabulate(p_rows, headers=["시나리오 분위수", "예상 연간 매출(ARR)"], tablefmt="pretty"))
+
+    print("\n[개별 고객 생애가치(CLV) 확률적 5만회 시뮬레이션]")
+    clv_res = NumbaMonteCarloEngine.simulate_clv_distribution(avg_monthly_arpu=89000, monthly_retention_rate=0.96, n_simulations=50000)
+    print(f"  ✓ 연산 속도: {clv_res.execution_time_ms:.2f} ms")
+    print(f"  ✓ 평균 CLV: {clv_res.mean_clv:,.0f}원 | 중간값: {clv_res.median_clv:,.0f}원 | 하위 10%: {clv_res.p10_clv:,.0f}원 | 상위 10%: {clv_res.p90_clv:,.0f}원\n")
+
+
+def cmd_validate(_: argparse.Namespace) -> None:
+    """Validate sample datasets against Pandera data contracts."""
+    print("\n==================================================================")
+    print(" 🛡️  Pandera Data Contracts Validation")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    funnel = DataLoader.load_sample_funnel()
+
+    v_users = validate_users_df(users)
+    print(f"  ✓ User Signups Dataset: {len(v_users):,} rows validated successfully against UserSignupModel.")
+
+    v_tx = validate_transactions_df(tx)
+    print(f"  ✓ Transactions Dataset: {len(v_tx):,} rows validated successfully against TransactionModel.")
+
+    v_funnel = validate_funnel_df(funnel)
+    print(f"  ✓ Funnel Events Dataset: {len(v_funnel):,} rows validated successfully against FunnelEventModel.")
+    print("\n  All data contracts passed verification with 0 schema violations.\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -336,6 +513,34 @@ def main() -> None:
     p_query.add_argument("sql", help="SQL query string")
     p_query.add_argument("--limit", "-l", type=int, default=20, help="Row limit for terminal output")
     p_query.set_defaults(func=cmd_query)
+
+    # 9. Survival Analysis (Lifelines)
+    p_surv = subparsers.add_parser("survival", help="Run Kaplan-Meier retention curves & Cox Proportional Hazards regression")
+    p_surv.set_defaults(func=cmd_survival)
+
+    # 10. Gradient Boosting Benchmark (LightGBM & XGBoost)
+    p_boost = subparsers.add_parser("boost", help="Benchmark LightGBM vs XGBoost for churn & CLV regression")
+    p_boost.set_defaults(func=cmd_boost)
+
+    # 11. Optuna Bayesian Hyperparameter Tuning
+    p_tune = subparsers.add_parser("tune", help="Run Optuna Bayesian hyperparameter optimization")
+    p_tune.add_argument("--algorithm", "-a", choices=["lightgbm", "xgboost"], default="lightgbm", help="ML algorithm")
+    p_tune.add_argument("--trials", "-t", type=int, default=15, help="Number of Bayesian trials (default: 15)")
+    p_tune.set_defaults(func=cmd_tune)
+
+    # 12. Advanced Behavioral Statistics & Bayesian Testing (Pingouin)
+    p_bayes = subparsers.add_parser("bayes", help="Run Bayesian t-test (BF10), Two-Way ANOVA, and partial correlation")
+    p_bayes.set_defaults(func=cmd_bayes)
+
+    # 13. Numba Monte Carlo Financial Acceleration
+    p_mc = subparsers.add_parser("monte-carlo", help="Run Numba JIT 100k Monte Carlo revenue risk simulation (VaR / CVaR)")
+    p_mc.add_argument("--sims", "-s", type=int, default=100000, help="Simulation paths (default: 100,000)")
+    p_mc.add_argument("--mrr", "-m", type=float, default=20000000.0, help="Current baseline MRR in KRW")
+    p_mc.set_defaults(func=cmd_monte_carlo)
+
+    # 14. Pandera Data Contracts Validation
+    p_val = subparsers.add_parser("validate", help="Validate datasets against Pandera runtime data contracts")
+    p_val.set_defaults(func=cmd_validate)
 
     args = parser.parse_args()
     if not args.command:

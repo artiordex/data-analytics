@@ -1,19 +1,34 @@
-"""Data Analytics Package (Pure Data Analysis & Machine Learning).
+"""Data Analytics Package (Pure High-Performance Data Analysis & Machine Learning).
 
 Core modules:
 - DataLoader: Fast multi-format loading with Pandas, Polars, DuckDB, and NAS integration
-- MetricsCalculator: Startup MRR, cohort retention, and conversion funnel analytics
+- CustomerSurvivalAnalyzer: Kaplan-Meier retention curves and Cox Proportional Hazards regression (Lifelines)
+- BoostingAnalyticsEngine: LightGBM and XGBoost for CLV regression and imbalanced churn prediction
+- BayesianModelTuner: Optuna Bayesian TPE hyperparameter optimization with stratified CV
+- AdvancedStatisticalAnalyzer: Pingouin Bayesian hypothesis testing (BF10), Two-Way ANOVA, and partial correlation
+- NumbaMonteCarloEngine: JIT-compiled 100k-iteration financial path & Value-at-Risk (VaR / CVaR) simulation
 - RFMAnalyzer: Customer RFM scoring, segmentation, and lifetime value insights
 - ABTestingEngine: Hypothesis testing, conversion rate lift, and sample size power calculator
-- ChurnPredictor: Machine learning customer churn risk scoring and behavioral driver ranking
+- ChurnPredictor: Random forest customer churn risk scoring and behavioral driver ranking
 - TimeSeriesForecaster: Statistical time-series decomposition and Holt-Winters forecasting
 - DataProfiler: Statistical distribution health, skewness, and multivariate anomaly detection
-- Visualizer: Seaborn and Matplotlib visualization with Korean font support
-- ReportGenerator: Automated executive Markdown & HTML business reports
+- DataContracts: Pandera runtime schema validation contracts
 """
 
 from data_analytics.ab_test import ABTestingEngine, ABTestResult
-from data_analytics.churn_model import ChurnPredictor, ChurnModelEvaluation
+from data_analytics.accelerator import MonteCarloCLVResult, MonteCarloRiskResult, NumbaMonteCarloEngine
+from data_analytics.advanced_stats import (
+    AdvancedStatisticalAnalyzer,
+    BayesianTestResult,
+    PartialCorrResult,
+    TwoWayAnovaResult,
+)
+from data_analytics.boosting_model import (
+    BoostingAnalyticsEngine,
+    ChurnBoostingResult,
+    CLVRegressionResult,
+)
+from data_analytics.churn_model import ChurnModelEvaluation, ChurnPredictor
 from data_analytics.config import (
     CURRENT_FONT,
     DATA_DIR,
@@ -25,17 +40,48 @@ from data_analytics.config import (
     SAMPLES_DATA_DIR,
     setup_korean_font,
 )
+from data_analytics.contracts import (
+    FunnelEventModel,
+    TransactionModel,
+    UserSignupModel,
+    validate_funnel_df,
+    validate_transactions_df,
+    validate_users_df,
+)
 from data_analytics.forecasting import ForecastResult, TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
 from data_analytics.profiling import DataProfiler, ProfileReport
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
+from data_analytics.survival import (
+    CohortComparisonResult,
+    CoxHazardResult,
+    CustomerSurvivalAnalyzer,
+    SurvivalKMResult,
+)
+from data_analytics.tuner import BayesianModelTuner, TuningResult
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "DataLoader",
+    "CustomerSurvivalAnalyzer",
+    "SurvivalKMResult",
+    "CoxHazardResult",
+    "CohortComparisonResult",
+    "BoostingAnalyticsEngine",
+    "CLVRegressionResult",
+    "ChurnBoostingResult",
+    "BayesianModelTuner",
+    "TuningResult",
+    "AdvancedStatisticalAnalyzer",
+    "BayesianTestResult",
+    "TwoWayAnovaResult",
+    "PartialCorrResult",
+    "NumbaMonteCarloEngine",
+    "MonteCarloRiskResult",
+    "MonteCarloCLVResult",
     "MetricsCalculator",
     "RFMAnalyzer",
     "ABTestingEngine",
@@ -48,6 +94,12 @@ __all__ = [
     "ProfileReport",
     "Visualizer",
     "ReportGenerator",
+    "UserSignupModel",
+    "TransactionModel",
+    "FunnelEventModel",
+    "validate_users_df",
+    "validate_transactions_df",
+    "validate_funnel_df",
     "setup_korean_font",
     "CURRENT_FONT",
     "DATA_DIR",

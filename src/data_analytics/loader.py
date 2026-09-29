@@ -78,6 +78,37 @@ class DataLoader:
         return duckdb.sql(query).df()
 
     @classmethod
+    def load_sample_users(cls, engine: Literal["pandas", "polars"] = "pandas") -> Union[pd.DataFrame, pl.DataFrame]:
+        """Convenience loader for the sample user signups dataset."""
+        parquet_path = SAMPLES_DATA_DIR / "user_signups.parquet"
+        csv_path = SAMPLES_DATA_DIR / "user_signups.csv"
+        target = parquet_path if parquet_path.exists() else csv_path
+        if not target.exists():
+            from data_analytics.generator import generate_datasets
+            generate_datasets()
+        return cls.read_parquet(parquet_path, engine=engine) if parquet_path.exists() else cls.read_csv(csv_path, engine=engine)
+
+    @classmethod
+    def load_sample_transactions(cls, engine: Literal["pandas", "polars"] = "pandas") -> Union[pd.DataFrame, pl.DataFrame]:
+        """Convenience loader for the sample transactions dataset."""
+        parquet_path = SAMPLES_DATA_DIR / "transactions.parquet"
+        csv_path = SAMPLES_DATA_DIR / "transactions.csv"
+        target = parquet_path if parquet_path.exists() else csv_path
+        if not target.exists():
+            from data_analytics.generator import generate_datasets
+            generate_datasets()
+        return cls.read_parquet(parquet_path, engine=engine) if parquet_path.exists() else cls.read_csv(csv_path, engine=engine)
+
+    @classmethod
+    def load_sample_funnel(cls, engine: Literal["pandas", "polars"] = "pandas") -> Union[pd.DataFrame, pl.DataFrame]:
+        """Convenience loader for the sample funnel events dataset."""
+        csv_path = SAMPLES_DATA_DIR / "funnel_events.csv"
+        if not csv_path.exists():
+            from data_analytics.generator import generate_datasets
+            generate_datasets()
+        return cls.read_csv(csv_path, engine=engine)
+
+    @classmethod
     def list_nas_files(cls, extension: Optional[str] = None) -> list[Path]:
         """List files available in the company Internal-NAS storage."""
         if not NAS_STORAGE_DIR.exists():
