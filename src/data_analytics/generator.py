@@ -115,3 +115,51 @@ def generate_datasets() -> None:
     print(f"  ✓ Created {funnel_csv.name} ({len(funnel_df)} funnel events)")
 
     print("[*] Sample datasets successfully generated in data/samples/!\n")
+
+
+def generate_high_volume_event_stream(
+    n_events: int = 50000,
+    output_path: Optional[Path] = None,
+    random_state: int = 42,
+) -> Path:
+    """Generates realistic high-frequency telemetry & clickstream event logs in columnar Parquet."""
+    import numpy as np
+
+    np.random.seed(random_state)
+    out_file = output_path or (SAMPLES_DATA_DIR / "clickstream_events.parquet")
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+
+    n_users = max(100, n_events // 25)
+    n_sessions = max(500, n_events // 8)
+
+    user_ids = [f"USR_{np.random.randint(1, n_users):05d}" for _ in range(n_events)]
+    session_ids = [f"SES_{np.random.randint(1, n_sessions):06d}" for _ in range(n_events)]
+
+    event_types = ["page_view", "search", "view_item", "add_to_cart", "checkout_start", "payment_success", "payment_failed"]
+    event_weights = [0.45, 0.20, 0.18, 0.08, 0.04, 0.04, 0.01]
+    chosen_events = np.random.choice(event_types, size=n_events, p=event_weights)
+
+    devices = ["iOS", "Android", "Web_Desktop", "Web_Mobile"]
+    device_weights = [0.38, 0.32, 0.22, 0.08]
+    chosen_devices = np.random.choice(devices, size=n_events, p=device_weights)
+
+    latencies = np.random.lognormal(mean=3.8, sigma=0.5, size=n_events).round(1)  # ms
+    status_codes = np.random.choice([200, 201, 400, 404, 500], size=n_events, p=[0.94, 0.03, 0.01, 0.015, 0.005])
+
+    base_time = pd.Timestamp("2025-01-01 00:00:00")
+    seconds = np.random.randint(0, 90 * 24 * 3600, size=n_events)
+    timestamps = base_time + pd.to_timedelta(seconds, unit="s")
+
+    df = pd.DataFrame({
+        "event_id": [f"EVT_{i:08d}" for i in range(1, n_events + 1)],
+        "timestamp": timestamps,
+        "user_id": user_ids,
+        "session_id": session_ids,
+        "event_type": chosen_events,
+        "device": chosen_devices,
+        "latency_ms": latencies,
+        "status_code": status_codes,
+    }).sort_values("timestamp").reset_index(drop=True)
+
+    df.to_parquet(out_file, index=False, compression="snappy")
+    return out_file

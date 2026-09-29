@@ -109,12 +109,39 @@ from data_analytics.ts_econometrics import (
     StationarityTestResult,
     TimeSeriesEconometricsEngine,
 )
+from data_analytics.benchmark import EngineBenchmarkResult, OLAPBenchmarkSuite
+from data_analytics.executive_brief import ExecutiveBriefEngine, ExecutiveKPISnapshot
+from data_analytics.feature_store import FeatureStoreEngine, FeatureViewMeta
+from data_analytics.generator import generate_high_volume_event_stream
+from data_analytics.synthetic_control import (
+    ITSAResult,
+    SCMResult,
+    SyntheticControlEngine,
+)
 from data_analytics.tuner import BayesianModelTuner, TuningResult
+from data_analytics.uplift import (
+    UpliftDecileSummary,
+    UpliftEngine,
+    UpliftEvaluationResult,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 __all__ = [
     "DataLoader",
+    "UpliftEngine",
+    "UpliftEvaluationResult",
+    "UpliftDecileSummary",
+    "FeatureStoreEngine",
+    "FeatureViewMeta",
+    "SyntheticControlEngine",
+    "SCMResult",
+    "ITSAResult",
+    "ExecutiveBriefEngine",
+    "ExecutiveKPISnapshot",
+    "OLAPBenchmarkSuite",
+    "EngineBenchmarkResult",
+    "generate_high_volume_event_stream",
     "BatchAnalyticsPipeline",
     "PipelineRunReport",
     "PipelineStepResult",

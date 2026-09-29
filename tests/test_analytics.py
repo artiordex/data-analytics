@@ -114,3 +114,19 @@ def test_visualizer_and_report_generation(sample_transactions: pd.DataFrame, sam
         assert html_file.exists()
         assert "월간 반복 매출" in md_file.read_text(encoding="utf-8")
         assert "<html" in html_file.read_text(encoding="utf-8").lower()
+
+
+def test_high_volume_event_generator(tmp_path: Path) -> None:
+    from data_analytics.generator import generate_high_volume_event_stream
+
+    out_file = tmp_path / "test_events.parquet"
+    res_path = generate_high_volume_event_stream(n_events=1500, output_path=out_file)
+
+    assert res_path.exists()
+    df = pd.read_parquet(res_path)
+    assert len(df) == 1500
+    assert "latency_ms" in df.columns
+    assert "session_id" in df.columns
+    assert "device" in df.columns
+    assert "event_type" in df.columns
+

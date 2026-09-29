@@ -1,60 +1,62 @@
 # 📊 data-analytics (스타트업 고성능 순수 데이터 분석 & 계량경제학 플랫폼)
 
 > **Pandas, NumPy, Polars, DuckDB, Lifelines, LightGBM, XGBoost, Optuna, Pingouin, Numba, Pandera, Statsmodels, SciPy** 기반의  
-> 실리콘밸리 & 국내 유니콘 스타트업 수준 **인과추론(DiD, PSM), BTYD 계량경제학적 CLV, 순차 A/B 검정(mSPRT), 톰슨 샘플링 MAB, 마르코프 멀티터치 기여도(MTA), 데이터 드리프트(PSI), 비지도 행동 군집화, 시계열 계량경제학(그랜저 인과성/ARIMA), 몬테카를로 재무 리스크(VaR/CVaR), 배치 오케스트레이션 파이프라인, 멀티포맷 데이터 레이크 익스포터** 순수 데이터 분석 플랫폼
+> 실리콘밸리 & 국내 유니콘 스타트업 수준 **인과추론(DiD, PSM, SCM), 업리프트 모델링(HTE S/T/X-Learner), 시점 정합성 피처 스토어(ASOF Join), BTYD 계량경제 CLV, 순차 A/B 검정(mSPRT), 톰슨 샘플링 MAB, 마르코프 멀티터치 기여도(MTA), 데이터 드리프트(PSI), 시계열 계량경제학(그랜저 인과성/ARIMA), 몬테카를로 재무 리스크(VaR/CVaR), 경영진 의사결정 브리프, 고성능 OLAP 벤치마크, 배치 오케스트레이션 파이프라인, 멀티포맷 데이터 레이크** 순수 데이터 분석 플랫폼
 
 ---
 
 ## 🌟 주요 특징 및 기술 스택 (Technology Architecture)
 
 1. **인과추론 & 준실험 평가 (Causal Inference & Quasi-Experimentation)**:
-   - **이중차분법 (Difference-in-Differences, DiD)**: 신규 기능 배포, 가격 인상 등 무작위 통제 시험이 불가능한 상황에서 반사실적(Counterfactual) 기대치 및 순수 처치 효과($\beta_3$) OLS 회귀 추정
-   - **성향점수 매칭 (Propensity Score Matching, PSM)**: 로지스틱 회귀 성향점수 추정, Caliper 기반 1:1 최근접 이웃 매칭, 처치 집단 평균 효과(ATT), 표준화 평균 차이(SMD) 공변량 균형도 자동 검증
+   - **합성 대조군 기법 (Synthetic Control Method, SCM)**: 볼록 2차 최적화($w_j \ge 0, \sum w_j = 1$)로 비노출 대조군 지역/시장의 최적 가중합(Synthetic Seoul)을 합성하고, 공간적 위약(In-Space Placebo) 순열 검정으로 거시 정책/요금제 인상 효과 추정
+   - **분절 시계열 분석 (Interrupted Time Series Analysis, ITSA)**: 개입 전후 즉각적 수준 변동($\beta_2$)과 월간 추세 가속도($\beta_3$) OLS 회귀 분절 모델링
+   - **이중차분법 (Difference-in-Differences, DiD)**: 반사실적(Counterfactual) 기대치 및 순수 처치 효과($\beta_3$) 추정
+   - **성향점수 매칭 (Propensity Score Matching, PSM)**: Caliper 기반 1:1 최근접 이웃 매칭, ATT, 공변량 균형도(SMD) 자동 검증
 
-2. **BTYD 계량경제학적 CLV 모형 (Buy 'Til You Die Models)**:
-   - **BG/NBD (Beta-Geometric / Negative Binomial Distribution)**: 비계약 환경에서 고객의 구매 빈도($x$), 최근성($t_x$), 관측 기간($T$) 기반 고객 생존 확률($P(\text{Alive})$) 및 1년 기대 반복 구매 횟수 MLE 추정
-   - **Gamma-Gamma 지출 모형**: 거래당 평균 결제액의 이질성을 반영한 할인 현금흐름(DCF) 기반 개별 고객 1년/3년 예측 잔존 CLV 산출
+2. **업리프트 모델링 & 이질적 처치 효과 (HTE & Uplift Modeling)**:
+   - **S-Learner / T-Learner / X-Learner (Künzel et al. 2019)**: LightGBM 기반 불균형 처치 집단 반사실적 대체 효과(Imputed Counterfactuals) 추정
+   - **고객 코호트 4분면 세분화**:
+     - **Persuadables**: 마케팅 처치 시 전환율이 급증하는 핵심 타겟층
+     - **Sure Things**: 프로모션 없이도 자발 결제하는 고객 (판촉비 낭비 방지)
+     - **Lost Causes**: 프로모션과 무관하게 결제하지 않는 비전환 고객
+     - **Sleeping Dogs**: 프로모션 푸시 시 오히려 이탈하는 역효과 방지층
+   - **Qini Curve & AUUC**: 누적 순수 이득(Cumulative Qini Gain) 및 10분위수별 리프트 산출
 
-3. **순차 검정 & 멀티암드 밴딧 (Sequential Testing & Multi-Armed Bandit)**:
-   - **혼합 순차 확률비 검정 (Mixture SPRT)**: 연속 피킹(Continuous Peeking) 시 제1종 오류(Type I Error) 인플레이션을 수학적으로 차단하여 실험 중 실시간 조기 종료(Early Stopping) 의사결정 지원
-   - **베이지안 톰슨 샘플링 (Thompson Sampling MAB)**: Beta-Bernoulli 켤레 사전분포 기반 실시간 탐색-활용(Exploration-Exploitation) 트래픽 적응형 자동 라우팅 및 누적 후회(Regret) 최소화
+3. **시점 정합성 피처 스토어 (Point-in-Time Correct Feature Store)**:
+   - **DuckDB / Polars 벡터화 ASOF JOIN**: 비동기 스트리밍 피처 스냅샷(주간 활동량, 금융 신용점수 등)을 관측 시점($T$) 이전 최신값에만 정확히 매칭
+   - **스누핑 편향(Lookahead Bias) 및 라벨 누수(Data Leakage) 0건 보장**
 
-4. **시계열 계량경제학 & 선행성 분석 (Time-Series Econometrics & Granger Causality)**:
-   - **정상성 검정 (ADF & KPSS)**: 단위근(Unit Root) 검정과 추세 정상성 이중 검정을 통한 차분 필요성 진단
-   - **그랜저 인과성 (Granger Causality)**: 마케팅 지출/유입량이 매출/이탈에 미치는 통계적 선행 시차(Optimal Lag) F-검정
-   - **Auto-ARIMA 그리드 서치**: AIC/BIC 정보 기준 기반 최적 시차 $(p, d, q)$ 자동 탐색 및 95% 신뢰구간 외삽 예측
+4. **경영진 의사결정 전략 인텔리전스 브리프 (Executive Analytics Brief)**:
+   - Top-Line MRR, MoM 성장률, 순매출 유지율(NRR), Blended CAC, LTV/CAC 배수, CAC 회수 기간(Payback) 실시간 집계
+   - 95% 신뢰수준 월간 최대 예상 손실(VaR 95%), 데이터 드리프트, 마케팅 MTA 채널을 종합하여 경영진 액션 플랜 자동 도출
+   - `outputs/reports/EXECUTIVE_ANALYTICS_BRIEF.md` 발행
 
-5. **마케팅 멀티터치 기여도 분석 (Multi-Touch Attribution, MTA)**:
-   - **마르코프 연쇄 제거 효과 (Markov Chain Removal Effects)**: 고객 여정 상태 전이 확률 행렬을 구축하고, 특정 채널 제거 시 전체 전환 확률 감소율을 측정하여 채널별 실질 기여도 산출
-   - First-Touch, Last-Touch, Linear 대비 편향 제거된 실질 성과 및 중간 조력(Assist) 채널 발굴
+5. **초고속 OLAP 연산 벤치마크 (DuckDB vs Polars vs Pandas)**:
+   - 대용량(10만~100만 행) 다중 키 GroupBy 집계, 복합 술어 필터/스캔 처리량(Throughput: 최대 5,000만 rows/s) 및 메모리 레이턴시 정량 벤치마크
 
-6. **데이터 드리프트 & 품질 자동 감시 (Data Drift & Stability Monitor)**:
-   - **인구 안정성 지수 (Population Stability Index, PSI)**: 기준 데이터셋 대비 서빙 데이터셋의 분위수 분포 변화 추적 (PSI < 0.10 안정, 0.10~0.25 경미, >0.25 위험)
-   - **2표본 Kolmogorov-Smirnov (KS) 검정 & 카이제곱 적합도 검정**: 수치형 및 범주형 변수의 통계적 분포 왜곡 실시간 탐지
+6. **대용량 텔레메트리 & 클릭스트림 이벤트 생성기 (Telemetry Event Stream)**:
+   - 초당 수만 건의 비즈니스 이벤트(페이지 뷰, 장바구니, 결제 시도/실패, 에러 로그)를 Snappy Parquet로 생성
 
-7. **비지도 행동 군집화 & 잠재 요인 분해 (Customer Behavioral Clustering)**:
-   - **K-Means 실루엣 최적화**: Silhouette Score 기반 최적 군집 수($k$) 자동 선택 및 고객 페르소나 자동 라벨링
-   - **가우시안 혼합 모형 (GMM)**: BIC/AIC 기반 확률적(Soft) 다중 소속도 부여
-   - **주성분 분석 (PCA)**: 행동 피처 공간의 주성분 로딩값 및 설명 분산 비율 계산
+7. **BTYD 계량경제학적 CLV 모형 (Buy 'Til You Die Models)**:
+   - **BG/NBD**: 고객 생존 확률($P(\text{Alive})$) 및 1년 기대 반복 구매 횟수 MLE 추정
+   - **Gamma-Gamma**: 지출 모형 할인 현금흐름(DCF) 기반 개별 고객 미래 잔존 CLV 산출
 
-8. **DuckDB 시맨틱 메트릭스 레이어 & 데이터 레이크 (Semantic Metrics Layer)**:
-   - **MRR 세부 분해**: New MRR, Expansion MRR, Churned MRR, ARPU를 DuckDB 벡터화 SQL 윈도우 함수로 메모리 내 즉시 집계
-   - **SaaS 유닛 이코노믹스**: 실현 LTV, Blended CAC, LTV/CAC 배수, CAC 회수 기간(Payback Period) 산출
-   - **Hive 파티셔닝**: `data/processed/partitioned_transactions/year=YYYY/month=MM/` 구조로 Parquet 분할 저장
+8. **순차 검정 & 멀티암드 밴딧 (Sequential Testing & Multi-Armed Bandit)**:
+   - **혼합 순차 확률비 검정 (mSPRT)**: 연속 피킹(Continuous Peeking) 시 제1종 오류 통제 및 실시간 조기 종료 지원
+   - **베이지안 톰슨 샘플링 (Thompson Sampling MAB)**: Beta-Bernoulli 적응형 자동 트래픽 라우팅
 
-9. **엔드투엔드 배치 오케스트레이션 파이프라인 (Batch Analytics Pipeline)**:
-   - 수집(Ingest) ➜ 계약 검증(Contracts) ➜ 하이브 파티셔닝 ➜ 특징 공학 ➜ BTYD/이탈/군집 모델 스코어링 ➜ 드리프트 진단 ➜ JSON 실행 매니페스트(`pipeline_manifest.json`) 발행
+9. **시계열 계량경제학 & 선행성 분석 (Time-Series Econometrics & Granger Causality)**:
+   - **ADF & KPSS** 정상성 단위근 검정, **그랜저 인과성** 선행 시차 F-검정, **Auto-ARIMA** 최적 차수 탐색
 
-10. **표준 데이터 상호운용성 & 익스포터 (Multi-Format Lake Exporter)**:
-    - 표준 데이터 레이크 포맷: Snappy Parquet, Arrow IPC Feather(LZ4), JSONL, Gzip CSV 및 Embedded DuckDB 단일 파일 동시 직렬화
+10. **마케팅 멀티터치 기여도 분석 (Multi-Touch Attribution, MTA)**:
+    - **마르코프 연쇄 제거 효과 (Markov Chain Removal Effects)** 기반 고객 여정 전이 확률 행렬 산출
 
-11. **코어 고성능 통계 및 ML 엔진**:
-    - **`lifelines`**: 카플란-마이어(Kaplan-Meier) 고객 생존율 곡선, 로그-순위 검정, 콕스 비례위험(Cox PH) 회귀
-    - **`lightgbm` & `xgboost`**: 불균형 이탈 분류(ROC-AUC, PR-AUC, Brier) 및 CLV 회귀
-    - **`optuna`**: TPE 기반 층화 교차검증 베이지안 하이퍼파라미터 최적화
-    - **`pingouin`**: 베이즈 팩터($BF_{10}$) 가설 검정, Two-Way ANOVA, 편상관분석
-    - **`numba`**: JIT 컴파일 10만 회 몬테카를로 재무 리스크(VaR 95%, CVaR 95%) 35ms 초고속 시뮬레이션
-    - **`pandera`**: 런타임 데이터 계약(Data Contracts) 스키마 무결성 검증
+11. **데이터 드리프트 & 품질 자동 감시 (Data Drift & Stability Monitor)**:
+    - **PSI(인구 안정성 지수)**, **2표본 KS-Test**, **카이제곱 적합도 검정**
+
+12. **배치 오케스트레이션 & 멀티포맷 데이터 레이크**:
+    - `BatchAnalyticsPipeline`: 수집 ➔ 스키마 계약 ➔ 파티셔닝 ➔ 스코어링 ➔ 드리프트 ➔ 매니페스트
+    - `DataExporter`: Snappy Parquet, Arrow IPC Feather, JSONL, Gzip CSV, Embedded DuckDB
 
 ---
 
@@ -68,11 +70,17 @@ data-analytics/
 ├── data/
 │   ├── raw/                    # 원시 데이터셋
 │   ├── processed/              # 전처리된 Parquet 데이터 및 파티셔닝 레이크
+│   │   ├── feature_store/      # 피처 뷰 스냅샷 Parquet
 │   │   └── partitioned_transactions/year=YYYY/month=MM/
 │   └── samples/                # 샘플 비즈니스 데이터셋 (Parquet & CSV)
 ├── src/data_analytics/
-│   ├── __init__.py             # 패키지 공개 API 익스포트
+│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.6.0)
 │   ├── py.typed                # PEP 561 타입 마커
+│   ├── uplift.py               # HTE & 업리프트 모델링 (S/T/X-Learners, Qini, 코호트)
+│   ├── feature_store.py        # 시점 정합성 피처 스토어 (DuckDB ASOF Join)
+│   ├── synthetic_control.py    # 합성 대조군(SCM) 볼록 최적화 & 분절 시계열(ITSA)
+│   ├── executive_brief.py      # 경영진 전략 의사결정 브리프 생성기
+│   ├── benchmark.py            # OLAP 벤치마크 (DuckDB vs Polars vs Pandas)
 │   ├── causal.py               # 이중차분법(DiD) 및 성향점수 매칭(PSM)
 │   ├── clv_btyd.py             # BG/NBD 및 Gamma-Gamma 비계약 CLV 모델
 │   ├── sequential_test.py      # mSPRT 연속 피킹 순차 검정 및 톰슨 샘플링 MAB
@@ -89,6 +97,7 @@ data-analytics/
 │   ├── tuner.py                # Optuna 베이지안 하이퍼파라미터 튜닝
 │   ├── survival.py             # Lifelines 카플란-마이어 및 콕스 비례위험 회귀
 │   ├── contracts.py            # Pandera 데이터 계약 (Data Contracts)
+│   ├── generator.py            # 비즈니스 KPI 및 대용량 클릭스트림 이벤트 생성기
 │   ├── rfm.py                  # RFM 고객 세분화 및 LTV 기여도
 │   ├── ab_test.py              # A/B 가설 검정 및 검정력 계산기
 │   ├── churn_model.py          # Random Forest 이탈 예측
@@ -98,8 +107,13 @@ data-analytics/
 │   ├── loader.py               # Pandas, Polars, DuckDB, NAS 로더
 │   ├── visualizer.py           # Seaborn 차트 생성기
 │   ├── reports.py              # 리포트 생성기
-│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (24개 커맨드 완비)
+│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (30개 커맨드 완비)
 └── tests/
+    ├── test_uplift.py              # S/T/X-Learner 및 Qini 점수 단위 테스트
+    ├── test_feature_store.py       # 시점 정합성 ASOF Join 단위 테스트
+    ├── test_synthetic_control.py   # SCM 및 ITSA 단위 테스트
+    ├── test_executive_brief.py     # 경영진 브리프 단위 테스트
+    ├── test_benchmark.py           # OLAP 벤치마크 단위 테스트
     ├── test_causal.py              # DiD 및 PSM 인과추론 단위 테스트
     ├── test_btyd.py                # BTYD BG/NBD 및 Gamma-Gamma 단위 테스트
     ├── test_attribution.py         # 마르코프 기여도 단위 테스트
@@ -109,86 +123,104 @@ data-analytics/
     ├── test_orchestration_and_econometrics.py # 파이프라인, 순차검정, 시계열, 익스포터
     ├── test_advanced_algorithms.py # 생존분석, 부스팅, Optuna, Pingouin, Numba 테스트
     ├── test_pure_analytics.py      # RFM, AB Test, Churn, Forecast, Profiling 테스트
-    └── test_analytics.py           # 코어 메트릭스 및 리포트 테스트
+    └── test_analytics.py           # 코어 메트릭스 및 이벤트 생성기 테스트
 ```
 
 ---
 
-## 🛠️ 터미널 CLI 명령어 가이드 (24개 커맨드 완비)
+## 🛠️ 터미널 CLI 명령어 가이드 (30개 커맨드 완비)
 
 ```bash
 cd /home/kreverse/projects/data-analytics
 
-# 1. 인과추론 & 준실험 평가 (DiD & PSM)
+# 1. 경영진 의사결정 전략 인텔리전스 브리프
+uv run data-analytics brief
+
+# 2. 업리프트 모델링 & HTE 코호트 타겟팅 (S/T/X-Learner)
+uv run data-analytics uplift --meta-learner x-learner
+
+# 3. 시점 정합성 피처 스토어 ASOF 결합 (누수 0건)
+uv run data-analytics feature-store
+
+# 4. 합성 대조군(SCM) & 분절 시계열(ITSA) 거시 정책 평가
+uv run data-analytics synth-control
+
+# 5. 초고속 OLAP 엔진 성능 벤치마크 (DuckDB vs Polars vs Pandas)
+uv run data-analytics benchmark --rows 100000
+
+# 6. 대용량 클릭스트림 텔레메트리 이벤트 데이터 생성
+uv run data-analytics generate-events --count 50000
+
+# 7. 인과추론 & 준실험 평가 (DiD & PSM)
 uv run data-analytics causal
 
-# 2. BTYD 계량경제학적 고객 생애 가치 모델링 (BG/NBD & Gamma-Gamma)
+# 8. BTYD 계량경제학적 고객 생애 가치 모델링 (BG/NBD & Gamma-Gamma)
 uv run data-analytics btyd
 
-# 3. mSPRT 연속 피킹 순차 검정 & 베이지안 톰슨 샘플링 MAB
+# 9. mSPRT 연속 피킹 순차 검정 & 베이지안 톰슨 샘플링 MAB
 uv run data-analytics sequential
 
-# 4. 시계열 계량경제학 정상성 검정(ADF/KPSS) & 그랜저 인과성 & Auto-ARIMA
+# 10. 시계열 계량경제학 정상성 검정(ADF/KPSS) & 그랜저 인과성 & Auto-ARIMA
 uv run data-analytics timeseries
 
-# 5. 엔드투엔드 배치 데이터 파이프라인 오케스트레이션 실행
+# 11. 엔드투엔드 배치 데이터 파이프라인 오케스트레이션 실행
 uv run data-analytics pipeline
 
-# 6. 멀티포맷 데이터 레이크 직렬화 (Parquet, Arrow, JSONL, Gzip CSV, DuckDB)
+# 12. 멀티포맷 데이터 레이크 직렬화 (Parquet, Arrow, JSONL, Gzip CSV, DuckDB)
 uv run data-analytics export
 
-# 7. 마르코프 연쇄 멀티터치 마케팅 기여도 분석 (Removal Effects)
+# 13. 마르코프 연쇄 멀티터치 마케팅 기여도 분석 (Removal Effects)
 uv run data-analytics attribution
 
-# 8. 데이터 분포 드리프트 & 품질 감시 (PSI & KS-Test)
+# 14. 데이터 분포 드리프트 & 품질 감시 (PSI & KS-Test)
 uv run data-analytics drift
 
-# 9. 비지도 고객 행동 군집화 (K-Means & GMM & PCA)
+# 15. 비지도 고객 행동 군집화 (K-Means & GMM & PCA)
 uv run data-analytics cluster
 
-# 10. DuckDB 시맨틱 MRR 분해 & 유닛 이코노믹스 & 파티셔닝
+# 16. DuckDB 시맨틱 MRR 분해 & 유닛 이코노믹스 & 파티셔닝
 uv run data-analytics semantic
 
-# 11. 생존 분석 (카플란-마이어 잔존율 & 콕스 비례위험 회귀)
+# 17. 생존 분석 (카플란-마이어 잔존율 & 콕스 비례위험 회귀)
 uv run data-analytics survival
 
-# 12. 그래디언트 부스팅 모델 벤치마크 (LightGBM vs XGBoost)
+# 18. 그래디언트 부스팅 모델 벤치마크 (LightGBM vs XGBoost)
 uv run data-analytics boost
 
-# 13. Optuna 베이지안 하이퍼파라미터 자동 튜닝
+# 19. Optuna 베이지안 하이퍼파라미터 자동 튜닝
 uv run data-analytics tune --algorithm lightgbm --trials 15
 
-# 14. 과학적 행동 통계 & 베이지안 가설 검정 (BF10 & ANOVA)
+# 20. 과학적 행동 통계 & 베이지안 가설 검정 (BF10 & ANOVA)
 uv run data-analytics bayes
 
-# 15. Numba JIT 10만 회 몬테카를로 재무 리스크 (VaR / CVaR) 가속기
+# 21. Numba JIT 10만 회 몬테카를로 재무 리스크 (VaR / CVaR) 가속기
 uv run data-analytics monte-carlo --sims 100000 --mrr 20000000
 
-# 16. Pandera 데이터 계약 무결성 검증
+# 22. Pandera 데이터 계약 무결성 검증
 uv run data-analytics validate
 
-# 17. RFM 고객 세분화 및 등급별 전략 분석
+# 23. RFM 고객 세분화 및 등급별 전략 분석
 uv run data-analytics rfm
 
-# 18. A/B 테스트 검정력 및 표본 크기 계산
+# 24. A/B 테스트 검정력 및 표본 크기 계산
 uv run data-analytics ab-test --size-a 5000 --conv-a 250 --size-b 5000 --conv-b 320
 
-# 19. 고객 이탈 확률 머신러닝 모델 평가
+# 25. 고객 이탈 확률 머신러닝 모델 평가
 uv run data-analytics churn
 
-# 20. 시계열 매출 예측 (Holt-Winters)
+# 26. 시계열 매출 예측 (Holt-Winters)
 uv run data-analytics forecast --periods 30
 
-# 21. 고차원 다변량 데이터 프로파일링 및 이상치 탐지
+# 27. 고차원 다변량 데이터 프로파일링 및 이상치 탐지
 uv run data-analytics profile
 
-# 22. 기술 통계 및 분산 분석 요약
+# 28. 기술 통계 및 분산 분석 요약
 uv run data-analytics stats
 
-# 23. DuckDB 인메모리 OLAP SQL 즉시 실행
+# 29. DuckDB 인메모리 OLAP SQL 즉시 실행
 uv run data-analytics query "SELECT channel, count(*) as cnt, round(avg(total_spend), 0) as avg_spend FROM read_parquet('data/samples/transactions.parquet') GROUP BY channel ORDER BY avg_spend DESC"
 
-# 24. 통합 분석 데모 실행
+# 30. 통합 분석 데모 실행
 uv run data-analytics demo
 ```
 
@@ -197,11 +229,11 @@ uv run data-analytics demo
 ## 🧪 테스트 실행 및 검증 (Automated Testing)
 
 ```bash
-# data-analytics 패키지 단위 테스트 (31개)
+# data-analytics 패키지 단위 테스트 (44개)
 uv run pytest
 
-# 모노레포 전체 생태계 통합 테스트 (54개)
+# 모노레포 전체 생태계 통합 테스트 (67개)
 ./bin/prj test
 ```
-- **31개 단위 테스트** 전체가 7초 이내에 100% 통과합니다.
-- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **54개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
+- **44개 단위 테스트** 전체가 7초 이내에 100% 통과합니다.
+- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **67개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
