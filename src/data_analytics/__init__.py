@@ -2,6 +2,12 @@
 
 Core modules:
 - DataLoader: Fast multi-format loading with Pandas, Polars, DuckDB, and NAS integration
+- CausalInferenceEngine: Difference-in-Differences (DiD) and Propensity Score Matching (PSM)
+- BTYDEngine: BG/NBD and Gamma-Gamma non-contractual customer lifetime value models
+- MultiTouchAttributionEngine: Markov Chain removal effects and heuristic attribution models
+- DataDriftDetector: Population Stability Index (PSI) and distribution shift tracking
+- CustomerClusteringEngine: Automated K-Means, Silhouette scoring, GMM, and PCA
+- SemanticMetricsEngine: DuckDB vectorized MRR decomposition and unit economics
 - CustomerSurvivalAnalyzer: Kaplan-Meier retention curves and Cox Proportional Hazards regression (Lifelines)
 - BoostingAnalyticsEngine: LightGBM and XGBoost for CLV regression and imbalanced churn prediction
 - BayesianModelTuner: Optuna Bayesian TPE hyperparameter optimization with stratified CV
@@ -23,18 +29,33 @@ from data_analytics.advanced_stats import (
     PartialCorrResult,
     TwoWayAnovaResult,
 )
+from data_analytics.attribution import AttributionResult, MultiTouchAttributionEngine
 from data_analytics.boosting_model import (
     BoostingAnalyticsEngine,
     ChurnBoostingResult,
     CLVRegressionResult,
 )
+from data_analytics.causal import CausalInferenceEngine, DiDResult, PSMResult
 from data_analytics.churn_model import ChurnModelEvaluation, ChurnPredictor
+from data_analytics.clustering import (
+    ClusterProfile,
+    ClusteringResult,
+    CustomerClusteringEngine,
+)
+from data_analytics.clv_btyd import (
+    BGNBDParams,
+    BTYDEngine,
+    BTYDModelResult,
+    CustomerBTYDPrediction,
+    GammaGammaParams,
+)
 from data_analytics.config import (
     CURRENT_FONT,
     DATA_DIR,
     FIGURES_DIR,
     NAS_STORAGE_DIR,
     OUTPUTS_DIR,
+    PROCESSED_DATA_DIR,
     RAW_DATA_DIR,
     REPORTS_DIR,
     SAMPLES_DATA_DIR,
@@ -48,12 +69,18 @@ from data_analytics.contracts import (
     validate_transactions_df,
     validate_users_df,
 )
+from data_analytics.drift import (
+    DataDriftDetector,
+    DatasetDriftSummary,
+    FeatureDriftReport,
+)
 from data_analytics.forecasting import ForecastResult, TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
 from data_analytics.profiling import DataProfiler, ProfileReport
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
+from data_analytics.semantic_layer import SemanticMetricsEngine, UnitEconomicsResult
 from data_analytics.survival import (
     CohortComparisonResult,
     CoxHazardResult,
@@ -63,9 +90,27 @@ from data_analytics.survival import (
 from data_analytics.tuner import BayesianModelTuner, TuningResult
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "DataLoader",
+    "CausalInferenceEngine",
+    "DiDResult",
+    "PSMResult",
+    "BTYDEngine",
+    "BGNBDParams",
+    "GammaGammaParams",
+    "BTYDModelResult",
+    "CustomerBTYDPrediction",
+    "MultiTouchAttributionEngine",
+    "AttributionResult",
+    "DataDriftDetector",
+    "FeatureDriftReport",
+    "DatasetDriftSummary",
+    "CustomerClusteringEngine",
+    "ClusteringResult",
+    "ClusterProfile",
+    "SemanticMetricsEngine",
+    "UnitEconomicsResult",
     "CustomerSurvivalAnalyzer",
     "SurvivalKMResult",
     "CoxHazardResult",
@@ -104,6 +149,7 @@ __all__ = [
     "CURRENT_FONT",
     "DATA_DIR",
     "RAW_DATA_DIR",
+    "PROCESSED_DATA_DIR",
     "SAMPLES_DATA_DIR",
     "OUTPUTS_DIR",
     "FIGURES_DIR",

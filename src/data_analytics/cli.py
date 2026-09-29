@@ -13,20 +13,26 @@ from tabulate import tabulate
 from data_analytics.ab_test import ABTestingEngine
 from data_analytics.accelerator import NumbaMonteCarloEngine
 from data_analytics.advanced_stats import AdvancedStatisticalAnalyzer
+from data_analytics.attribution import MultiTouchAttributionEngine
 from data_analytics.boosting_model import BoostingAnalyticsEngine
+from data_analytics.causal import CausalInferenceEngine
 from data_analytics.churn_model import ChurnPredictor
+from data_analytics.clustering import CustomerClusteringEngine
+from data_analytics.clv_btyd import BTYDEngine
 from data_analytics.config import (
     FIGURES_DIR,
     REPORTS_DIR,
     SAMPLES_DATA_DIR,
 )
 from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
+from data_analytics.drift import DataDriftDetector
 from data_analytics.forecasting import TimeSeriesForecaster
 from data_analytics.loader import DataLoader
 from data_analytics.metrics import MetricsCalculator
 from data_analytics.profiling import DataProfiler
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
+from data_analytics.semantic_layer import SemanticMetricsEngine
 from data_analytics.survival import CustomerSurvivalAnalyzer
 from data_analytics.tuner import BayesianModelTuner
 from data_analytics.visualizer import Visualizer
@@ -463,6 +469,188 @@ def cmd_validate(_: argparse.Namespace) -> None:
     print("\n  All data contracts passed verification with 0 schema violations.\n")
 
 
+def cmd_causal(_: argparse.Namespace) -> None:
+    """Run Difference-in-Differences and Propensity Score Matching causal inference."""
+    print("\n==================================================================")
+    print(" ⚖️  Causal Inference & Quasi-Experimental Evaluation")
+    print("==================================================================\n")
+    users = DataLoader.load_sample_users()
+    tx = DataLoader.load_sample_transactions()
+    merged = pd.merge(tx, users, on="user_id", how="inner")
+    merged["transaction_date"] = pd.to_datetime(merged["transaction_date"])
+
+    # 1. DiD: Evaluate impact of 2025-07-01 feature release on Pro/Enterprise vs Starter
+    cutoff = pd.Timestamp("2025-07-01")
+    merged["post"] = (merged["transaction_date"] >= cutoff).astype(int)
+    merged["treat"] = merged["initial_plan"].isin(["Pro", "Enterprise"]).astype(int)
+
+    print("[1/2] 이중차분법 (Difference-in-Differences, DiD) 준실험 평가")
+    did_res = CausalInferenceEngine.difference_in_differences(merged, outcome_col="amount", treatment_col="treat", post_col="post")
+    print(f"  ✓ 처치 효과 추정치 (b3): {did_res.treatment_effect_estimate:+,.0f}원")
+    print(f"  ✓ t-stat: {did_res.t_stat:.4f} | p-value: {did_res.p_value:.4f} (95% CI: [{did_res.ci_95[0]:+,.0f}원, {did_res.ci_95[1]:+,.0f}원])")
+    print(f"  ✓ 반사실적 기대치(Counterfactual): {did_res.counterfactual_estimate:,.0f}원 vs 실제 결과: {did_res.mean_treatment_post:,.0f}원")
+    print(f"  ✓ 결론: {did_res.summary_text}\n")
+
+    print("[2/2] 성향점수 매칭 (Propensity Score Matching, PSM) 처치 효과 (ATT)")
+    user_agg = tx.groupby("user_id").agg(total_spend=("amount", "sum"), tx_count=("amount", "count")).reset_index()
+    u_data = pd.merge(users, user_agg, on="user_id", how="inner")
+    u_data["treated"] = (u_data["channel"] == "유료 광고(SNS)").astype(int)
+    u_data["is_pro"] = (u_data["initial_plan"] == "Pro").astype(int)
+
+    psm_res = CausalInferenceEngine.propensity_score_matching(
+        u_data, outcome_col="total_spend", treatment_col="treated", feature_cols=["tx_count", "is_pro"], caliper=0.10
+    )
+    print(f"  ✓ 매칭 완료 표본: 처치군 {psm_res.n_treated_matched:,}명 ↔ 매칭 대조군 {psm_res.n_control_matched:,}명")
+    print(f"  ✓ 처치군 평균 효과(ATT): {psm_res.att:+,.0f}원 (p-value: {psm_res.p_value:.4f})")
+    print("\n  [공변량 균형도 검증 (Covariate Balance - Standardized Mean Difference)]")
+    print(tabulate(psm_res.covariate_balance, headers="keys", tablefmt="pretty", showindex=False))
+    print(f"\n  ✓ {psm_res.summary_text}\n")
+
+
+def cmd_btyd(_: argparse.Namespace) -> None:
+    """Run Buy 'Til You Die (BG/NBD & Gamma-Gamma) customer lifetime value modeling."""
+    print("\n==================================================================")
+    print(" 📈 BTYD Econometric CLV Engine (BG/NBD & Gamma-Gamma)")
+    print("==================================================================\n")
+    tx = DataLoader.load_sample_transactions()
+    res = BTYDEngine.run_full_clv_analysis(tx, forward_days=365)
+
+    print("[코호트 전체 파라미터 및 미래 매출 추정]")
+    summary_rows = [
+        ["전체 분석 대상 고객수", f"{res.cohort_summary['total_customers']:,}명"],
+        ["생존 확률 P(Alive) >= 50% 활성 고객", f"{res.cohort_summary['active_customers_p_alive_over_50']:,}명"],
+        ["전체 고객 평균 생존 확률", f"{res.cohort_summary['avg_p_alive']*100:.1f}%"],
+        ["향후 12개월 기대 총매출(Forward Revenue)", f"{res.cohort_summary['total_expected_forward_revenue']:,.0f}원"],
+        ["고객 1인당 평균 기대 CLV", f"{res.cohort_summary['avg_expected_clv']:,.0f}원"],
+    ]
+    print(tabulate(summary_rows, headers=["지표명", "추정치"], tablefmt="pretty"))
+
+    print("\n[BG/NBD 추정 최적 모수 (MLE)]")
+    p_rows = [[k, f"{v:.4f}"] for k, v in res.cohort_summary["bgnbd_parameters"].items()]
+    print(tabulate(p_rows, headers=["파라미터", "추정값"], tablefmt="pretty"))
+
+    print("\n[향후 1년 기대 CLV 상위 10명 고객 예측 리포트]")
+    top_cust = res.customer_predictions.head(10)[["user_id", "frequency", "p_alive", "expected_purchases_1y", "predicted_clv_1y"]].copy()
+    top_cust["p_alive"] = top_cust["p_alive"].apply(lambda v: f"{v*100:.1f}%")
+    top_cust["expected_purchases_1y"] = top_cust["expected_purchases_1y"].apply(lambda v: f"{v:.1f}회")
+    top_cust["predicted_clv_1y"] = top_cust["predicted_clv_1y"].apply(lambda v: f"{v:,.0f}원")
+    print(tabulate(top_cust, headers=["고객 ID", "반복구매수", "현재 생존확률 P(Alive)", "1년 기대구매수", "1년 예측 CLV"], tablefmt="pretty", showindex=False))
+    print()
+
+
+def cmd_attribution(_: argparse.Namespace) -> None:
+    """Run Markov Chain Multi-Touch Marketing Attribution with Removal Effects."""
+    print("\n==================================================================")
+    print(" 🎯 Multi-Touch Attribution: Markov Chain vs Heuristic Models")
+    print("==================================================================\n")
+    funnel = DataLoader.load_sample_funnel()
+    users = DataLoader.load_sample_users()
+
+    # Generate synthetic journey paths from funnel stages and user channels
+    u_map = dict(zip(users["user_id"], users["channel"]))
+    grouped = funnel.groupby("user_id")["stage"].apply(list).reset_index()
+
+    path_records = []
+    for _, row in grouped.iterrows():
+        uid = row["user_id"]
+        stages = row["stage"]
+        ch = u_map.get(uid, "직접 유입(Direct)")
+        # Synthesize multi-touch sequence
+        is_paid = any("5. 유료 구독" in s for s in stages)
+        if len(stages) >= 4:
+            path = ["SEO 검색", ch, "기술 블로그(Content)"] if ch != "SEO 검색" else ["지인 추천(Referral)", ch]
+        elif len(stages) >= 2:
+            path = ["유료 광고(SNS)", ch] if ch != "유료 광고(SNS)" else ["SEO 검색", ch]
+        else:
+            path = [ch]
+        path_records.append({"path": " > ".join(path), "converted": 1 if is_paid else 0})
+
+    path_df = pd.DataFrame(path_records)
+    res = MultiTouchAttributionEngine.fit_markov_attribution(path_df)
+
+    print(f"[*] 총 {res.total_journey_paths:,}개 고객 여정 경로 ({res.total_conversions:,}건 전환) 분석 완료\n")
+    print("[마케팅 기여도 모델 비교표 (Markov vs First vs Last vs Linear)]")
+    print(tabulate(res.comparison_table, headers="keys", tablefmt="pretty", showindex=False))
+
+    print("\n[핵심 기여도 인사이트]")
+    for ins in res.key_insights:
+        print(f"  • {ins}")
+    print()
+
+
+def cmd_drift(_: argparse.Namespace) -> None:
+    """Run Population Stability Index (PSI) and Kolmogorov-Smirnov drift detection."""
+    print("\n==================================================================")
+    print(" 🚨 Automated Data Drift & Distribution Stability Monitor")
+    print("==================================================================\n")
+    tx = DataLoader.load_sample_transactions()
+    tx["transaction_date"] = pd.to_datetime(tx["transaction_date"])
+
+    # Reference: 2025 transactions vs Current: 2026 transactions
+    ref_df = tx[tx["transaction_date"].dt.year == 2025].copy()
+    cur_df = tx[tx["transaction_date"].dt.year == 2026].copy()
+
+    print(f"[*] Comparing Reference Dataset ({len(ref_df):,} rows, 2025) vs Current Dataset ({len(cur_df):,} rows, 2026)...")
+    summary = DataDriftDetector.compare_datasets(ref_df, cur_df, feature_cols=["amount", "plan"])
+
+    print("\n[피처별 데이터 분포 드리프트 진단표]")
+    print(tabulate(summary.summary_dataframe, headers="keys", tablefmt="pretty", showindex=False))
+
+    status_str = "⚠️ 드리프트 감지됨 (재학습/보정 권장)" if summary.dataset_drift_detected else "✅ 안정 (데이터 분포 일관성 유지)"
+    print(f"\n  ✓ 전체 데이터셋 상태: {status_str}")
+    if summary.critical_drift_features:
+        print(f"  ✓ 심각한 드리프트 발생 피처 (PSI >= 0.25): {', '.join(summary.critical_drift_features)}")
+    if summary.moderate_drift_features:
+        print(f"  ✓ 경미한 드리프트 주의 피처 (0.10 <= PSI < 0.25): {', '.join(summary.moderate_drift_features)}")
+    print()
+
+
+def cmd_cluster(_: argparse.Namespace) -> None:
+    """Run automated K-Means with Silhouette optimization and GMM customer clustering."""
+    print("\n==================================================================")
+    print(" 👥 Unsupervised Customer Behavioral Clustering (K-Means & GMM)")
+    print("==================================================================\n")
+    tx = DataLoader.load_sample_transactions()
+    rfm = RFMAnalyzer.calculate_rfm(tx)
+
+    feature_cols = ["recency", "frequency", "monetary", "tenure_days"]
+    print(f"[*] Optimizing cluster count k over {len(rfm):,} customer profiles via Silhouette Analysis...")
+    res = CustomerClusteringEngine.fit_optimal_kmeans(rfm, feature_cols=feature_cols)
+
+    print(f"\n  ✓ 최적 군집 수 k: {res.optimal_k}개 (평균 실루엣 점수: {res.silhouette_avg:.4f})")
+    print(f"  ✓ PCA 2차원 설명 분산 비율: {sum(res.pca_explained_variance_ratio[:2])*100:.1f}%\n")
+
+    print("[군집별 행동 특성 프로파일]")
+    print(tabulate(res.cluster_summary_table, headers="keys", tablefmt="pretty", showindex=False))
+
+    print("\n[주성분 분석 (PCA) 피처 로딩값]")
+    print(tabulate(res.pca_feature_loadings, headers="keys", tablefmt="pretty"))
+    print()
+
+
+def cmd_semantic(_: argparse.Namespace) -> None:
+    """Run DuckDB semantic metrics layer (MRR Decomposition, Unit Economics, Partitioning)."""
+    print("\n==================================================================")
+    print(" 🏛️  DuckDB Semantic Metrics Layer & Partitioned Lake Engine")
+    print("==================================================================\n")
+    print("[1/3] 월간 반복 매출(MRR) 세부 분해 (New vs Expansion MRR)")
+    mrr_df = SemanticMetricsEngine.query_mrr_decomposition()
+    display_mrr = mrr_df.tail(6).copy()
+    display_mrr["total_mrr"] = display_mrr["total_mrr"].apply(lambda v: f"{v:,.0f}원")
+    display_mrr["new_mrr"] = display_mrr["new_mrr"].apply(lambda v: f"{v:,.0f}원")
+    display_mrr["expansion_mrr"] = display_mrr["expansion_mrr"].apply(lambda v: f"{v:,.0f}원")
+    display_mrr["arpu"] = display_mrr["arpu"].apply(lambda v: f"{v:,.0f}원")
+    print(tabulate(display_mrr, headers=["기준월", "유료고객", "총 MRR", "신규 MRR", "업그레이드 MRR", "ARPU"], tablefmt="pretty", showindex=False))
+
+    print("\n[2/3] SaaS 유닛 이코노믹스 (Unit Economics)")
+    econ = SemanticMetricsEngine.calculate_unit_economics()
+    print(tabulate(econ.metrics_table, headers="keys", tablefmt="pretty", showindex=False))
+
+    print("\n[3/3] Hive 스타일 Parquet 데이터 레이크 파티셔닝")
+    lake_path = SemanticMetricsEngine.partition_parquet_dataset()
+    print(f"  ✓ 연도별/월별 분할 Parquet 저장 완료: {lake_path}\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -541,6 +729,30 @@ def main() -> None:
     # 14. Pandera Data Contracts Validation
     p_val = subparsers.add_parser("validate", help="Validate datasets against Pandera runtime data contracts")
     p_val.set_defaults(func=cmd_validate)
+
+    # 15. Causal Inference & Quasi-Experimentation (DiD & PSM)
+    p_causal = subparsers.add_parser("causal", help="Run Difference-in-Differences and Propensity Score Matching")
+    p_causal.set_defaults(func=cmd_causal)
+
+    # 16. BTYD Econometric CLV Engine (BG/NBD & Gamma-Gamma)
+    p_btyd = subparsers.add_parser("btyd", help="Run BG/NBD and Gamma-Gamma non-contractual customer CLV models")
+    p_btyd.set_defaults(func=cmd_btyd)
+
+    # 17. Multi-Touch Attribution (Markov Chains & Removal Effects)
+    p_attr = subparsers.add_parser("attribution", help="Run Markov Chain removal effects multi-touch attribution")
+    p_attr.set_defaults(func=cmd_attribution)
+
+    # 18. Automated Data Drift & Distribution Monitor (PSI & KS)
+    p_drift = subparsers.add_parser("drift", help="Run Population Stability Index (PSI) and feature drift diagnostics")
+    p_drift.set_defaults(func=cmd_drift)
+
+    # 19. Customer Behavioral Clustering (K-Means & GMM)
+    p_clust = subparsers.add_parser("cluster", help="Run automated K-Means with Silhouette optimization and GMM clustering")
+    p_clust.set_defaults(func=cmd_cluster)
+
+    # 20. DuckDB Semantic Metrics Layer & Partitioned Lake
+    p_sem = subparsers.add_parser("semantic", help="Run DuckDB semantic metrics layer (MRR, unit economics, partitioning)")
+    p_sem.set_defaults(func=cmd_semantic)
 
     args = parser.parse_args()
     if not args.command:
