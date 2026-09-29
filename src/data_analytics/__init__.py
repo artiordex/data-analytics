@@ -206,9 +206,18 @@ from data_analytics.retention_economics import (
     ChurnROISimulation,
     generate_synthetic_cohort_specs,
 )
+from data_analytics.product_analytics import (
+    ProductAnalyticsEngine,
+    ProductAnalyticsReport,
+    ProductHealthScore,
+    StickinessMetrics,
+    FeatureAdoptionCurve,
+    PowerUserSegment,
+    generate_synthetic_product_usage,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
