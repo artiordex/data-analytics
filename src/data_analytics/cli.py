@@ -21,6 +21,8 @@ from data_analytics.causal import CausalInferenceEngine
 from data_analytics.churn_model import ChurnPredictor
 from data_analytics.clustering import CustomerClusteringEngine
 from data_analytics.clv_btyd import BTYDEngine
+from data_analytics.cohort_clv import ContractualCohortCLVEngine
+from data_analytics.competing_risks import CompetingRisksEngine
 from data_analytics.config import (
     FIGURES_DIR,
     OUTPUTS_DIR,
@@ -1126,6 +1128,137 @@ def cmd_quality(_: argparse.Namespace) -> None:
     print("\n  📄 감사 리포트 저장 완료: outputs/reports/quality_report_production_transactions.json\n")
 
 
+def cmd_competing_risks(_: argparse.Namespace) -> None:
+    """Run Competing Risks survival analysis with Aalen-Johansen CIF & Cause-Specific Cox."""
+    print("\n==================================================================")
+    print(" ⚔️ Competing Risks Survival Engine & Multi-Cause Churn Diagnostic")
+    print("==================================================================\n")
+    print("[*] Generating realistic SaaS cohort (1,500 subscribers, 365-day observation window)...")
+    df = CompetingRisksEngine.generate_saas_churn_dataset(n_samples=1500, seed=42)
+
+    covariates = ["weekly_sessions", "team_seats", "support_tickets", "card_retries"]
+    print(f"[*] Fitting Aalen-Johansen Cumulative Incidence Functions (CIF) & Cause-Specific Cox...")
+    res = CompetingRisksEngine.fit(
+        df=df,
+        duration_col="duration_days",
+        event_col="event_code",
+        covariates=covariates,
+        milestones=(30, 90, 180, 365),
+    )
+
+    print(f"\n  ✓ 분석 대상 고객 수: {res.total_subjects:,}명")
+    print(f"  ✓ 활성 유지(우측 중도절단): {res.censored_count:,}명 ({res.censored_pct:.1f}%)\n")
+
+    print("[*] 이탈/실패 유형별 발생 건수 및 비중:")
+    cause_rows = []
+    for cid, cs in res.causes.items():
+        cause_rows.append([
+            cid,
+            cs.cause_name,
+            f"{cs.total_events:,}명",
+            f"{cs.percentage:.1f}%",
+            f"{cs.cif_milestones[90]:.1f}%",
+            f"{cs.cif_milestones[365]:.1f}%",
+        ])
+    print(tabulate(cause_rows, headers=["코드", "이탈 원인", "발생 건수", "전체 비중", "90일 누적위험", "365일 누적위험"], tablefmt="pretty"))
+
+    print("\n[*] 경쟁 위험 편향 진단 (Naive 1-KM vs Aalen-Johansen True CIF):")
+    bias_rows = []
+    for cid, cs in res.causes.items():
+        for m in (90, 365):
+            bias_rows.append([
+                cs.cause_name,
+                f"{m}일",
+                f"{cs.cif_milestones[m]:.1f}%",
+                f"{cs.naive_km_milestones[m]:.1f}%",
+                f"+{cs.bias_gap_pct[m]:.1f}%p",
+            ])
+    print(tabulate(bias_rows, headers=["이탈 원인", "시점", "True CIF (경쟁위험보정)", "Naive KM (일반카플란마이어)", "과대추정 편향(+Bias)"], tablefmt="pretty"))
+
+    print("\n[*] 원인별 원인특이적 Cox 비례위험 모형 (Cause-Specific Hazards):")
+    for cid, cph_res in res.cause_specific_hazards.items():
+        print(f"\n  ▶ [원인 {cid}: {cph_res.cause_name}] C-index: {cph_res.concordance_index:.3f}")
+        cox_rows = []
+        for cov in covariates:
+            hr = cph_res.hazard_ratios.get(cov, 1.0)
+            p = cph_res.p_values.get(cov, 1.0)
+            ci = cph_res.ci_95.get(cov, (1.0, 1.0))
+            sig = "***" if p < 0.001 else ("**" if p < 0.01 else ("*" if p < 0.05 else "ns"))
+            direction = "위험 증가 (+)" if hr > 1.0 else "보호/유지 (-)"
+            cox_rows.append([cov, f"{hr:.3f}", f"[{ci[0]:.2f}, {ci[1]:.2f}]", f"{p:.4f}", sig, direction])
+        print(tabulate(cox_rows, headers=["변수 (Covariate)", "위험비 (HR)", "95% CI", "p-value", "유의성", "비즈니스 영향"], tablefmt="pretty"))
+
+    print("\n💡 전략적 핵심 통찰 (Executive Actionable Insights):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
+def cmd_cohort_clv(_: argparse.Namespace) -> None:
+    """Run Contractual Cohort Retention, Net Revenue Retention (NRR), and SaaS Scorecard."""
+    print("\n==================================================================")
+    print(" 📊 Contractual Cohort Retention, NRR & SaaS Unit Economics Engine")
+    print("==================================================================\n")
+    print("[*] Generating SaaS multi-cohort subscription billing history (12 months, 2,400 subscribers)...")
+    df = ContractualCohortCLVEngine.generate_subscription_cohorts(n_users=2400, n_months=12, seed=42)
+
+    print("[*] Computing cohort retention matrix, fitting parametric decay models, and evaluating unit economics...")
+    res = ContractualCohortCLVEngine.fit(
+        df=df,
+        cac=350000.0,
+        gross_margin=0.82,
+        annual_discount_rate=0.10,
+    )
+
+    card = res.scorecard
+    print(f"\n  ✓ 월 평균 객단가 (ARPU M0): ₩{card.arpu_monthly:,.0f}")
+    print(f"  ✓ 매출 총이익률 (Gross Margin): {card.gross_margin_pct:.1f}%")
+    print(f"  ✓ 고객 획득 비용 (CAC): ₩{card.cac:,.0f}")
+    print(f"  ✓ CAC 회수 기간 (Payback Period): {card.cac_payback_months:.1f}개월\n")
+
+    print("[*] 코호트 유지율 매트릭스 샘플 (Cohort User Retention Rate %):")
+    ret_disp = (res.cohort_retention_rate_matrix * 100).round(1).astype(str) + "%"
+    ret_disp = ret_disp.replace("nan%", "-").iloc[:6, :7]
+    print(tabulate(ret_disp, headers="keys", tablefmt="pretty"))
+
+    print("\n[*] 코호트 순매출 유지율 매트릭스 샘플 (Net Revenue Retention - NRR %):")
+    nrr_disp = (res.cohort_nrr_matrix * 100).round(1).astype(str) + "%"
+    nrr_disp = nrr_disp.replace("nan%", "-").iloc[:6, :7]
+    print(tabulate(nrr_disp, headers="keys", tablefmt="pretty"))
+
+    print("\n[*] 모수적 유지율 감쇠 곡선 피팅 (Parametric Retention Curve Fitting):")
+    fit_rows = []
+    all_models = [res.best_retention_model] + res.alternative_models
+    for m in all_models:
+        fit_rows.append([
+            m.model_name,
+            f"{m.r_squared:.4f}",
+            f"{m.rmse:.4f}",
+            f"{m.projected_retention_m12*100:.1f}%",
+            f"{m.projected_retention_m24*100:.1f}%",
+            f"{m.projected_retention_m36*100:.1f}%",
+        ])
+    print(tabulate(fit_rows, headers=["모형 (Model)", "R² (설명력)", "RMSE", "M12 예측", "M24 예측", "M36 예측"], tablefmt="pretty"))
+
+    print("\n[*] 벤처 SaaS 건전성 스코어카드 (SaaS Economics Scorecard):")
+    score_rows = [
+        ["12개월 할인 LTV (12M Discounted LTV)", f"₩{card.ltv_12m:,.0f}", "-"],
+        ["36개월 할인 LTV (36M Discounted LTV)", f"₩{card.ltv_36m:,.0f}", "-"],
+        ["5개년 장기 LTV (5-Year Infinite LTV)", f"₩{card.ltv_infinite:,.0f}", "-"],
+        ["LTV / CAC 비율 (36M LTV 기준)", f"{card.ltv_cac_ratio:.2f}x", "기준치 >= 3.0x (우수)" if card.ltv_cac_ratio >= 3.0 else "최적화 필요"],
+        ["SaaS 매직 넘버 (Magic Number)", f"{card.magic_number:.2f}", card.magic_number_rating],
+        ["Rule of 40 (성장률 + FCF 마진)", f"{card.rule_of_40_score:.1f}%", card.rule_of_40_rating],
+        ["Quick Ratio (순증가 / 순이탈 비율)", f"{card.quick_ratio:.1f}x", card.quick_ratio_rating],
+        ["M12 순매출 유지율 (12M NRR)", f"{card.net_revenue_retention_m12:.1f}%", ">= 100% 달성 (Negative Net Churn)"],
+    ]
+    print(tabulate(score_rows, headers=["핵심 재무/성장 지표", "측정값", "벤치마크 평가"], tablefmt="pretty"))
+
+    print("\n💡 경영진 전략 제언 (Executive Strategic Takeaways):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1291,6 +1424,14 @@ def main() -> None:
     p_qual = subparsers.add_parser("quality", help="Run declarative data quality assertions and Benford's Law audit")
     p_qual.set_defaults(func=cmd_quality)
 
+    # 34. Competing Risks Multi-Cause Survival Analysis
+    p_cmprisk = subparsers.add_parser("competing-risks", help="Run Aalen-Johansen CIF & Cause-Specific Cox regression")
+    p_cmprisk.set_defaults(func=cmd_competing_risks)
+
+    # 35. Contractual Cohort CLV & SaaS Unit Economics
+    p_cclv = subparsers.add_parser("cohort-clv", help="Run triangular cohort retention, NRR, and SaaS venture metrics")
+    p_cclv.set_defaults(func=cmd_cohort_clv)
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -1301,3 +1442,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

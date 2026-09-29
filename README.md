@@ -71,8 +71,10 @@ data-analytics/
 │   │   └── partitioned_transactions/year=YYYY/month=MM/
 │   └── samples/                # 샘플 비즈니스 데이터셋 (Parquet & CSV)
 ├── src/data_analytics/
-│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.7.0)
+│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.8.0)
 │   ├── py.typed                # PEP 561 타입 마커
+│   ├── competing_risks.py      # 경쟁 위험 Aalen-Johansen CIF & 원인특이적 Cox 회귀
+│   ├── cohort_clv.py           # 계약형 코호트 유지율 매트릭스, NRR & SaaS 스코어카드
 │   ├── instrumental_vars.py    # 도구변수 & 2단계 최소자승법 (2SLS)
 │   ├── mediation.py            # 인과 매개효과 분석 (NDE / NIE / Sobel)
 │   ├── data_quality.py         # 선언적 데이터 품질 & 벤포드 법칙 단언 스위트
@@ -131,7 +133,7 @@ data-analytics/
 
 ---
 
-## 🛠️ 터미널 CLI 명령어 가이드 (33개 커맨드 완비)
+## 🛠️ 터미널 CLI 명령어 가이드 (35개 커맨드 완비)
 
 ```bash
 cd /home/kreverse/projects/data-analytics
@@ -232,7 +234,13 @@ uv run data-analytics stats
 # 32. DuckDB 인메모리 OLAP SQL 즉시 실행
 uv run data-analytics query "SELECT channel, count(*) as cnt, round(avg(total_spend), 0) as avg_spend FROM read_parquet('data/samples/transactions.parquet') GROUP BY channel ORDER BY avg_spend DESC"
 
-# 33. 통합 분석 데모 실행
+# 33. 다원인 경쟁 위험 생존 분석 (Aalen-Johansen CIF & 원인특이적 Cox)
+uv run data-analytics competing-risks
+
+# 34. 계약형 코호트 NRR & 벤처 SaaS 건전성 스코어카드
+uv run data-analytics cohort-clv
+
+# 35. 통합 분석 데모 실행
 uv run data-analytics demo
 ```
 
@@ -241,11 +249,11 @@ uv run data-analytics demo
 ## 🧪 테스트 실행 및 검증 (Automated Testing)
 
 ```bash
-# data-analytics 패키지 단위 테스트 (48개)
+# data-analytics 패키지 단위 테스트 (52개)
 uv run pytest
 
-# 모노레포 전체 생태계 통합 테스트 (71개)
+# 모노레포 전체 생태계 통합 테스트 (75개)
 ./bin/prj test
 ```
-- **48개 단위 테스트** 전체가 7초 이내에 100% 통과합니다.
-- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **71개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
+- **52개 단위 테스트** 전체가 7초 이내에 100% 통과합니다.
+- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **75개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.

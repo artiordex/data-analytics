@@ -130,11 +130,31 @@ from data_analytics.uplift import (
     UpliftEngine,
     UpliftEvaluationResult,
 )
+from data_analytics.competing_risks import (
+    CauseHazardRatio,
+    CauseSummary,
+    CompetingRisksEngine,
+    CompetingRisksResult,
+)
+from data_analytics.cohort_clv import (
+    CohortCLVResult,
+    ContractualCohortCLVEngine,
+    RetentionCurveFit,
+    SaaSScorecard,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 __all__ = [
     "DataLoader",
+    "CompetingRisksEngine",
+    "CompetingRisksResult",
+    "CauseSummary",
+    "CauseHazardRatio",
+    "ContractualCohortCLVEngine",
+    "CohortCLVResult",
+    "RetentionCurveFit",
+    "SaaSScorecard",
     "InstrumentalVariablesEngine",
     "TwoStageLeastSquaresResult",
     "FirstStageDiagnostics",
