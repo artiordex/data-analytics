@@ -198,9 +198,17 @@ from data_analytics.network_effects import (
     BassDiffusionResult,
     generate_synthetic_adoption_curve,
 )
+from data_analytics.retention_economics import (
+    RetentionEconomicsEngine,
+    RetentionEconomicsReport,
+    RetentionCohortMetrics,
+    MRRWaterfallResult,
+    ChurnROISimulation,
+    generate_synthetic_cohort_specs,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
