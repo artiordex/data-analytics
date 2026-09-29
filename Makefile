@@ -1,10 +1,10 @@
-.PHONY: help install test test-fast brief benchmark quality iv mediation competing-risks cohort-clv bsts doubly-robust demo clean lint
+.PHONY: help install test test-fast brief benchmark quality iv mediation competing-risks cohort-clv bsts doubly-robust sensitivity demo clean lint
 
 help:
 	@echo "=================================================================="
 	@echo " 🚀 Data Analytics Platform - Developer Workflow Commands"
 	@echo "=================================================================="
-	@echo "  make test             - Run all unit and integration tests (57 tests)"
+	@echo "  make test             - Run all unit and integration tests (60 tests)"
 	@echo "  make test-fast        - Run tests in quiet mode"
 	@echo "  make brief            - Generate executive analytics intelligence brief"
 	@echo "  make benchmark        - Run DuckDB vs Polars vs Pandas OLAP benchmark"
@@ -15,6 +15,7 @@ help:
 	@echo "  make cohort-clv       - Run contractual cohort retention & SaaS scorecard"
 	@echo "  make bsts             - Run BSTS counterfactual causal impact"
 	@echo "  make doubly-robust    - Run AIPW doubly robust debiased causal inference"
+	@echo "  make sensitivity      - Run Rosenbaum bounds & Cinelli-Hazlett OVB sensitivity"
 	@echo "  make demo             - Run full KPI analytics pipeline"
 	@echo "  make clean            - Remove cache and build artifacts"
 
@@ -53,6 +54,9 @@ bsts:
 
 doubly-robust:
 	uv run data-analytics doubly-robust
+
+sensitivity:
+	uv run data-analytics sensitivity
 
 demo:
 	uv run data-analytics demo

@@ -47,6 +47,7 @@ from data_analytics.profiling import DataProfiler
 from data_analytics.reports import ReportGenerator
 from data_analytics.rfm import RFMAnalyzer
 from data_analytics.semantic_layer import SemanticMetricsEngine
+from data_analytics.sensitivity import CausalSensitivityEngine
 from data_analytics.sequential_test import SequentialTestingEngine
 from data_analytics.survival import CustomerSurvivalAnalyzer
 from data_analytics.synthetic_control import SyntheticControlEngine
@@ -1369,6 +1370,58 @@ def cmd_doubly_robust(_: argparse.Namespace) -> None:
     print()
 
 
+def cmd_sensitivity(_: argparse.Namespace) -> None:
+    """Run Causal Sensitivity Analysis with Rosenbaum Bounds & Cinelli-Hazlett OVB."""
+    print("\n==================================================================")
+    print(" 🛡️ Causal Sensitivity & Omitted Variable Bias Engine (Rosenbaum & OVB)")
+    print("==================================================================\n")
+    print("[*] Generating observational study dataset with latent unobserved confounders (1,200 users)...")
+    df = CausalSensitivityEngine.generate_synthetic_study(n_samples=1200, true_effect=14.0, seed=42)
+
+    covariates = ["tenure_months", "past_activity", "support_tickets"]
+    print("[*] Evaluating sensitivity to unobserved confounding via Rosenbaum Bounds and Cinelli-Hazlett (2020)...")
+    res = CausalSensitivityEngine.analyze_causal_robustness(
+        df=df,
+        treatment_col="treatment",
+        outcome_col="revenue",
+        covariate_cols=covariates,
+    )
+
+    ch = res.cinelli_hazlett
+    rb = res.rosenbaum
+
+    print(f"\n  ✓ 관측 대상: {len(df):,}명 (매칭 쌍 수: {rb.n_pairs:,}쌍)")
+    print(f"  ✓ 추정 처치 효과: +₩{ch.treatment_coef:,.2f}만 (SE: {ch.treatment_se:.2f}, t = {ch.t_statistic:.2f})\n")
+
+    print("[*] 1. Cinelli & Hazlett (2020) 생략 변수 편향 (OVB) 강건성 지표:")
+    ch_rows = [
+        ["처치 변수 부분 설명력 (Partial R² of Treatment)", f"{ch.partial_r2_treatment:.2f}%", "-"],
+        ["로버스트니스 밸류 (RV, 효과를 0으로 만드는데 필요한 최소 R²)", f"{ch.robustness_value_rv:.1f}%", "미관측 교란 요인의 최소 필요 설명력"],
+        ["유의성 기각 밸류 (RV_alpha, p=0.05 도달에 필요한 최소 R²)", f"{ch.robustness_value_rv_alpha:.1f}%", "이 값보다 약한 미관측 교란요인은 결론을 뒤집지 못함"],
+    ]
+    print(tabulate(ch_rows, headers=["강건성 평가 지표 (Metric)", "측정값", "해석 기준"], tablefmt="pretty"))
+
+    print("\n[*] 관측된 벤치마크 공변량의 부분 설명력 (Observed Benchmark Covariates):")
+    bench_rows = [[k, f"{v:.2f}%"] for k, v in ch.benchmark_covariates.items()]
+    print(tabulate(bench_rows, headers=["관측된 통제 변수 (Covariate)", "종속변수 부분 설명력 (Partial R²)"], tablefmt="pretty"))
+
+    print("\n[*] 2. Rosenbaum's Bounds (Wilcoxon Signed-Rank 민감도 상한 p-value):")
+    rb_display = rb.bounds_table.copy()
+    rb_display["gamma"] = rb_display["gamma"].apply(lambda g: f"Γ = {g:.2f}")
+    rb_display["p_upper"] = rb_display["p_upper"].apply(lambda p: f"{p:.4e}" if p < 0.0001 else f"{p:.4f}")
+    rb_display["p_lower"] = rb_display["p_lower"].apply(lambda p: f"{p:.4e}" if p < 0.0001 else f"{p:.4f}")
+    rb_display["is_significant"] = rb_display["is_significant"].apply(lambda s: "✅ 유의함 (p < 0.05)" if s else "❌ 유의성 상실")
+    print(tabulate(rb_display, headers=["승산비 승수 (Gamma)", "Z 상한", "p-value 상한 (Worst-Case)", "p-value 하한 (Best-Case)", "유의성 판정"], showindex=False, tablefmt="pretty"))
+
+    print(f"\n  🎯 임계 감도 지수 (Critical Gamma*): Γ* = {rb.gamma_star_threshold:.2f}")
+    print(f"  🛡️ 인과 결론 신뢰도 등급: {rb.robustness_rating}\n")
+
+    print("💡 인과 민감도 전략 시사점 (Executive Actionable Insights):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1550,6 +1603,10 @@ def main() -> None:
     p_dr = subparsers.add_parser("doubly-robust", help="Run Doubly Robust (AIPW) causal effect estimation and debiasing")
     p_dr.set_defaults(func=cmd_doubly_robust)
 
+    # 38. Causal Sensitivity Analysis & Rosenbaum Bounds
+    p_sens = subparsers.add_parser("sensitivity", help="Run Rosenbaum Bounds (Gamma) and Cinelli-Hazlett (OVB) sensitivity")
+    p_sens.set_defaults(func=cmd_sensitivity)
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -1560,5 +1617,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 

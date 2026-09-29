@@ -71,8 +71,9 @@ data-analytics/
 │   │   └── partitioned_transactions/year=YYYY/month=MM/
 │   └── samples/                # 샘플 비즈니스 데이터셋 (Parquet & CSV)
 ├── src/data_analytics/
-│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.10.0)
+│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.11.0)
 │   ├── py.typed                # PEP 561 타입 마커
+│   ├── sensitivity.py          # 로젠바움 감도 한계(Gamma) & Cinelli-Hazlett 누락변수 편향(OVB)
 │   ├── doubly_robust.py        # 이중 로버스트(AIPW) & 역확률 가중(IPTW) 인과 추정
 │   ├── bsts.py                 # 베이지안 구조적 시계열(BSTS) & 반사실적 인과 효과
 │   ├── competing_risks.py      # 경쟁 위험 Aalen-Johansen CIF & 원인특이적 Cox 회귀
@@ -111,8 +112,9 @@ data-analytics/
 │   ├── loader.py               # Pandas, Polars, DuckDB, NAS 로더
 │   ├── visualizer.py           # Seaborn 차트 생성기
 │   ├── reports.py              # 리포트 생성기
-│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (33개 커맨드 완비)
+│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (38개 커맨드 완비)
 └── tests/
+    ├── test_sensitivity.py         # 로젠바움 한계 및 Cinelli-Hazlett OVB 단위 테스트
     ├── test_instrumental_vars.py   # 도구변수 2SLS 단위 테스트
     ├── test_mediation.py           # 인과 매개효과 단위 테스트
     ├── test_data_quality.py        # 데이터 품질 및 벤포드 법칙 단위 테스트
@@ -135,7 +137,7 @@ data-analytics/
 
 ---
 
-## 🛠️ 터미널 CLI 명령어 가이드 (37개 커맨드 완비)
+## 🛠️ 터미널 CLI 명령어 가이드 (38개 커맨드 완비)
 
 ```bash
 cd /home/kreverse/projects/data-analytics
@@ -248,7 +250,10 @@ uv run data-analytics bsts
 # 36. 이중 로버스트(AIPW) & 역확률 가중(IPTW) 선택 편향 보정
 uv run data-analytics doubly-robust
 
-# 37. 통합 분석 데모 실행
+# 37. 로젠바움 감도 한계 & Cinelli-Hazlett 누락변수 편향(OVB)
+uv run data-analytics sensitivity
+
+# 38. 통합 분석 데모 실행
 uv run data-analytics demo
 ```
 
@@ -257,11 +262,11 @@ uv run data-analytics demo
 ## 🧪 테스트 실행 및 검증 (Automated Testing)
 
 ```bash
-# data-analytics 패키지 단위 테스트 (57개)
+# data-analytics 패키지 단위 테스트 (60개)
 uv run pytest
 
-# 모노레포 전체 생태계 통합 테스트 (80개)
+# 모노레포 전체 생태계 통합 테스트 (83개)
 ./bin/prj test
 ```
-- **57개 단위 테스트** 전체가 8초 이내에 100% 통과합니다.
-- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **80개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
+- **60개 단위 테스트** 전체가 8초 이내에 100% 통과합니다.
+- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **83개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.

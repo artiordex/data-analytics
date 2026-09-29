@@ -152,11 +152,21 @@ from data_analytics.doubly_robust import (
     DoublyRobustResult,
     EstimatorComparison,
 )
+from data_analytics.sensitivity import (
+    CausalSensitivityEngine,
+    CausalSensitivityResult,
+    CinelliHazlettResult,
+    RosenbaumResult,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 __all__ = [
     "DataLoader",
+    "CausalSensitivityEngine",
+    "CausalSensitivityResult",
+    "RosenbaumResult",
+    "CinelliHazlettResult",
     "DoublyRobustEngine",
     "DoublyRobustResult",
     "EstimatorComparison",
