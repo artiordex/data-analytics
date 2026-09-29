@@ -191,9 +191,16 @@ from data_analytics.funnel_analytics import (
     generate_synthetic_saas_funnel_events,
     event_log_to_funnel_counts,
 )
+from data_analytics.network_effects import (
+    NetworkEffectsEngine,
+    ViralGrowthReport,
+    KFactorResult,
+    BassDiffusionResult,
+    generate_synthetic_adoption_curve,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
