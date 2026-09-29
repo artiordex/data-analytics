@@ -178,9 +178,15 @@ from data_analytics.bayesian_ab import (
     BayesianVariantResult,
     MultiArmBayesianResult,
 )
+from data_analytics.price_elasticity import (
+    ElasticityEstimate,
+    PriceElasticityEngine,
+    PriceElasticityResult,
+    generate_saas_pricing_dataset,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
