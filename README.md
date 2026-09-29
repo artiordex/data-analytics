@@ -71,8 +71,9 @@ data-analytics/
 │   │   └── partitioned_transactions/year=YYYY/month=MM/
 │   └── samples/                # 샘플 비즈니스 데이터셋 (Parquet & CSV)
 ├── src/data_analytics/
-│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.9.0)
+│   ├── __init__.py             # 패키지 공개 API 익스포트 (v0.10.0)
 │   ├── py.typed                # PEP 561 타입 마커
+│   ├── doubly_robust.py        # 이중 로버스트(AIPW) & 역확률 가중(IPTW) 인과 추정
 │   ├── bsts.py                 # 베이지안 구조적 시계열(BSTS) & 반사실적 인과 효과
 │   ├── competing_risks.py      # 경쟁 위험 Aalen-Johansen CIF & 원인특이적 Cox 회귀
 │   ├── cohort_clv.py           # 계약형 코호트 유지율 매트릭스, NRR & SaaS 스코어카드
@@ -134,7 +135,7 @@ data-analytics/
 
 ---
 
-## 🛠️ 터미널 CLI 명령어 가이드 (36개 커맨드 완비)
+## 🛠️ 터미널 CLI 명령어 가이드 (37개 커맨드 완비)
 
 ```bash
 cd /home/kreverse/projects/data-analytics
@@ -244,7 +245,10 @@ uv run data-analytics cohort-clv
 # 35. 베이지안 구조적 시계열(BSTS) & 반사실적 인과 효과
 uv run data-analytics bsts
 
-# 36. 통합 분석 데모 실행
+# 36. 이중 로버스트(AIPW) & 역확률 가중(IPTW) 선택 편향 보정
+uv run data-analytics doubly-robust
+
+# 37. 통합 분석 데모 실행
 uv run data-analytics demo
 ```
 
@@ -253,11 +257,11 @@ uv run data-analytics demo
 ## 🧪 테스트 실행 및 검증 (Automated Testing)
 
 ```bash
-# data-analytics 패키지 단위 테스트 (55개)
+# data-analytics 패키지 단위 테스트 (57개)
 uv run pytest
 
-# 모노레포 전체 생태계 통합 테스트 (78개)
+# 모노레포 전체 생태계 통합 테스트 (80개)
 ./bin/prj test
 ```
-- **55개 단위 테스트** 전체가 8초 이내에 100% 통과합니다.
-- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **78개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
+- **57개 단위 테스트** 전체가 8초 이내에 100% 통과합니다.
+- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **80개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.

@@ -32,6 +32,7 @@ from data_analytics.config import (
 )
 from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
 from data_analytics.data_quality import DataQualitySuite
+from data_analytics.doubly_robust import DoublyRobustEngine
 from data_analytics.drift import DataDriftDetector
 from data_analytics.executive_brief import ExecutiveBriefEngine
 from data_analytics.exporter import DataExporter
@@ -1325,6 +1326,49 @@ def cmd_bsts(_: argparse.Namespace) -> None:
     print()
 
 
+def cmd_doubly_robust(_: argparse.Namespace) -> None:
+    """Run Doubly Robust (AIPW) and Inverse Probability Weighting causal evaluation."""
+    print("\n==================================================================")
+    print(" 🎯 Doubly Robust Causal Estimation & Selection Bias Correction (AIPW)")
+    print("==================================================================\n")
+    print("[*] Generating observational SaaS promotional campaign data with VIP selection bias (1,500 users)...")
+    df = DoublyRobustEngine.generate_confounded_saas_experiment(n_samples=1500, true_ate=15.0, seed=42)
+
+    covariates = ["prior_spend", "tenure_months", "weekly_active_days", "support_tickets"]
+    print("[*] Estimating treatment propensity score e(X) and conditional outcome response surfaces...")
+    res = DoublyRobustEngine.fit(
+        df=df,
+        treatment_col="treatment",
+        outcome_col="subsequent_ltv",
+        covariate_cols=covariates,
+    )
+
+    c = res.comparison
+    print(f"\n  ✓ 전체 관측 대상: {res.total_samples:,}명 (프로모션 처치군: {res.treated_count:,}명, 대조군: {res.control_count:,}명)")
+    print(f"  ✓ 투입 교란 공변량 (Confounders): {', '.join(covariates)}\n")
+
+    print("[*] 성향점수 분포 및 공통 지지(Common Support) 오버랩 진단:")
+    print(tabulate(res.propensity_overlap_df, headers="keys", showindex=False, tablefmt="pretty"))
+
+    print("\n[*] 인과 추정량 비교 벤치마크 (Estimator Benchmark Table):")
+    est_rows = [
+        ["1. 단순 평균 차이 (Naive Difference)", f"+₩{c.naive_difference:,.2f}만", "-", f"{c.naive_p_value:.4f}", "❌ 심각한 선택 편향 (+교란 왜곡)"],
+        ["2. 회귀 조정 (G-Computation / Ridge)", f"+₩{c.regression_adjustment_estimate:,.2f}만", f"[{c.regression_ci_95[0]:,.2f}, {c.regression_ci_95[1]:,.2f}]", "-", "모형 오지정 시 편향 잔존 위험"],
+        ["3. 역확률 가중 (IPTW Horvitz-Thompson)", f"+₩{c.iptw_estimate:,.2f}만", f"[{c.iptw_ci_95[0]:,.2f}, {c.iptw_ci_95[1]:,.2f}]", "-", "극단 가중치 민감성 존재"],
+        ["4. 이중 로버스트 (AIPW Doubly Robust)", f"+₩{c.aipw_doubly_robust_estimate:,.2f}만", f"[{c.aipw_ci_95[0]:,.2f}, {c.aipw_ci_95[1]:,.2f}]", f"{c.aipw_p_value:.4f}", "✅ 준모수적 점근 효율성 & 편향 제거"],
+    ]
+    print(tabulate(est_rows, headers=["추정 방법 (Method)", "추정 인과 증분 (ATE)", "95% 신뢰구간", "p-value", "신뢰도 및 특성"], tablefmt="pretty"))
+
+    direction = "과대추정(+)" if c.confounding_bias_gap > 0 else "과소추정(-)"
+    print(f"\n  ⚠️ 교란 편향(Confounding Bias) 제거량: Naive 대비 {direction} ₩{abs(c.confounding_bias_gap):,.2f}만 왜곡 배제")
+    print(f"  💡 최종 진단: {res.summary_text}\n")
+
+    print("💡 인과추론 전략 시사점 (Executive Actionable Insights):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1501,6 +1545,10 @@ def main() -> None:
     # 36. Bayesian Structural Time Series & Causal Impact
     p_bsts = subparsers.add_parser("bsts", help="Run BSTS counterfactual causal impact estimation with control covariates")
     p_bsts.set_defaults(func=cmd_bsts)
+
+    # 37. Doubly Robust AIPW & Inverse Probability Weighting
+    p_dr = subparsers.add_parser("doubly-robust", help="Run Doubly Robust (AIPW) causal effect estimation and debiasing")
+    p_dr.set_defaults(func=cmd_doubly_robust)
 
     args = parser.parse_args()
     if not args.command:

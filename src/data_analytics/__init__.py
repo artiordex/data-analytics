@@ -147,11 +147,19 @@ from data_analytics.bsts import (
     BSTSResult,
     CausalImpactMetrics,
 )
+from data_analytics.doubly_robust import (
+    DoublyRobustEngine,
+    DoublyRobustResult,
+    EstimatorComparison,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 __all__ = [
     "DataLoader",
+    "DoublyRobustEngine",
+    "DoublyRobustResult",
+    "EstimatorComparison",
     "BayesianStructuralTimeSeriesEngine",
     "BSTSResult",
     "CausalImpactMetrics",
