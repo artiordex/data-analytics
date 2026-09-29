@@ -17,6 +17,7 @@ from data_analytics.advanced_stats import AdvancedStatisticalAnalyzer
 from data_analytics.attribution import MultiTouchAttributionEngine
 from data_analytics.benchmark import OLAPBenchmarkSuite
 from data_analytics.boosting_model import BoostingAnalyticsEngine
+from data_analytics.bsts import BayesianStructuralTimeSeriesEngine
 from data_analytics.causal import CausalInferenceEngine
 from data_analytics.churn_model import ChurnPredictor
 from data_analytics.clustering import CustomerClusteringEngine
@@ -1259,6 +1260,71 @@ def cmd_cohort_clv(_: argparse.Namespace) -> None:
     print()
 
 
+def cmd_bsts(_: argparse.Namespace) -> None:
+    """Run Bayesian Structural Time Series (BSTS) & Counterfactual Causal Impact."""
+    print("\n==================================================================")
+    print(" 📈 Bayesian Structural Time Series (BSTS) & Causal Impact Engine")
+    print("==================================================================\n")
+    print("[*] Generating daily SaaS revenue time series with market controls (120 days, shock at day 80)...")
+    df = BayesianStructuralTimeSeriesEngine.generate_synthetic_intervention_series(
+        n_days=120,
+        intervention_day=80,
+        true_lift=35.0,
+        seed=42,
+    )
+
+    print("[*] Fitting state-space unobserved components model (local linear trend + weekly seasonality + controls)...")
+    res = BayesianStructuralTimeSeriesEngine.fit_causal_impact(
+        df=df,
+        time_col="date",
+        outcome_col="revenue",
+        post_col="is_post_intervention",
+        control_cols=["market_index", "organic_traffic"],
+        seasonal_period=7,
+    )
+
+    m = res.metrics
+    print(f"\n  ✓ 사전 훈련 구간: {res.pre_period_length}일 | 사후 평가 구간: {res.post_period_length}일")
+    print(f"  ✓ 모형 적합도: AIC = {res.model_aic:,.1f}, BIC = {res.model_bic:,.1f}\n")
+
+    print("[*] 상태 공간 잠재 분산 및 외생 제어변수 탄력성 (State-Space Parameters):")
+    param_rows = [[k, f"{v:+.4f}"] for k, v in res.parameters.items()]
+    print(tabulate(param_rows, headers=["파라미터 (Parameter)", "추정값 (Estimated)"], tablefmt="pretty"))
+
+    print("\n[*] 반사실적 인과 효과 종합 평가 (Counterfactual Causal Impact Metrics):")
+    sig_str = "✅ 통계적으로 유의함 (p < 0.05)" if m.is_statistically_significant else "❌ 유의하지 않음"
+    impact_rows = [
+        ["실제 사후 누적 매출 (Actual)", f"₩{m.actual_post_sum:,.1f}만", "-"],
+        ["반사실적 기대 매출 (Counterfactual)", f"₩{m.counterfactual_post_sum:,.1f}만", f"95% CI: [{m.counterfactual_ci_95[0]:,.1f}, {m.counterfactual_ci_95[1]:,.1f}]"],
+        ["절대적 인과 증분 (Absolute Lift)", f"+₩{m.absolute_lift:,.1f}만", f"95% CI: [{m.absolute_lift_ci_95[0]:,.1f}, {m.absolute_lift_ci_95[1]:,.1f}]"],
+        ["상대적 인과 증분 (Relative Lift %)", f"{m.relative_lift_pct:+.1f}%", f"95% CI: [{m.relative_lift_ci_95[0]:+.1f}%, {m.relative_lift_ci_95[1]:+.1f}%]"],
+        ["일평균 인과 매출 증분 (Daily Avg Lift)", f"+₩{m.pointwise_average_lift:,.1f}만/일", "-"],
+        ["양(+)의 인과 효과 사후 확률 (Posterior Prob)", f"{m.posterior_prob_positive_effect*100:.1f}%", "P(Causal Lift > 0)"],
+        ["양측 점근 p-value", f"{m.p_value_two_sided:.4f}", sig_str],
+    ]
+    print(tabulate(impact_rows, headers=["평가 지표 (Metric)", "측정값", "신뢰구간 / 유의성"], tablefmt="pretty"))
+
+    print("\n[*] 사후 관측 기간 시점별 인과 궤적 샘플 (Pointwise Lift Sample):")
+    sample_df = pd.concat([res.pointwise_df.head(4), res.pointwise_df.tail(4)]).copy()
+    sample_df["time"] = sample_df["time"].astype(str).str[:10]
+    sample_rows = []
+    for _, r in sample_df.iterrows():
+        sample_rows.append([
+            r["time"],
+            f"{r['actual']:.1f}",
+            f"{r['counterfactual']:.1f}",
+            f"[{r['cf_ci_lower']:.1f}, {r['cf_ci_upper']:.1f}]",
+            f"+{r['pointwise_lift']:.1f}",
+            f"+{r['cumulative_lift']:.1f}",
+        ])
+    print(tabulate(sample_rows, headers=["날짜", "실제치", "반사실적 기준", "반사실적 95% CI", "일일 인과 증분", "누적 인과 증분"], tablefmt="pretty"))
+
+    print("\n💡 인과추론 전략 요약 (Executive Causal Takeaways):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1432,6 +1498,10 @@ def main() -> None:
     p_cclv = subparsers.add_parser("cohort-clv", help="Run triangular cohort retention, NRR, and SaaS venture metrics")
     p_cclv.set_defaults(func=cmd_cohort_clv)
 
+    # 36. Bayesian Structural Time Series & Causal Impact
+    p_bsts = subparsers.add_parser("bsts", help="Run BSTS counterfactual causal impact estimation with control covariates")
+    p_bsts.set_defaults(func=cmd_bsts)
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -1442,4 +1512,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 

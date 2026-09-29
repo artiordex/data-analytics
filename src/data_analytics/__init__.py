@@ -142,11 +142,19 @@ from data_analytics.cohort_clv import (
     RetentionCurveFit,
     SaaSScorecard,
 )
+from data_analytics.bsts import (
+    BayesianStructuralTimeSeriesEngine,
+    BSTSResult,
+    CausalImpactMetrics,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 __all__ = [
     "DataLoader",
+    "BayesianStructuralTimeSeriesEngine",
+    "BSTSResult",
+    "CausalImpactMetrics",
     "CompetingRisksEngine",
     "CompetingRisksResult",
     "CauseSummary",
