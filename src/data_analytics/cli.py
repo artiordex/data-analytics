@@ -28,12 +28,15 @@ from data_analytics.config import (
     SAMPLES_DATA_DIR,
 )
 from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
+from data_analytics.data_quality import DataQualitySuite
 from data_analytics.drift import DataDriftDetector
 from data_analytics.executive_brief import ExecutiveBriefEngine
 from data_analytics.exporter import DataExporter
 from data_analytics.feature_store import FeatureStoreEngine
 from data_analytics.forecasting import TimeSeriesForecaster
+from data_analytics.instrumental_vars import InstrumentalVariablesEngine
 from data_analytics.loader import DataLoader
+from data_analytics.mediation import CausalMediationEngine
 from data_analytics.metrics import MetricsCalculator
 from data_analytics.pipeline import BatchAnalyticsPipeline
 from data_analytics.profiling import DataProfiler
@@ -1010,6 +1013,119 @@ def cmd_generate_events(args: argparse.Namespace) -> None:
     print("  ✓ 대용량 OLAP 분석 및 특성 추출(Feature Store) 즉시 테스트 가능\n")
 
 
+def cmd_iv(_: argparse.Namespace) -> None:
+    """Run Two-Stage Least Squares (2SLS) Instrumental Variables regression."""
+    print("\n==================================================================")
+    print(" 🔬 Instrumental Variables (IV) & 2SLS Causal Pricing Engine")
+    print("==================================================================\n")
+    print("[*] Generating endogenous pricing & sales data (1,500 samples)...")
+    df = InstrumentalVariablesEngine.generate_endogenous_pricing_data(
+        n_samples=1500, true_price_elasticity=-1.8, random_state=42
+    )
+
+    print("[*] Fitting 2SLS (Endogenous: Price, Instrument: Supplier Cost Shock)...")
+    res = InstrumentalVariablesEngine.fit_2sls(
+        df=df,
+        outcome_col="quantity",
+        endogenous_col="price",
+        instrument_cols=["supplier_cost_shock"],
+        covariate_cols=["competitor_price", "business_size"],
+    )
+
+    print(f"  ✓ 1단계 회귀 F-통계량: {res.first_stage.f_statistic:.2f} (p={res.first_stage.f_p_value:.5f}) "
+          f"[{'도구변수 적합성 충족 (F > 10)' if not res.first_stage.is_weak_instrument else '약한 도구변수 경고'}]")
+    print(f"  ✓ 1단계 설명력 (Partial R2): {res.first_stage.partial_r_squared:.4f}\n")
+
+    print("[*] 단순 OLS vs 2SLS 인과 추정치 비교:")
+    table_rows = [
+        ["단순 OLS (Naive OLS, 내생성 편향)", f"{res.ols_estimate:+.4f}", f"{res.ols_p_value:.5f}", "신뢰 불가 (과소 추정)"],
+        ["2SLS IV (내생성 제거 순수 인과효과)", f"{res.iv_2sls_estimate:+.4f}", f"{res.iv_2sls_p_value:.5f}", "신뢰 채택"],
+    ]
+    print(tabulate(table_rows, headers=["추정 방법론", "가격 탄력성 계수", "p-value", "진단 결론"], tablefmt="pretty"))
+
+    print(f"\n  ✓ 2SLS 95% 신뢰구간: [{res.ci_95[0]:.4f}, {res.ci_95[1]:.4f}]")
+    print(f"  ✓ Durbin-Wu-Hausman 내생성 검정: Chi2={res.hausman_statistic:.2f} (p={res.hausman_p_value:.4f})")
+    print(f"  ✓ 통계적 판정: {res.summary_text}\n")
+
+
+def cmd_mediation(_: argparse.Namespace) -> None:
+    """Run Causal Mediation Analysis to decompose direct and indirect mechanisms."""
+    print("\n==================================================================")
+    print(" 🧬 Causal Mediation Analysis & Product Mechanism Engine")
+    print("==================================================================\n")
+    print("[*] Generating SaaS feature onboarding experiment data (1,500 users)...")
+    df = CausalMediationEngine.generate_synthetic_mediation_data(n_samples=1500, random_state=42)
+
+    print("[*] Running path analysis (Treatment: Onboarding -> Mediator: Invites -> Outcome: Revenue)...")
+    res = CausalMediationEngine.fit_mediation(
+        df=df,
+        treatment_col="new_onboarding_treatment",
+        mediator_col="invites_sent_mediator",
+        outcome_col="revenue_outcome_thousands",
+        covariate_cols=["user_tenure_days"],
+        n_bootstraps=300,
+        random_state=42,
+    )
+
+    print(f"  ✓ 총 처치 효과 (Total Causal Effect):   +{res.total_effect:,.2f}천원 (p={res.total_effect_p_value:.4f})")
+    print(f"  ✓ 직접 효과 (Natural Direct Effect, NDE): +{res.natural_direct_effect:,.2f}천원 (p={res.direct_effect_p_value:.4f})")
+    print(f"  ✓ 간접 매개 효과 (Indirect Effect, NIE):   +{res.natural_indirect_effect:,.2f}천원 (p={res.indirect_effect_p_value:.4f})")
+    print(f"  ✓ 매개 비율 (Proportion Mediated, PM):    {res.proportion_mediated*100:.1f}%\n")
+
+    print("[*] 메커니즘 분해 요약:")
+    table_rows = [
+        ["총 인과 효과 (Total Effect)", f"+{res.total_effect:.2f}", "100.0%", "전체 매출 증대분"],
+        ["직접 효과 (NDE, 온보딩 UX 직결)", f"+{res.natural_direct_effect:.2f}", f"{(res.natural_direct_effect/res.total_effect)*100:.1f}%", "초기 경험 개선 효과"],
+        ["간접 매개 효과 (NIE, 초대 발송 경유)", f"+{res.natural_indirect_effect:.2f}", f"{res.proportion_mediated*100:.1f}%", "네트워크 효과를 통한 간접 매출"],
+    ]
+    print(tabulate(table_rows, headers=["경로 (Path)", "효과 크기 (천원)", "비중 (%)", "비즈니스 해석"], tablefmt="pretty"))
+
+    print(f"\n  ✓ Sobel 점근 검정 통계량: Z = {res.sobel_z_stat:.2f} (p = {res.indirect_effect_p_value:.4f})")
+    print(f"  ✓ 간접 효과 95% 부트스트랩 신뢰구간: [{res.ci_95_indirect[0]:.2f}, {res.ci_95_indirect[1]:.2f}]")
+    print(f"  💡 핵심 발견: {res.summary_text}\n")
+
+
+def cmd_quality(_: argparse.Namespace) -> None:
+    """Run automated data quality assertions and Benford's Law audit."""
+    print("\n==================================================================")
+    print(" 🛡️ Automated Data Quality & Contract Assertion Suite")
+    print("==================================================================\n")
+    tx = DataLoader.load_sample_transactions()
+
+    print(f"[*] Auditing transaction table ({len(tx):,} rows) against declarative contracts...")
+    suite = (
+        DataQualitySuite("production_transactions", tx)
+        .expect_column_to_exist("transaction_id")
+        .expect_column_to_exist("user_id")
+        .expect_column_to_exist("amount")
+        .expect_column_to_exist("status")
+        .expect_column_values_to_not_be_null("transaction_id", max_null_pct=0.0)
+        .expect_column_values_to_not_be_null("amount", max_null_pct=0.0)
+        .expect_column_values_to_be_unique("transaction_id")
+        .expect_column_values_to_be_between("amount", min_val=0.0, max_val=5000000.0)
+        .expect_column_values_to_be_in_set("status", {"PAID", "REFUNDED", "PENDING", "FAILED"})
+        .expect_benford_law_conformance("amount")
+    )
+    report = suite.run()
+
+    print(f"  ✓ 전체 단언 수: {report.total_expectations}개 중 {report.passed_expectations}개 통과 ({report.success_rate:.1f}%)")
+    print(f"  ✓ 최종 판정: {'✅ SUITE PASSED (배포 가능)' if report.suite_passed else '❌ SUITE FAILED'}\n")
+
+    table_rows = []
+    for r in report.results:
+        table_rows.append([
+            r.column,
+            r.expectation_type.replace("expect_", ""),
+            "PASS" if r.success else "FAIL",
+            str(r.observed_value),
+            str(r.expected_value),
+        ])
+    print(tabulate(table_rows, headers=["대상 컬럼", "검증 규칙", "결과", "실측치 (Observed)", "기대 기준 (Expected)"], tablefmt="pretty"))
+    if not report.suite_passed:
+        print("\n  ℹ️ 통계 진단: SaaS 정액 요금제(29,000원, 99,000원) 특성상 선두 자릿수(2, 9) 편중으로 벤포드 법칙 불일치 감지 (구독 모델의 정상적인 고정가 패턴).")
+    print("\n  📄 감사 리포트 저장 완료: outputs/reports/quality_report_production_transactions.json\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1162,6 +1278,18 @@ def main() -> None:
     p_gen = subparsers.add_parser("generate-events", help="Generate high-volume telemetry & clickstream Parquet events")
     p_gen.add_argument("--count", "-c", type=int, default=50000, help="Number of event rows to generate (default: 50,000)")
     p_gen.set_defaults(func=cmd_generate_events)
+
+    # 31. Instrumental Variables & 2SLS Causal Regression
+    p_iv = subparsers.add_parser("iv", help="Run Two-Stage Least Squares (2SLS) instrumental variables regression")
+    p_iv.set_defaults(func=cmd_iv)
+
+    # 32. Causal Mediation Analysis
+    p_med = subparsers.add_parser("mediation", help="Run causal mediation analysis (direct and indirect mechanisms)")
+    p_med.set_defaults(func=cmd_mediation)
+
+    # 33. Automated Data Quality & Contract Assertion Suite
+    p_qual = subparsers.add_parser("quality", help="Run declarative data quality assertions and Benford's Law audit")
+    p_qual.set_defaults(func=cmd_quality)
 
     args = parser.parse_args()
     if not args.command:

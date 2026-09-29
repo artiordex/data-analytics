@@ -112,7 +112,13 @@ from data_analytics.ts_econometrics import (
 from data_analytics.benchmark import EngineBenchmarkResult, OLAPBenchmarkSuite
 from data_analytics.executive_brief import ExecutiveBriefEngine, ExecutiveKPISnapshot
 from data_analytics.feature_store import FeatureStoreEngine, FeatureViewMeta
-from data_analytics.generator import generate_high_volume_event_stream
+from data_analytics.data_quality import DataQualitySuite, ExpectationResult, QualitySuiteReport
+from data_analytics.instrumental_vars import (
+    FirstStageDiagnostics,
+    InstrumentalVariablesEngine,
+    TwoStageLeastSquaresResult,
+)
+from data_analytics.mediation import CausalMediationEngine, MediationResult
 from data_analytics.synthetic_control import (
     ITSAResult,
     SCMResult,
@@ -126,9 +132,17 @@ from data_analytics.uplift import (
 )
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __all__ = [
     "DataLoader",
+    "InstrumentalVariablesEngine",
+    "TwoStageLeastSquaresResult",
+    "FirstStageDiagnostics",
+    "CausalMediationEngine",
+    "MediationResult",
+    "DataQualitySuite",
+    "QualitySuiteReport",
+    "ExpectationResult",
     "UpliftEngine",
     "UpliftEvaluationResult",
     "UpliftDecileSummary",
