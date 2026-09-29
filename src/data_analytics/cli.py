@@ -19,6 +19,7 @@ from data_analytics.benchmark import OLAPBenchmarkSuite
 from data_analytics.boosting_model import BoostingAnalyticsEngine
 from data_analytics.bsts import BayesianStructuralTimeSeriesEngine
 from data_analytics.anomaly_triage import MultivariateAnomalyEngine, generate_synthetic_transaction_stream
+from data_analytics.bayesian_ab import BayesianABEngine
 from data_analytics.causal import CausalInferenceEngine
 from data_analytics.churn_alert import ChurnEarlyWarningEngine, generate_synthetic_b2b_accounts
 from data_analytics.churn_model import ChurnPredictor
@@ -1569,6 +1570,80 @@ def cmd_anomaly_triage(_: argparse.Namespace) -> None:
     print()
 
 
+def cmd_bayesian_ab(_: argparse.Namespace) -> None:
+    """Run Bayesian Beta-Binomial A/B testing with ROPE, EOL, and K-arm Thompson allocation."""
+    print("\n==================================================================")
+    print(" 🧪 Bayesian A/B Testing Engine (Beta-Binomial + ROPE + EOL)")
+    print("==================================================================\n")
+
+    engine = BayesianABEngine(
+        prior_alpha=1.0,
+        prior_beta=1.0,
+        rope_half_width=0.005,  # ±0.5pp ROPE
+        n_mc_samples=100_000,
+        random_state=42,
+    )
+
+    # --- Scenario 1: Statistically decisive treatment winner ---
+    print("[*] 시나리오 1: 무료→유료 전환 온보딩 UI 실험 (Control: 8.2% vs Treatment: 12.4%, n=2,500/arm)")
+    res1 = engine.evaluate(
+        control_n=2500, control_successes=205,
+        treatment_n=2500, treatment_successes=310,
+        variant_names=("기존 온보딩 (Control)", "신규 체크리스트 UI (Treatment)"),
+    )
+    v_ctrl, v_trt = res1.variants
+    rows_1 = [
+        ["그룹", "표본 수", "전환 수", "전환율", "사후 평균 (95% CI)", "P(Best)", "기대 손실"],
+        [v_ctrl.name, f"{v_ctrl.n_obs:,}", f"{v_ctrl.n_successes:,}", f"{v_ctrl.conversion_rate*100:.2f}%",
+         f"{v_ctrl.posterior_mean*100:.2f}% [{v_ctrl.credible_interval_95[0]*100:.2f}%, {v_ctrl.credible_interval_95[1]*100:.2f}%]",
+         f"{v_ctrl.prob_best:.1%}", f"{res1.expected_loss_control:.5f}"],
+        [v_trt.name, f"{v_trt.n_obs:,}", f"{v_trt.n_successes:,}", f"{v_trt.conversion_rate*100:.2f}%",
+         f"{v_trt.posterior_mean*100:.2f}% [{v_trt.credible_interval_95[0]*100:.2f}%, {v_trt.credible_interval_95[1]*100:.2f}%]",
+         f"{v_trt.prob_best:.1%}", f"{res1.expected_loss_treatment:.5f}"],
+    ]
+    print(tabulate(rows_1[1:], headers=rows_1[0], tablefmt="pretty"))
+    print(f"\n  🎯 결론: {res1.rope_conclusion} | P(Treatment Better) = {res1.prob_treatment_better:.1%}")
+    print(f"  📈 상대적 업리프트: {res1.relative_uplift_pct:+.1f}% (95% CI: [{res1.relative_uplift_ci_95[0]:+.1f}%, {res1.relative_uplift_ci_95[1]:+.1f}%])")
+    print(f"  ✅ 권고사항: {res1.recommended_action}")
+
+    # --- Scenario 2: ROPE detection (nearly identical rates) ---
+    print("\n[*] 시나리오 2: ROPE 감지 — 미미한 효과 크기 확인 (Control: 10.00% vs Treatment: 10.04%, n=5,000/arm)")
+    rope_engine = BayesianABEngine(prior_alpha=1.0, prior_beta=1.0, rope_half_width=0.01, n_mc_samples=100_000, random_state=0)
+    res2 = rope_engine.evaluate(
+        control_n=5000, control_successes=500,
+        treatment_n=5000, treatment_successes=502,
+    )
+    print(f"  ROPE 결론: {res2.rope_conclusion} | P(Treatment Better) = {res2.prob_treatment_better:.1%}")
+    print(f"  권고: {res2.recommended_action}")
+
+    # --- Scenario 3: Multi-arm K=3 variant comparison ---
+    print("\n[*] 시나리오 3: K=3 다중 Arm 비교 — 가격 실험 (Free/Trial/Premium 랜딩 페이지)")
+    arm_data = {
+        "무료 플랜 강조 (Control)": (1500, 120),  # 8.0%
+        "30일 Trial 강조": (1500, 175),              # 11.7%
+        "Premium 소셜 프루프": (1500, 240),          # 16.0%
+    }
+    res3 = engine.multi_arm_compare(arm_data)
+    arm_rows = []
+    for name in res3.arm_names:
+        n, s = arm_data[name]
+        arm_rows.append([
+            name, f"{n:,}", f"{s:,}", f"{s/n*100:.1f}%",
+            f"{res3.prob_best[name]:.1%}",
+            f"{res3.expected_losses[name]:.5f}",
+            f"{res3.thompson_allocation[name]:.1%}",
+        ])
+    print(tabulate(arm_rows, headers=["Arm", "n", "전환", "전환율", "P(Best)", "기대 손실", "Thompson 배분"], tablefmt="pretty"))
+    print(f"\n  🏆 승자: {res3.winner or '미결정'}")
+    for ins in res3.insights:
+        print(f"  • {ins}")
+
+    print("\n💡 베이지안 A/B 전략 시사점 (Bayesian Testing Intelligence):")
+    for ins in res1.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1761,6 +1836,10 @@ def main() -> None:
     # 40. Multivariate Anomaly Triage (Isolation Forest + LOF + Mahalanobis consensus)
     p_anom = subparsers.add_parser("anomaly-triage", help="Run consensus multivariate anomaly detection on billing/revenue streams")
     p_anom.set_defaults(func=cmd_anomaly_triage)
+
+    # 41. Bayesian A/B Testing (Beta-Binomial + ROPE + EOL + K-arm Thompson)
+    p_bab = subparsers.add_parser("bayesian-ab", help="Run Bayesian Beta-Binomial A/B test with ROPE, EOL, and multi-arm Thompson allocation")
+    p_bab.set_defaults(func=cmd_bayesian_ab)
 
     args = parser.parse_args()
     if not args.command:
