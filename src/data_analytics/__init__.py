@@ -158,11 +158,35 @@ from data_analytics.sensitivity import (
     CinelliHazlettResult,
     RosenbaumResult,
 )
+from data_analytics.churn_alert import (
+    AccountHealth,
+    ChurnAlertSummary,
+    ChurnEarlyWarningEngine,
+    FactorScore,
+    HealthTier,
+    generate_synthetic_b2b_accounts,
+)
+from data_analytics.anomaly_triage import (
+    AnomalyRecord,
+    AnomalyTriageResult,
+    MultivariateAnomalyEngine,
+    generate_synthetic_transaction_stream,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 __all__ = [
     "DataLoader",
+    "MultivariateAnomalyEngine",
+    "AnomalyRecord",
+    "AnomalyTriageResult",
+    "generate_synthetic_transaction_stream",
+    "ChurnEarlyWarningEngine",
+    "AccountHealth",
+    "ChurnAlertSummary",
+    "FactorScore",
+    "HealthTier",
+    "generate_synthetic_b2b_accounts",
     "CausalSensitivityEngine",
     "CausalSensitivityResult",
     "RosenbaumResult",

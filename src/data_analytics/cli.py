@@ -18,7 +18,9 @@ from data_analytics.attribution import MultiTouchAttributionEngine
 from data_analytics.benchmark import OLAPBenchmarkSuite
 from data_analytics.boosting_model import BoostingAnalyticsEngine
 from data_analytics.bsts import BayesianStructuralTimeSeriesEngine
+from data_analytics.anomaly_triage import MultivariateAnomalyEngine, generate_synthetic_transaction_stream
 from data_analytics.causal import CausalInferenceEngine
+from data_analytics.churn_alert import ChurnEarlyWarningEngine, generate_synthetic_b2b_accounts
 from data_analytics.churn_model import ChurnPredictor
 from data_analytics.clustering import CustomerClusteringEngine
 from data_analytics.clv_btyd import BTYDEngine
@@ -1422,6 +1424,151 @@ def cmd_sensitivity(_: argparse.Namespace) -> None:
     print()
 
 
+def cmd_churn_alert(_: argparse.Namespace) -> None:
+    """Run B2B SaaS Customer Health Scoring & Churn Early Warning triage."""
+    print("\n==================================================================")
+    print(" 🚨 B2B SaaS Customer Health Scoring & Churn Early Warning Engine")
+    print("==================================================================\n")
+    print("[*] Generating synthetic B2B SaaS portfolio: 60 accounts (Starter/Growth/Scale/Enterprise)...")
+    df = generate_synthetic_b2b_accounts(n_accounts=60, seed=42)
+
+    print("[*] Evaluating 5-factor composite health scores (Activity WoW, Seat Utilization, Feature Adoption, Support Friction, Billing Health)...")
+    engine = ChurnEarlyWarningEngine()
+    summary = engine.analyze_portfolio(df)
+
+    s = summary.to_dict()
+    print(f"\n  ✓ 총 분석 계정: {s['total_accounts']}개 | 총 포트폴리오 MRR: ₩{s['total_mrr']:,.0f}")
+    print(f"  ✓ 평균 건강도 점수: {s['avg_health_score']:.1f}/100")
+    print(f"  ✓ 위험 노출 MRR: ₩{s['total_revenue_at_risk']:,.0f} (포트폴리오 대비 {s['risk_pct_of_mrr']:.1f}%)\n")
+
+    print("[*] 포트폴리오 Tier별 계정 분포 및 MRR 요약:")
+    tier_rows = []
+    tier_emoji = {"HEALTHY": "✅", "MONITOR": "⚠️", "AT_RISK": "🔶", "CRITICAL": "🔴"}
+    for tier, count in s["tier_distribution"].items():
+        pct = count / s["total_accounts"] * 100
+        mrr = s["tier_mrr"].get(tier, 0.0)
+        tier_rows.append([
+            f"{tier_emoji.get(tier, '')} {tier}",
+            count,
+            f"{pct:.1f}%",
+            f"₩{mrr:,.0f}",
+        ])
+    print(tabulate(tier_rows, headers=["Tier", "계정 수", "비율", "MRR"], tablefmt="pretty"))
+
+    if summary.critical_queue:
+        print(f"\n[*] 🔴 CRITICAL 계정 우선 인터벤션 큐 (매출 위험 역순, 상위 {min(5, len(summary.critical_queue))}개):")
+        crit_rows = []
+        for a in summary.critical_queue[:5]:
+            crit_rows.append([
+                a.account_id,
+                a.company_name,
+                f"{a.health_score:.1f}",
+                f"{a.churn_probability*100:.1f}%",
+                f"₩{a.revenue_at_risk:,.0f}",
+                a.primary_risk_factor,
+            ])
+        print(tabulate(crit_rows, headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"], tablefmt="pretty"))
+
+        print("\n[*] 최우선 CRITICAL 계정 처방적 플레이북 (Prescriptive Playbooks):")
+        top_crit = summary.critical_queue[0]
+        print(f"  → {top_crit.company_name} (Score: {top_crit.health_score:.1f}):")
+        for pb in top_crit.playbooks:
+            print(f"     • {pb}")
+
+    if summary.at_risk_queue:
+        print(f"\n[*] 🔶 AT_RISK 계정 모니터링 큐 (상위 {min(5, len(summary.at_risk_queue))}개):")
+        risk_rows = []
+        for a in summary.at_risk_queue[:5]:
+            risk_rows.append([
+                a.account_id,
+                a.company_name,
+                f"{a.health_score:.1f}",
+                f"{a.churn_probability*100:.1f}%",
+                f"₩{a.revenue_at_risk:,.0f}",
+                a.primary_risk_factor,
+            ])
+        print(tabulate(risk_rows, headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"], tablefmt="pretty"))
+
+    if summary.expansion_candidates:
+        print(f"\n[*] 💚 Expansion Upsell 후보 계정 (상위 {min(3, len(summary.expansion_candidates))}개 — AE 핸드오프 우선순위):")
+        exp_rows = []
+        for a in summary.expansion_candidates[:3]:
+            exp_rows.append([
+                a.account_id,
+                a.company_name,
+                f"{a.health_score:.1f}",
+                f"₩{a.mrr:,.0f}",
+                "Enterprise Tier 업그레이드 우선 타겟",
+            ])
+        print(tabulate(exp_rows, headers=["계정 ID", "회사명", "건강도", "현재 MRR", "AE 권고사항"], tablefmt="pretty"))
+
+    print(f"\n💡 포트폴리오 건전성 요약 (Customer Success Intelligence):")
+    print(f"  • CRITICAL + AT_RISK 계정 {s['critical_count'] + s['at_risk_count']}개 → 즉각 CSM 개입 필요")
+    print(f"  • 총 위험 MRR ₩{s['total_revenue_at_risk']:,.0f}은 즉각적 재계약 / 이탈 방어 ROI 기준으로 활용하십시오.")
+    print(f"  • Expansion 후보 {s['expansion_count']}개 계정 → AE 핸드오프로 Net New ARR 기회 포착 권고\n")
+
+def cmd_anomaly_triage(_: argparse.Namespace) -> None:
+    """Run Multivariate Anomaly Triage: Isolation Forest + LOF + Mahalanobis consensus."""
+    print("\n==================================================================")
+    print(" 🔍 Multivariate Anomaly Triage Engine (Consensus Ensemble)")
+    print("==================================================================\n")
+    print("[*] Generating synthetic B2B SaaS billing transaction stream (2,000 records, 4% injected fraud)...")
+    df = generate_synthetic_transaction_stream(n_records=2000, fraud_rate=0.04, seed=42)
+    feature_cols = ["amount_usd", "quantity", "hour_of_day", "day_of_week", "retry_count", "seats"]
+
+    print("[*] Fitting consensus anomaly detectors (Isolation Forest n=200, LOF k=20, Mahalanobis p97.5)...")
+    engine = MultivariateAnomalyEngine(
+        contamination=0.05,
+        n_estimators=200,
+        lof_neighbors=20,
+        mahal_threshold_pct=97.5,
+        consensus_threshold=0.55,
+    )
+    res = engine.fit_predict(df, feature_cols=feature_cols, top_n=15)
+
+    print(f"\n  ✓ 총 분석 거래: {res.n_total:,}건")
+    print(f"  ✓ 이상치 탐지: {res.n_anomalies}건 ({res.anomaly_rate_pct:.2f}%)")
+    print(f"  ✓ 3-Way 탐지기 일치율 (HIGH Confidence 비율): {res.detector_agreement_pct:.1f}%\n")
+
+    # Confidence breakdown
+    conf_counts = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
+    for a in res.top_anomalies:
+        conf_counts[a.confidence] = conf_counts.get(a.confidence, 0) + 1
+    conf_rows = [
+        ["🔴 HIGH (3/3 탐지기 일치)", conf_counts["HIGH"], "즉각 수동 사기 심사 우선"],
+        ["🟡 MEDIUM (2/3 일치)", conf_counts["MEDIUM"], "CSM/Finance 2차 검토"],
+        ["🟢 LOW (1/3 일치)", conf_counts["LOW"], "정기 배치 감사 큐 적재"],
+    ]
+    print("[*] 탐지 이상치 Confidence 등급 분류:")
+    print(tabulate(conf_rows, headers=["등급", "건수", "권고 액션"], tablefmt="pretty"))
+
+    if res.top_anomalies:
+        print(f"\n[*] 상위 이상치 Top {min(10, len(res.top_anomalies))}건 (컨센서스 점수 역순):")
+        anom_rows = []
+        for a in res.top_anomalies[:10]:
+            raw = a.raw or {}
+            anom_rows.append([
+                raw.get("txn_id", f"idx-{a.index}"),
+                f"${raw.get('amount_usd', 0):,.0f}" if "amount_usd" in raw else "-",
+                raw.get("retry_count", "-"),
+                raw.get("hour_of_day", "-"),
+                raw.get("seats", "-"),
+                f"{a.consensus_score:.3f}",
+                a.confidence,
+                ", ".join(a.top_drivers[:2]),
+            ])
+        print(tabulate(
+            anom_rows,
+            headers=["거래 ID", "금액(USD)", "재시도", "시간", "Seats", "컨센서스 점수", "신뢰도", "주요 드라이버"],
+            tablefmt="pretty"
+        ))
+
+    print("\n💡 이상치 탐지 인사이트 (Anomaly Intelligence):")
+    for ins in res.insights:
+        print(f"  • {ins}")
+    print()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="data-analytics",
@@ -1606,6 +1753,14 @@ def main() -> None:
     # 38. Causal Sensitivity Analysis & Rosenbaum Bounds
     p_sens = subparsers.add_parser("sensitivity", help="Run Rosenbaum Bounds (Gamma) and Cinelli-Hazlett (OVB) sensitivity")
     p_sens.set_defaults(func=cmd_sensitivity)
+
+    # 39. B2B SaaS Customer Health Scoring & Churn Early Warning
+    p_churn_alert = subparsers.add_parser("churn-alert", help="Run B2B SaaS multi-factor health scoring & churn triage with prescriptive playbooks")
+    p_churn_alert.set_defaults(func=cmd_churn_alert)
+
+    # 40. Multivariate Anomaly Triage (Isolation Forest + LOF + Mahalanobis consensus)
+    p_anom = subparsers.add_parser("anomaly-triage", help="Run consensus multivariate anomaly detection on billing/revenue streams")
+    p_anom.set_defaults(func=cmd_anomaly_triage)
 
     args = parser.parse_args()
     if not args.command:
