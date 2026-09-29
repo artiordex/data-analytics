@@ -215,9 +215,16 @@ from data_analytics.product_analytics import (
     PowerUserSegment,
     generate_synthetic_product_usage,
 )
+from data_analytics.scenario_planning import (
+    ScenarioPlanningEngine,
+    ScenarioPlanningReport,
+    ScenarioAssumptions,
+    ScenarioProjection,
+    TornadoSensitivity,
+)
 from data_analytics.visualizer import Visualizer
 
-__version__ = "0.18.0"
+__version__ = "0.19.0"
 __all__ = [
     "DataLoader",
     "BayesianABEngine",
