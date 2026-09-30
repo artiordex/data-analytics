@@ -1,8 +1,9 @@
 """Unit tests for Price Elasticity & Demand Shock Engine."""
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
+
 from data_analytics.price_elasticity import (
     PriceElasticityEngine,
     generate_saas_pricing_dataset,
@@ -60,8 +61,10 @@ def test_demand_shock_simulation():
     )
     assert shock.price_change_pct == pytest.approx(10.03, abs=0.5)
     assert shock.immediate_volume_change_pct < 0  # Volume drops
-    assert shock.steady_state_volume_change_pct < shock.immediate_volume_change_pct or \
-           abs(shock.steady_state_volume_change_pct) >= 0  # Adjust converges
+    assert (
+        shock.steady_state_volume_change_pct < shock.immediate_volume_change_pct
+        or abs(shock.steady_state_volume_change_pct) >= 0
+    )  # Adjust converges
     assert len(shock.trajectory) == 13  # t=0..12
     assert (shock.trajectory["period"] == list(range(13))).all()
 

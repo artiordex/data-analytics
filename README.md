@@ -112,7 +112,7 @@ data-analytics/
 │   ├── loader.py               # Pandas, Polars, DuckDB, NAS 로더
 │   ├── visualizer.py           # Seaborn 차트 생성기
 │   ├── reports.py              # 리포트 생성기
-│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (38개 커맨드 완비)
+│   └── cli.py                  # CLI 통합 콘솔 엔트리포인트 (48개 커맨드 완비)
 └── tests/
     ├── test_sensitivity.py         # 로젠바움 한계 및 Cinelli-Hazlett OVB 단위 테스트
     ├── test_instrumental_vars.py   # 도구변수 2SLS 단위 테스트
@@ -137,10 +137,10 @@ data-analytics/
 
 ---
 
-## 🛠️ 터미널 CLI 명령어 가이드 (38개 커맨드 완비)
+## 🛠️ 터미널 CLI 명령어 가이드 (48개 커맨드 완비)
 
 ```bash
-cd /home/kreverse/projects/data-analytics
+cd data-analytics
 
 # 1. 도구변수 2단계 최소자승법 (2SLS) 가격 탄력성 인과 추정
 uv run data-analytics iv
@@ -255,6 +255,37 @@ uv run data-analytics sensitivity
 
 # 38. 통합 분석 데모 실행
 uv run data-analytics demo
+
+# 39. B2B SaaS 고객 건강 점수 & 이탈 조기 경보
+uv run data-analytics churn-alert
+
+# 40. 다변량 이상 탐지 (Isolation Forest + LOF + Mahalanobis 앙상블)
+uv run data-analytics anomaly-triage
+
+# 41. 베이지안 A/B 테스트 (Beta-Binomial + ROPE + EOL + K-암 톰슨 샘플링)
+uv run data-analytics bayesian-ab
+
+# 42. 시장 규모 분석: TAM / SAM / SOM + HHI 경쟁 집중도 + Rogers 확산 곡선
+uv run data-analytics market-sizing
+
+# 43. 가격 탄력성 & 수요 충격 시뮬레이션 (log-log OLS + 수익 최적화)
+uv run data-analytics price-elasticity
+
+# 44. SaaS 퍼널 전환율 분석 (단계별 이탈 + 병목 진단)
+uv run data-analytics funnel
+
+# 45. 제품 분석: DAU/MAU 스티키니스 + Feature S-커브 + Power User
+uv run data-analytics product
+
+# 46. 네트워크 효과 & 바이럴 성장 (K-Factor + Bass 확산 + Metcalfe)
+uv run data-analytics network-effects
+
+# 47. 리텐션 경제학: GRR/NRR 코호트 + MRR 워터폴 + 이탈 ROI
+uv run data-analytics retention-economics
+
+# 48. 시나리오 플래닝: Bear/Base/Bull 몬테카를로 ARR + 토네이도 민감도
+uv run data-analytics scenario-planning
+
 ```
 
 ---
@@ -262,11 +293,11 @@ uv run data-analytics demo
 ## 🧪 테스트 실행 및 검증 (Automated Testing)
 
 ```bash
-# data-analytics 패키지 단위 테스트 (60개)
+# data-analytics 패키지 단위 테스트 (132개)
 uv run pytest
 
-# 모노레포 전체 생태계 통합 테스트 (83개)
+# 모노레포 전체 생태계 통합 테스트 (155개)
 ./bin/prj test
 ```
-- **60개 단위 테스트** 전체가 8초 이내에 100% 통과합니다.
-- 전체 생태계 테스트([`./bin/prj test`](file:///home/kreverse/projects/bin/prj)) 실행 시 **83개 전체 테스트 100% 통과 (Zero Error)**를 보장합니다.
+- **132개 단위 테스트** 전체가 10초 이내에 100% 통과합니다.
+- 전체 생태계 테스트([`./bin/prj test`](../bin/prj)) 실행 시 **모든 하위 프로젝트 100% 통과 (Zero Error)**를 보장합니다.

@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: survival.py
+# 경로: src/data_analytics/survival.py
+# 목적: 카플란-마이어 및 Cox 비례위험 모형 기반 고객 생존율을 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Customer Survival & Retention Analysis Engine using Lifelines.
 
 Implements Kaplan-Meier survival curves and Cox Proportional Hazards regression
@@ -9,7 +18,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -21,8 +29,9 @@ logger = logging.getLogger("data_analytics.survival")
 
 @dataclass
 class SurvivalKMResult:
-    median_survival_days: Optional[float]
-    summary_milestones: Dict[int, Dict[str, float]]  # {day: {survival_prob, ci_lower, ci_upper}}
+    """카플란-마이어 생존 확률 추정치 및 중위 잔존 기간을 저장함."""
+    median_survival_days: float | None
+    summary_milestones: dict[int, dict[str, float]]  # {day: {survival_prob, ci_lower, ci_upper}}
     total_samples: int
     observed_churn_events: int
     censored_samples: int
@@ -30,24 +39,26 @@ class SurvivalKMResult:
 
 @dataclass
 class CohortComparisonResult:
+    """코호트 집단 간 생존 곡선 차이에 대한 로그순위(Log-rank) 검정 결과를 저장함."""
     cohort_column: str
-    group_medians: Dict[str, Optional[float]]
-    group_90d_retention: Dict[str, float]
+    group_medians: dict[str, float | None]
+    group_90d_retention: dict[str, float]
     logrank_test_p_value: float
     is_statistically_significant: bool  # p < 0.05
 
 
 @dataclass
 class CoxHazardResult:
+    """Cox 비례위험 회귀계수 및 위험비(Hazard Ratio) 분석 결과를 저장함."""
     concordance_index: float
-    hazard_ratios: Dict[str, float]  # exp(coef)
-    p_values: Dict[str, float]
+    hazard_ratios: dict[str, float]  # exp(coef)
+    p_values: dict[str, float]
     summary_df: pd.DataFrame
-    insights: List[str]
+    insights: list[str]
 
 
 class CustomerSurvivalAnalyzer:
-    """Survival analysis toolkit for customer churn, lifetime duration, and hazard rates."""
+    """고객 계약 기간 및 이탈 사건에 대한 비모수/준모수 생존 분석을 수행함."""
 
     @classmethod
     def prepare_duration_data(
@@ -58,7 +69,7 @@ class CustomerSurvivalAnalyzer:
         signup_date_col: str = "signup_date",
         transaction_date_col: str = "transaction_date",
         amount_col: str = "amount",
-        reference_date: Optional[datetime] = None,
+        reference_date: datetime | None = None,
         churn_inactivity_days: int = 60,
     ) -> pd.DataFrame:
         """Constructs right-censored duration (T) and churn event indicator (E) per customer."""
@@ -76,20 +87,24 @@ class CustomerSurvivalAnalyzer:
             ref_dt = pd.to_datetime(reference_date)
 
         # Aggregate transaction statistics per user
-        tx_agg = tx.groupby(user_col).agg(
-            last_tx_date=(transaction_date_col, "max"),
-            tx_count=(transaction_date_col, "count"),
-            total_spend=(amount_col, "sum"),
-            avg_spend=(amount_col, "mean"),
-        ).reset_index()
+        tx_agg = (
+            tx.groupby(user_col)
+            .agg(
+                last_tx_date=(transaction_date_col, "max"),
+                tx_count=(transaction_date_col, "count"),
+                total_spend=(amount_col, "sum"),
+                avg_spend=(amount_col, "mean"),
+            )
+            .reset_index()
+        )
 
         merged = pd.merge(users, tx_agg, on=user_col, how="left")
         merged["tx_count"] = merged["tx_count"].fillna(0).astype(int)
         merged["total_spend"] = merged["total_spend"].fillna(0.0)
         merged["avg_spend"] = merged["avg_spend"].fillna(0.0)
 
-        durations: List[float] = []
-        events: List[int] = []
+        durations: list[float] = []
+        events: list[int] = []
 
         for _, row in merged.iterrows():
             signup_dt = row[signup_date_col]
@@ -126,7 +141,7 @@ class CustomerSurvivalAnalyzer:
         df: pd.DataFrame,
         duration_col: str = "duration",
         event_col: str = "event",
-        milestone_days: Optional[List[int]] = None,
+        milestone_days: list[int] | None = None,
     ) -> SurvivalKMResult:
         """Fits Kaplan-Meier survival estimator to quantify customer retention over time."""
         if milestone_days is None:
@@ -139,7 +154,7 @@ class CustomerSurvivalAnalyzer:
         median_survival = float(median_val) if np.isfinite(median_val) else None
 
         # Calculate survival probabilities at target milestone days
-        milestones: Dict[int, Dict[str, float]] = {}
+        milestones: dict[int, dict[str, float]] = {}
         for day in milestone_days:
             # Query point survival probability
             prob = float(kmf.predict(day))
@@ -181,8 +196,8 @@ class CustomerSurvivalAnalyzer:
         clean_df = df.dropna(subset=[cohort_col, duration_col, event_col])
         groups = clean_df[cohort_col].unique()
 
-        group_medians: Dict[str, Optional[float]] = {}
-        group_90d: Dict[str, float] = {}
+        group_medians: dict[str, float | None] = {}
+        group_90d: dict[str, float] = {}
 
         for grp in groups:
             sub = clean_df[clean_df[cohort_col] == grp]
@@ -228,7 +243,7 @@ class CustomerSurvivalAnalyzer:
     def fit_cox_hazard(
         cls,
         df: pd.DataFrame,
-        covariate_cols: List[str],
+        covariate_cols: list[str],
         duration_col: str = "duration",
         event_col: str = "event",
         penalizer: float = 0.01,
@@ -244,9 +259,9 @@ class CustomerSurvivalAnalyzer:
         cph.fit(encoded_df, duration_col=duration_col, event_col=event_col)
 
         summary = cph.summary.copy()
-        hazard_ratios: Dict[str, float] = {}
-        p_values: Dict[str, float] = {}
-        insights: List[str] = []
+        hazard_ratios: dict[str, float] = {}
+        p_values: dict[str, float] = {}
+        insights: list[str] = []
 
         for idx, row in summary.iterrows():
             col_name = str(idx)
@@ -259,15 +274,23 @@ class CustomerSurvivalAnalyzer:
                 if hr > 1.0:
                     pct_increase = round((hr - 1.0) * 100, 1)
                     if pct_increase > 0.0:
-                        insights.append(f"'{col_name}' 유저는 기준 집단 대비 이탈 위험률(Hazard Rate)이 {pct_increase}% 유의미하게 높습니다 (p={pval:.4f}).")
+                        insights.append(
+                            f"'{col_name}' 유저는 기준 집단 대비 이탈 위험률(Hazard Rate)이 {pct_increase}% 유의미하게 높습니다 (p={pval:.4f})."
+                        )
                     else:
-                        insights.append(f"'{col_name}' 유저는 수치가 증가할수록 이탈 위험률이 유의미하게 상승합니다 (Hazard Ratio={hr:.6f}, p={pval:.4f}).")
+                        insights.append(
+                            f"'{col_name}' 유저는 수치가 증가할수록 이탈 위험률이 유의미하게 상승합니다 (Hazard Ratio={hr:.6f}, p={pval:.4f})."
+                        )
                 else:
                     pct_decrease = round((1.0 - hr) * 100, 1)
                     if pct_decrease > 0.0:
-                        insights.append(f"'{col_name}' 유저는 기준 집단 대비 이탈 위험률이 {pct_decrease}% 유의미하게 낮습니다 (생존력 우수, p={pval:.4f}).")
+                        insights.append(
+                            f"'{col_name}' 유저는 기준 집단 대비 이탈 위험률이 {pct_decrease}% 유의미하게 낮습니다 (생존력 우수, p={pval:.4f})."
+                        )
                     else:
-                        insights.append(f"'{col_name}' 유저는 수치가 증가할수록 이탈 위험률이 유의미하게 감소합니다 (보호 효과, Hazard Ratio={hr:.6f}, p={pval:.4f}).")
+                        insights.append(
+                            f"'{col_name}' 유저는 수치가 증가할수록 이탈 위험률이 유의미하게 감소합니다 (보호 효과, Hazard Ratio={hr:.6f}, p={pval:.4f})."
+                        )
 
         if not insights:
             insights.append("5% 유의수준에서 통계적으로 유의미한 단일 위험 요인은 발견되지 않았습니다.")

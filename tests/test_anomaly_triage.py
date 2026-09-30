@@ -1,8 +1,8 @@
 """Unit tests for Multivariate Anomaly Triage Engine."""
 
-import pytest
 import numpy as np
 import pandas as pd
+
 from data_analytics.anomaly_triage import (
     MultivariateAnomalyEngine,
     generate_synthetic_transaction_stream,
@@ -12,38 +12,43 @@ from data_analytics.anomaly_triage import (
 def _make_clean_df(n: int = 300, seed: int = 0) -> pd.DataFrame:
     """Generate clearly clean data with no anomalies."""
     rng = np.random.default_rng(seed)
-    return pd.DataFrame({
-        "amount": rng.normal(200, 30, n).clip(50, 600),
-        "quantity": rng.integers(1, 5, n),
-        "hour": rng.integers(9, 18, n),
-        "retries": np.zeros(n, dtype=int),
-        "seats": rng.integers(1, 10, n),
-    })
+    return pd.DataFrame(
+        {
+            "amount": rng.normal(200, 30, n).clip(50, 600),
+            "quantity": rng.integers(1, 5, n),
+            "hour": rng.integers(9, 18, n),
+            "retries": np.zeros(n, dtype=int),
+            "seats": rng.integers(1, 10, n),
+        }
+    )
 
 
 def _make_injected_df(n_normal: int = 300, n_fraud: int = 15, seed: int = 42) -> pd.DataFrame:
     """Clean data with injected extreme outliers."""
     rng = np.random.default_rng(seed)
-    normal = pd.DataFrame({
-        "amount": rng.normal(200, 30, n_normal).clip(50, 600),
-        "quantity": rng.integers(1, 5, n_normal),
-        "hour": rng.integers(9, 18, n_normal),
-        "retries": np.zeros(n_normal, dtype=int),
-        "seats": rng.integers(1, 10, n_normal),
-    })
-    fraud = pd.DataFrame({
-        "amount": rng.uniform(15000, 50000, n_fraud),
-        "quantity": rng.integers(50, 200, n_fraud),
-        "hour": rng.choice([1, 2, 3, 23], n_fraud),
-        "retries": rng.integers(5, 15, n_fraud),
-        "seats": rng.integers(500, 2000, n_fraud),
-    })
+    normal = pd.DataFrame(
+        {
+            "amount": rng.normal(200, 30, n_normal).clip(50, 600),
+            "quantity": rng.integers(1, 5, n_normal),
+            "hour": rng.integers(9, 18, n_normal),
+            "retries": np.zeros(n_normal, dtype=int),
+            "seats": rng.integers(1, 10, n_normal),
+        }
+    )
+    fraud = pd.DataFrame(
+        {
+            "amount": rng.uniform(15000, 50000, n_fraud),
+            "quantity": rng.integers(50, 200, n_fraud),
+            "hour": rng.choice([1, 2, 3, 23], n_fraud),
+            "retries": rng.integers(5, 15, n_fraud),
+            "seats": rng.integers(500, 2000, n_fraud),
+        }
+    )
     return pd.concat([normal, fraud], ignore_index=True)
 
 
 def test_mahalanobis_clean_data():
     """Mahalanobis scores should be near-zero for in-distribution points."""
-    engine = MultivariateAnomalyEngine(contamination=0.05, consensus_threshold=0.55)
     X = np.random.default_rng(0).normal(0, 1, (200, 3))
     scores = MultivariateAnomalyEngine._mahalanobis_scores(X)
     assert scores.shape == (200,)

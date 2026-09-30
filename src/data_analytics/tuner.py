@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: tuner.py
+# 경로: src/data_analytics/tuner.py
+# 목적: Optuna TPE 기반 베이지안 하이퍼파라미터 최적화를 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Bayesian Hyperparameter Optimization Engine using Optuna.
 
 Finds optimal hyperparameters for LightGBM and XGBoost via Tree-structured
@@ -8,13 +17,14 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal, cast
 
 import lightgbm as lgb
 import numpy as np
 import optuna
 import pandas as pd
 import xgboost as xgb
+from sklearn.base import BaseEstimator
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
 
 # Silence verbose Optuna logs unless set to DEBUG
@@ -25,16 +35,17 @@ logger = logging.getLogger("data_analytics.tuner")
 
 @dataclass
 class TuningResult:
+    """베이지안 하이퍼파라미터 최적화 결과, 최적 점수 및 최적 파라미터를 저장함."""
     algorithm: str
     target_metric: str
     best_score: float
-    best_params: Dict[str, Any]
+    best_params: dict[str, Any]
     n_trials: int
     study: optuna.Study
 
 
 class BayesianModelTuner:
-    """Automated Bayesian hyperparameter tuning using Optuna TPE sampler."""
+    """Optuna TPE 샘플러를 활용하여 LightGBM 및 XGBoost 모형의 최적 하이퍼파라미터를 탐색함."""
 
     @classmethod
     def tune_churn_classifier(
@@ -89,7 +100,7 @@ class BayesianModelTuner:
                 }
                 model = xgb.XGBClassifier(**params)
 
-            scores = cross_val_score(model, X, y, cv=skf, scoring="roc_auc", n_jobs=1)
+            scores = cross_val_score(cast(BaseEstimator, model), X, y, cv=skf, scoring="roc_auc", n_jobs=1)
             return float(np.mean(scores))
 
         study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=random_state))
@@ -149,7 +160,7 @@ class BayesianModelTuner:
                 model = xgb.XGBRegressor(**params)
 
             # neg_root_mean_squared_error is maximized by sklearn
-            scores = cross_val_score(model, X, y, cv=kf, scoring="neg_root_mean_squared_error", n_jobs=1)
+            scores = cross_val_score(cast(BaseEstimator, model), X, y, cv=kf, scoring="neg_root_mean_squared_error", n_jobs=1)
             return float(np.mean(scores))
 
         study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=random_state))

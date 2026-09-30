@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: churn_alert.py
+# 경로: src/data_analytics/churn_alert.py
+# 목적: B2B SaaS 고객 건강도 채점 및 조기 이탈 경보를 생성함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """B2B SaaS Customer Health Scoring & Churn Early Warning Engine.
 
 Implements multi-factor behavioral health indices, involuntary & voluntary churn
@@ -9,13 +18,14 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 
-class HealthTier(str, enum.Enum):
+class HealthTier(enum.StrEnum):
+    """고객 건강도 등급(HEALTHY, MONITOR, AT_RISK, CRITICAL)을 정의하는 열거형 클래스임."""
     HEALTHY = "HEALTHY"
     MONITOR = "MONITOR"
     AT_RISK = "AT_RISK"
@@ -24,7 +34,7 @@ class HealthTier(str, enum.Enum):
 
 @dataclass
 class FactorScore:
-    """Individual health component score and diagnostic rationale."""
+    """건강도 산출에 기여한 개별 요인별 가중치 및 점수를 저장함."""
 
     name: str
     weight: float
@@ -35,7 +45,7 @@ class FactorScore:
 
 @dataclass
 class AccountHealth:
-    """Evaluated health state, churn exposure, and playbooks for a single account."""
+    """단일 B2B 계정의 종합 건강도 점수, 위험 요인 및 권고 액션을 저장함."""
 
     account_id: str
     company_name: str
@@ -45,10 +55,10 @@ class AccountHealth:
     churn_probability: float
     revenue_at_risk: float
     primary_risk_factor: str
-    factor_scores: List[FactorScore] = field(default_factory=list)
-    playbooks: List[str] = field(default_factory=list)
+    factor_scores: list[FactorScore] = field(default_factory=list)
+    playbooks: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "account_id": self.account_id,
             "company_name": self.company_name,
@@ -65,26 +75,24 @@ class AccountHealth:
 
 @dataclass
 class ChurnAlertSummary:
-    """Portfolio-level health overview and aggregate revenue risk."""
+    """전체 포트폴리오 고객 건강도 분포 및 위험 노출 매출 요약을 저장함."""
 
     total_accounts: int
     total_mrr: float
     total_revenue_at_risk: float
     avg_health_score: float
-    tier_distribution: Dict[str, int]
-    tier_mrr: Dict[str, float]
-    critical_queue: List[AccountHealth]
-    at_risk_queue: List[AccountHealth]
-    expansion_candidates: List[AccountHealth]
+    tier_distribution: dict[str, int]
+    tier_mrr: dict[str, float]
+    critical_queue: list[AccountHealth]
+    at_risk_queue: list[AccountHealth]
+    expansion_candidates: list[AccountHealth]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "total_accounts": self.total_accounts,
             "total_mrr": round(self.total_mrr, 2),
             "total_revenue_at_risk": round(self.total_revenue_at_risk, 2),
-            "risk_pct_of_mrr": round(
-                (self.total_revenue_at_risk / max(self.total_mrr, 1.0)) * 100, 2
-            ),
+            "risk_pct_of_mrr": round((self.total_revenue_at_risk / max(self.total_mrr, 1.0)) * 100, 2),
             "avg_health_score": round(self.avg_health_score, 1),
             "tier_distribution": self.tier_distribution,
             "tier_mrr": {k: round(v, 2) for k, v in self.tier_mrr.items()},
@@ -95,7 +103,7 @@ class ChurnAlertSummary:
 
 
 class ChurnEarlyWarningEngine:
-    """Engine for multi-factor SaaS health scoring and churn triage."""
+    """다차원 사용 패턴 및 재무 지표를 결합하여 B2B SaaS 고객 이탈 조기 경보를 발행함."""
 
     DEFAULT_WEIGHTS = {
         "activity_velocity": 0.25,
@@ -105,7 +113,7 @@ class ChurnEarlyWarningEngine:
         "billing_health": 0.20,
     }
 
-    def __init__(self, weights: Optional[Dict[str, float]] = None):
+    def __init__(self, weights: dict[str, float] | None = None):
         raw_weights = weights or self.DEFAULT_WEIGHTS.copy()
         total_w = sum(raw_weights.values())
         self.weights = {k: v / total_w for k, v in raw_weights.items()}
@@ -113,15 +121,15 @@ class ChurnEarlyWarningEngine:
     def _score_activity_velocity(self, wow_change: float) -> tuple[float, str]:
         """Score activity velocity based on Week-over-Week usage delta."""
         if wow_change >= 0.15:
-            return 100.0, f"Rapid growth (+{wow_change*100:.1f}% WoW sessions)"
+            return 100.0, f"Rapid growth (+{wow_change * 100:.1f}% WoW sessions)"
         elif wow_change >= 0.0:
-            return 85.0, f"Stable activity (+{wow_change*100:.1f}% WoW sessions)"
+            return 85.0, f"Stable activity (+{wow_change * 100:.1f}% WoW sessions)"
         elif wow_change >= -0.15:
-            return 65.0, f"Mild dip ({wow_change*100:.1f}% WoW sessions)"
+            return 65.0, f"Mild dip ({wow_change * 100:.1f}% WoW sessions)"
         elif wow_change >= -0.35:
-            return 40.0, f"Significant drop ({wow_change*100:.1f}% WoW sessions)"
+            return 40.0, f"Significant drop ({wow_change * 100:.1f}% WoW sessions)"
         else:
-            return 15.0, f"Critical activity cliff ({wow_change*100:.1f}% WoW sessions)"
+            return 15.0, f"Critical activity cliff ({wow_change * 100:.1f}% WoW sessions)"
 
     def _score_seat_utilization(self, active_seats: int, total_seats: int) -> tuple[float, str]:
         """Score license utilization."""
@@ -129,13 +137,13 @@ class ChurnEarlyWarningEngine:
             return 50.0, "Undefined seat capacity"
         utilization = active_seats / total_seats
         if utilization >= 0.85:
-            return 100.0, f"High utilization ({utilization*100:.0f}%, {active_seats}/{total_seats})"
+            return 100.0, f"High utilization ({utilization * 100:.0f}%, {active_seats}/{total_seats})"
         elif utilization >= 0.65:
-            return 80.0, f"Optimal utilization ({utilization*100:.0f}%, {active_seats}/{total_seats})"
+            return 80.0, f"Optimal utilization ({utilization * 100:.0f}%, {active_seats}/{total_seats})"
         elif utilization >= 0.45:
-            return 50.0, f"Underutilized licenses ({utilization*100:.0f}%, {active_seats}/{total_seats})"
+            return 50.0, f"Underutilized licenses ({utilization * 100:.0f}%, {active_seats}/{total_seats})"
         else:
-            return 20.0, f"Severe shelfware risk ({utilization*100:.0f}%, {active_seats}/{total_seats})"
+            return 20.0, f"Severe shelfware risk ({utilization * 100:.0f}%, {active_seats}/{total_seats})"
 
     def _score_feature_adoption(self, adopted_count: int, total_features: int) -> tuple[float, str]:
         """Score feature adoption breadth across key stickiness drivers."""
@@ -175,40 +183,62 @@ class ChurnEarlyWarningEngine:
         else:
             return 0.0, f"{failed_retries} failed retries (high involuntary churn risk)"
 
-    def evaluate_account(self, row: pd.Series | Dict[str, Any]) -> AccountHealth:
+    def evaluate_account(self, row: pd.Series | dict[str, Any]) -> AccountHealth:
         """Evaluate a single customer account record."""
+        def _get_float(key: str, default: float = 0.0) -> float:
+            val = row.get(key, default)
+            return default if val is None or pd.isna(val) else float(val)
+
+        def _get_int(key: str, default: int = 0) -> int:
+            val = row.get(key, default)
+            return default if val is None or pd.isna(val) else int(val)
+
         account_id = str(row.get("account_id", "ACC-UNKNOWN"))
         company_name = str(row.get("company_name", account_id))
-        mrr = float(row.get("mrr", 0.0))
+        mrr = _get_float("mrr", 0.0)
 
         # 1. Activity Velocity
-        wow_change = float(row.get("wow_activity_change", 0.0))
+        wow_change = _get_float("wow_activity_change", 0.0)
         act_score, act_desc = self._score_activity_velocity(wow_change)
 
         # 2. Seat Utilization
-        active_seats = int(row.get("active_seats", 1))
-        contracted_seats = int(row.get("contracted_seats", 1))
+        active_seats = _get_int("active_seats", 1)
+        contracted_seats = _get_int("contracted_seats", 1)
         seat_score, seat_desc = self._score_seat_utilization(active_seats, contracted_seats)
 
         # 3. Feature Adoption
-        adopted_feat = int(row.get("adopted_features", 1))
-        total_feat = int(row.get("total_features", 5))
+        adopted_feat = _get_int("adopted_features", 1)
+        total_feat = _get_int("total_features", 5)
         feat_score, feat_desc = self._score_feature_adoption(adopted_feat, total_feat)
 
         # 4. Support Friction
-        open_tickets = int(row.get("open_tickets", 0))
-        avg_csat = float(row.get("avg_csat", 5.0))
+        open_tickets = _get_int("open_tickets", 0)
+        avg_csat = _get_float("avg_csat", 5.0)
         supp_score, supp_desc = self._score_support_friction(open_tickets, avg_csat)
 
         # 5. Billing Health
-        failed_retries = int(row.get("failed_payment_retries", 0))
+        failed_retries = _get_int("failed_payment_retries", 0)
         bill_score, bill_desc = self._score_billing_health(failed_retries)
 
         factors = [
             FactorScore("activity_velocity", self.weights["activity_velocity"], wow_change, act_score, act_desc),
-            FactorScore("seat_utilization", self.weights["seat_utilization"], active_seats / max(contracted_seats, 1), seat_score, seat_desc),
-            FactorScore("feature_adoption", self.weights["feature_adoption"], adopted_feat / max(total_feat, 1), feat_score, feat_desc),
-            FactorScore("support_friction", self.weights["support_friction"], float(open_tickets), supp_score, supp_desc),
+            FactorScore(
+                "seat_utilization",
+                self.weights["seat_utilization"],
+                active_seats / max(contracted_seats, 1),
+                seat_score,
+                seat_desc,
+            ),
+            FactorScore(
+                "feature_adoption",
+                self.weights["feature_adoption"],
+                adopted_feat / max(total_feat, 1),
+                feat_score,
+                feat_desc,
+            ),
+            FactorScore(
+                "support_friction", self.weights["support_friction"], float(open_tickets), supp_score, supp_desc
+            ),
             FactorScore("billing_health", self.weights["billing_health"], float(failed_retries), bill_score, bill_desc),
         ]
 
@@ -235,7 +265,7 @@ class ChurnEarlyWarningEngine:
         primary_risk = min_factor.name if min_factor.score < 70.0 else "none"
 
         # Generate prescriptive playbooks
-        playbooks: List[str] = []
+        playbooks: list[str] = []
         if failed_retries > 0:
             playbooks.append(
                 f"[DUNNING_RECOVERY] Trigger smart retry schedule; display in-app card update banner for {failed_retries} failed charge(s)."
@@ -246,7 +276,7 @@ class ChurnEarlyWarningEngine:
             )
         if wow_change <= -0.25:
             playbooks.append(
-                f"[RE-ENGAGEMENT_BLITZ] WoW activity collapsed by {abs(wow_change*100):.0f}%. Reach out to executive sponsor; offer workflow optimization."
+                f"[RE-ENGAGEMENT_BLITZ] WoW activity collapsed by {abs(wow_change * 100):.0f}%. Reach out to executive sponsor; offer workflow optimization."
             )
         if open_tickets >= 2 or (open_tickets >= 1 and avg_csat < 3.5):
             playbooks.append(
@@ -279,7 +309,7 @@ class ChurnEarlyWarningEngine:
 
     def analyze_portfolio(self, df: pd.DataFrame) -> ChurnAlertSummary:
         """Run triage over an entire portfolio of customer accounts."""
-        evaluated: List[AccountHealth] = []
+        evaluated: list[AccountHealth] = []
         for _, row in df.iterrows():
             evaluated.append(self.evaluate_account(row))
 
@@ -323,8 +353,24 @@ def generate_synthetic_b2b_accounts(n_accounts: int = 60, seed: int = 42) -> pd.
     rng = np.random.default_rng(seed)
 
     company_prefixes = [
-        "Acro", "Omni", "Hyper", "Nova", "Cyber", "Data", "Cloud", "Apex", "Vortex",
-        "Meta", "Synapse", "Pulse", "Stratum", "Sol", "Aura", "Prime", "Quantum", "Nexus"
+        "Acro",
+        "Omni",
+        "Hyper",
+        "Nova",
+        "Cyber",
+        "Data",
+        "Cloud",
+        "Apex",
+        "Vortex",
+        "Meta",
+        "Synapse",
+        "Pulse",
+        "Stratum",
+        "Sol",
+        "Aura",
+        "Prime",
+        "Quantum",
+        "Nexus",
     ]
     company_suffixes = ["Tech", "Labs", "AI", "Analytics", "Networks", "Solutions", "Dynamics", "Systems", "Corp"]
 
@@ -370,19 +416,21 @@ def generate_synthetic_b2b_accounts(n_accounts: int = 60, seed: int = 42) -> pd.
         active_seats = max(1, int(round(contracted_seats * seat_util_ratio)))
         active_seats = min(active_seats, contracted_seats)
 
-        rows.append({
-            "account_id": f"ACC-{i:04d}",
-            "company_name": c_name,
-            "plan_tier": plan,
-            "mrr": round(mrr, 2),
-            "contracted_seats": contracted_seats,
-            "active_seats": active_seats,
-            "wow_activity_change": round(wow_activity_change, 3),
-            "adopted_features": adopted_features,
-            "total_features": 5,
-            "open_tickets": open_tickets,
-            "avg_csat": round(avg_csat, 2),
-            "failed_payment_retries": failed_retries,
-        })
+        rows.append(
+            {
+                "account_id": f"ACC-{i:04d}",
+                "company_name": c_name,
+                "plan_tier": plan,
+                "mrr": round(mrr, 2),
+                "contracted_seats": contracted_seats,
+                "active_seats": active_seats,
+                "wow_activity_change": round(wow_activity_change, 3),
+                "adopted_features": adopted_features,
+                "total_features": 5,
+                "open_tickets": open_tickets,
+                "avg_csat": round(avg_csat, 2),
+                "failed_payment_retries": failed_retries,
+            }
+        )
 
     return pd.DataFrame(rows)

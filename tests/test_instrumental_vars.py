@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pytest
-
 from data_analytics.instrumental_vars import InstrumentalVariablesEngine
 
 

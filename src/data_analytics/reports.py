@@ -1,12 +1,20 @@
+# =============================================================================
+# 파일명: reports.py
+# 경로: src/data_analytics/reports.py
+# 목적: 분석 결과 종합 보고서 및 요약 차트를 생성함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Automated Business Analytics & Executive Report Generator."""
 
 from __future__ import annotations
 
 import logging
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
 
 import pandas as pd
 from tabulate import tabulate
@@ -17,9 +25,9 @@ logger = logging.getLogger("data_analytics.reports")
 
 
 class ReportGenerator:
-    """Generates Markdown and HTML executive KPI and growth reports."""
+    """분석 산출물을 바탕으로 정형화된 Markdown 및 요약 리포트를 발행함."""
 
-    def __init__(self, output_dir: Optional[Path] = None):
+    def __init__(self, output_dir: Path | None = None):
         self.output_dir = output_dir or REPORTS_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -75,26 +83,30 @@ class ReportGenerator:
         table_df = recent_mrr[["period_str", "mrr_fmt", "growth_fmt", "users_fmt", "arpu_fmt"]]
         table_df.columns = ["기준월", "MRR 매출", "전월대비 성장률", "유료 고객수", "ARPU"]
         md_lines.append(tabulate(table_df, headers="keys", tablefmt="github", showindex=False))
-        md_lines.extend([
-            "",
-            "---",
-            "",
-            "## 3. 사용자 잔존율 및 코호트 분석 (Cohort Retention Analysis)",
-            "",
-        ])
+        md_lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 3. 사용자 잔존율 및 코호트 분석 (Cohort Retention Analysis)",
+                "",
+            ]
+        )
 
         if "cohort_chart" in figures:
             fig_rel = figures["cohort_chart"].name
             md_lines.append(f"![코호트 잔존율]({fig_rel})\n")
 
-        md_lines.extend([
-            "* **코호트 인사이트**: 초기 가입 후 1개월 차(Month 1) 잔존율 유지 여부가 LTV와 장기 성장의 핵심 지표입니다.",
-            "",
-            "---",
-            "",
-            "## 4. 전환 퍼널 및 사용자 이탈 분석 (Funnel Conversion)",
-            "",
-        ])
+        md_lines.extend(
+            [
+                "* **코호트 인사이트**: 초기 가입 후 1개월 차(Month 1) 잔존율 유지 여부가 LTV와 장기 성장의 핵심 지표입니다.",
+                "",
+                "---",
+                "",
+                "## 4. 전환 퍼널 및 사용자 이탈 분석 (Funnel Conversion)",
+                "",
+            ]
+        )
 
         if "funnel_chart" in figures:
             fig_rel = figures["funnel_chart"].name
@@ -141,7 +153,7 @@ class ReportGenerator:
     <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
       <div class="text-xs font-semibold text-slate-500 uppercase">월간 반복 매출 (MRR)</div>
       <div class="text-3xl font-extrabold text-blue-700 mt-1">{latest_mrr:,.0f} 원</div>
-      <div class="text-xs text-emerald-600 font-semibold mt-2">전월 대비 {'+' if mom_growth>=0 else ''}{mom_growth:.1f}% (ARR: {latest_arr:,.0f}원)</div>
+      <div class="text-xs text-emerald-600 font-semibold mt-2">전월 대비 {"+" if mom_growth >= 0 else ""}{mom_growth:.1f}% (ARR: {latest_arr:,.0f}원)</div>
     </div>
     <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
       <div class="text-xs font-semibold text-slate-500 uppercase">유료 구독 고객 수</div>
@@ -159,15 +171,15 @@ class ReportGenerator:
   <section class="space-y-6">
     <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
       <h2 class="text-lg font-bold text-slate-900 mb-4">1. 매출 성장 및 고객 추이</h2>
-      <img src="{figures.get('mrr_chart', Path('')).name}" class="w-full rounded-lg border" alt="MRR Trend">
+      <img src="{figures.get("mrr_chart", Path("")).name}" class="w-full rounded-lg border" alt="MRR Trend">
     </div>
     <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
       <h2 class="text-lg font-bold text-slate-900 mb-4">2. 월별 코호트 잔존율 (Cohort Retention)</h2>
-      <img src="{figures.get('cohort_chart', Path('')).name}" class="w-full rounded-lg border" alt="Cohort Heatmap">
+      <img src="{figures.get("cohort_chart", Path("")).name}" class="w-full rounded-lg border" alt="Cohort Heatmap">
     </div>
     <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
       <h2 class="text-lg font-bold text-slate-900 mb-4">3. 사용자 전환 퍼널 (Funnel Drop-off)</h2>
-      <img src="{figures.get('funnel_chart', Path('')).name}" class="w-full rounded-lg border" alt="Funnel">
+      <img src="{figures.get("funnel_chart", Path("")).name}" class="w-full rounded-lg border" alt="Funnel">
     </div>
   </section>
 </body>

@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: boosting_model.py
+# 경로: src/data_analytics/boosting_model.py
+# 목적: LightGBM 및 XGBoost 기반 고객 이탈 및 CLV 예측 모델을 학습함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """High-Performance Gradient Boosting Engine for CLV & Churn Analytics.
 
 Integrates LightGBM and XGBoost for Customer Lifetime Value (CLV) regression
@@ -8,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Literal
 
 import lightgbm as lgb
 import numpy as np
@@ -32,31 +41,33 @@ logger = logging.getLogger("data_analytics.boosting")
 
 @dataclass
 class CLVRegressionResult:
+    """LightGBM 및 XGBoost 기반 고객 생애 가치(CLV) 회귀 평가 결과를 저장함."""
     algorithm: str
     rmse: float
     mae: float
     r2: float
     mape: float
-    feature_importances: Dict[str, float]
+    feature_importances: dict[str, float]
     predictions_sample: pd.DataFrame
     model: Any
 
 
 @dataclass
 class ChurnBoostingResult:
+    """그래디언트 부스팅 기반 고객 이탈 분류 모델 학습 및 특성 중요도 결과를 저장함."""
     algorithm: str
     roc_auc: float
     pr_auc: float  # Average Precision (vital for imbalanced data)
     f1_score: float
     brier_score: float
     accuracy: float
-    feature_importances: Dict[str, float]
+    feature_importances: dict[str, float]
     predictions_sample: pd.DataFrame
     model: Any
 
 
 class BoostingAnalyticsEngine:
-    """Production-grade Gradient Boosting engine using LightGBM and XGBoost."""
+    """LightGBM 및 XGBoost 알고리즘을 활용하여 이탈 예측 및 매출 회귀 분석을 수행함."""
 
     @classmethod
     def train_clv_regressor(
@@ -65,18 +76,16 @@ class BoostingAnalyticsEngine:
         y: pd.Series,
         test_size: float = 0.2,
         algorithm: Literal["lightgbm", "xgboost"] = "lightgbm",
-        params: Optional[Dict[str, Any]] = None,
+        params: dict[str, Any] | None = None,
         random_state: int = 42,
     ) -> CLVRegressionResult:
         """Trains a gradient-boosted regressor to predict forward customer lifetime spend."""
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=random_state
-        )
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=test_size, random_state=random_state)
 
         feature_names = list(X.columns)
 
         if algorithm == "lightgbm":
-            default_params: Dict[str, Any] = {
+            default_params: dict[str, Any] = {
                 "objective": "regression",
                 "metric": "rmse",
                 "boosting_type": "gbdt",
@@ -133,15 +142,16 @@ class BoostingAnalyticsEngine:
         total_imp = np.sum(importances)
         norm_imp = (importances / total_imp * 100.0) if total_imp > 0 else importances
         importance_dict = {
-            f: round(float(v), 2)
-            for f, v in sorted(zip(feature_names, norm_imp), key=lambda x: x[1], reverse=True)
+            f: round(float(v), 2) for f, v in sorted(zip(feature_names, norm_imp), key=lambda x: x[1], reverse=True)
         }
 
-        eval_df = pd.DataFrame({
-            "actual_spend": y_test.values,
-            "predicted_spend": np.round(y_pred, 2),
-            "residual": np.round(y_test.values - y_pred, 2),
-        }).reset_index(drop=True)
+        eval_df = pd.DataFrame(
+            {
+                "actual_spend": y_test.values,
+                "predicted_spend": np.round(y_pred, 2),
+                "residual": np.round(y_test.values - y_pred, 2),
+            }
+        ).reset_index(drop=True)
 
         return CLVRegressionResult(
             algorithm=algorithm,
@@ -161,7 +171,7 @@ class BoostingAnalyticsEngine:
         y: pd.Series,
         test_size: float = 0.2,
         algorithm: Literal["lightgbm", "xgboost"] = "lightgbm",
-        params: Optional[Dict[str, Any]] = None,
+        params: dict[str, Any] | None = None,
         random_state: int = 42,
     ) -> ChurnBoostingResult:
         """Trains a gradient-boosted binary classifier for customer churn detection."""
@@ -177,7 +187,7 @@ class BoostingAnalyticsEngine:
         pos_scale = float(neg_count / pos_count) if pos_count > 0 else 1.0
 
         if algorithm == "lightgbm":
-            default_params: Dict[str, Any] = {
+            default_params: dict[str, Any] = {
                 "objective": "binary",
                 "metric": "binary_logloss",
                 "boosting_type": "gbdt",
@@ -231,15 +241,16 @@ class BoostingAnalyticsEngine:
         total_imp = np.sum(importances)
         norm_imp = (importances / total_imp * 100.0) if total_imp > 0 else importances
         importance_dict = {
-            f: round(float(v), 2)
-            for f, v in sorted(zip(feature_names, norm_imp), key=lambda x: x[1], reverse=True)
+            f: round(float(v), 2) for f, v in sorted(zip(feature_names, norm_imp), key=lambda x: x[1], reverse=True)
         }
 
-        eval_df = pd.DataFrame({
-            "actual_churn": y_test.values,
-            "churn_probability": np.round(y_prob, 4),
-            "predicted_churn": y_pred,
-        }).reset_index(drop=True)
+        eval_df = pd.DataFrame(
+            {
+                "actual_churn": y_test.values,
+                "churn_probability": np.round(y_prob, 4),
+                "predicted_churn": y_pred,
+            }
+        ).reset_index(drop=True)
 
         return ChurnBoostingResult(
             algorithm=algorithm,

@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: clustering.py
+# 경로: src/data_analytics/clustering.py
+# 목적: 비지도 학습 기반 고객 행동 군집화 및 차원 축소를 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Unsupervised Customer Behavioral Clustering & Dimensionality Reduction.
 
 Implements automated K-Means with Silhouette optimization, Gaussian Mixture Models (GMM)
@@ -8,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -23,34 +32,36 @@ logger = logging.getLogger("data_analytics.clustering")
 
 @dataclass
 class ClusterProfile:
+    """개별 군집의 특성 평균 및 비즈니스 페르소나 정보를 저장함."""
     cluster_id: int
     size: int
     size_pct: float
-    feature_means: Dict[str, float]
+    feature_means: dict[str, float]
     label_persona: str
 
 
 @dataclass
 class ClusteringResult:
+    """K-Means 및 GMM 기반 비지도 고객 군집화 결과를 저장함."""
     algorithm: str
     optimal_k: int
     silhouette_avg: float
-    cluster_profiles: List[ClusterProfile]
+    cluster_profiles: list[ClusterProfile]
     labeled_dataframe: pd.DataFrame
-    pca_explained_variance_ratio: List[float]
+    pca_explained_variance_ratio: list[float]
     pca_feature_loadings: pd.DataFrame
     cluster_summary_table: pd.DataFrame
 
 
 class CustomerClusteringEngine:
-    """Discovers organic customer behavior segments through unsupervised clustering."""
+    """고객 행동 데이터를 기반으로 최적 군집 분할 및 차원 축소(PCA) 분석을 수행함."""
 
     @classmethod
     def fit_optimal_kmeans(
         cls,
         df: pd.DataFrame,
-        feature_cols: List[str],
-        id_col: Optional[str] = None,
+        feature_cols: list[str],
+        id_col: str | None = None,
         min_k: int = 2,
         max_k: int = 8,
         random_state: int = 42,
@@ -64,7 +75,7 @@ class CustomerClusteringEngine:
 
         best_k = min_k
         best_score = -1.0
-        scores: Dict[int, float] = {}
+        scores: dict[int, float] = {}
 
         for k in range(min_k, min(max_k + 1, len(clean_df))):
             km = KMeans(n_clusters=k, random_state=random_state, n_init=10)
@@ -86,17 +97,17 @@ class CustomerClusteringEngine:
         pca_transformed = pca.fit_transform(X_scaled)
 
         for i in range(n_comp):
-            clean_df[f"pca_{i+1}"] = np.round(pca_transformed[:, i], 3)
+            clean_df[f"pca_{i + 1}"] = np.round(pca_transformed[:, i], 3)
 
         loadings = pd.DataFrame(
             pca.components_.T,
-            columns=[f"PC{i+1}" for i in range(n_comp)],
+            columns=[f"PC{i + 1}" for i in range(n_comp)],
             index=feature_cols,
         ).round(4)
 
         # Profile clusters
         total_n = len(clean_df)
-        profiles: List[ClusterProfile] = []
+        profiles: list[ClusterProfile] = []
         summary_rows = []
 
         overall_means = {col: float(clean_df[col].mean()) for col in feature_cols}
@@ -106,8 +117,8 @@ class CustomerClusteringEngine:
             c_size = len(sub)
             c_pct = round((c_size / total_n) * 100.0, 1)
 
-            means: Dict[str, float] = {}
-            row_dict: Dict[str, Any] = {"Cluster": f"C_{c_id}", "Size": c_size, "Share (%)": f"{c_pct}%"}
+            means: dict[str, float] = {}
+            row_dict: dict[str, Any] = {"Cluster": f"C_{c_id}", "Size": c_size, "Share (%)": f"{c_pct}%"}
 
             # Determine distinct character
             distinctions = []
@@ -152,10 +163,10 @@ class CustomerClusteringEngine:
     def fit_gaussian_mixture(
         cls,
         df: pd.DataFrame,
-        feature_cols: List[str],
+        feature_cols: list[str],
         n_components: int = 3,
         random_state: int = 42,
-    ) -> Tuple[pd.DataFrame, float]:
+    ) -> tuple[pd.DataFrame, float]:
         """Fits Gaussian Mixture Model and attaches probabilistic soft cluster assignments."""
         clean_df = df.dropna(subset=feature_cols).copy()
         X = clean_df[feature_cols].values

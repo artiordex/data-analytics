@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: sequential_test.py
+# 경로: src/data_analytics/sequential_test.py
+# 목적: 조기 종료 순차 검정 및 멀티암드 밴딧(MAB) 실험을 최적화함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Sequential Testing & Multi-Armed Bandit (MAB) Experimentation Engine.
 
 Implements Mixture Sequential Probability Ratio Test (mSPRT) for continuous peeking
@@ -8,16 +17,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-import pandas as pd
 
 logger = logging.getLogger("data_analytics.sequential_test")
 
 
 @dataclass
 class MSPRTResult:
+    """혼합 순차 확률비 검정(mSPRT) 우도비 통계량 및 조기 기각 여부를 저장함."""
     observed_steps: int
     test_statistic_lambda: float
     boundary_threshold: float  # 1 / alpha
@@ -29,6 +37,7 @@ class MSPRTResult:
 
 @dataclass
 class BanditArmState:
+    """멀티암드 밴딧 개별 암(Arm)의 시행 횟수 및 사후 분포 상태를 저장함."""
     arm_name: str
     trials: int
     successes: int
@@ -39,19 +48,20 @@ class BanditArmState:
 
 @dataclass
 class BanditSimulationResult:
+    """톰슨 샘플링 적응형 라우팅 시뮬레이션 및 누적 후회(Regret) 결과를 저장함."""
     algorithm: str
     total_rounds: int
     total_conversions: int
     overall_conversion_rate: float
     cumulative_regret: float
-    arm_allocations: Dict[str, int]
-    arm_conversion_rates: Dict[str, float]
+    arm_allocations: dict[str, int]
+    arm_conversion_rates: dict[str, float]
     winning_arm: str
-    arm_states: List[BanditArmState]
+    arm_states: list[BanditArmState]
 
 
 class SequentialTestingEngine:
-    """Rigorous experimentation engine for continuous monitoring and adaptive routing."""
+    """실시간 데이터 스트림에서 제1종 오류를 통제하며 조기 결론을 내리는 순차 실험을 수행함."""
 
     @classmethod
     def mixture_sprt(
@@ -79,7 +89,6 @@ class SequentialTestingEngine:
         diffs = t_sub - c_sub
         S_n = float(np.sum(diffs))
         s2 = float(np.var(diffs, ddof=1)) if n > 1 else 1.0
-        V_n = max(float(n * s2), 1e-6)
 
         tau2 = mixing_variance_tau2
         threshold = 1.0 / alpha
@@ -88,7 +97,7 @@ class SequentialTestingEngine:
         # Lambda_n = sqrt(s2 / (s2 + n * tau2)) * exp( (S_n^2 * tau2) / (2 * s2 * (s2 + n * tau2)) )
         s2 = max(s2, 1e-6)
         ratio = s2 / (s2 + n * tau2)
-        exponent = ((S_n ** 2) * tau2) / (2.0 * s2 * (s2 + n * tau2))
+        exponent = ((S_n**2) * tau2) / (2.0 * s2 * (s2 + n * tau2))
         exponent = min(exponent, 700.0)  # avoid overflow
         lambda_n = float(np.sqrt(ratio) * np.exp(exponent))
 
@@ -115,14 +124,13 @@ class SequentialTestingEngine:
     @classmethod
     def simulate_thompson_sampling(
         cls,
-        true_arm_probs: Dict[str, float],
+        true_arm_probs: dict[str, float],
         n_rounds: int = 10000,
         random_state: int = 42,
     ) -> BanditSimulationResult:
         """Simulates Bayesian Thompson Sampling multi-armed bandit traffic allocation."""
         np.random.seed(random_state)
         arms = list(true_arm_probs.keys())
-        k = len(arms)
 
         # Beta priors (alpha=1, beta=1 uniform)
         alphas = {arm: 1.0 for arm in arms}
@@ -137,7 +145,7 @@ class SequentialTestingEngine:
         for _ in range(n_rounds):
             # Sample theta from posterior Beta(alpha, beta) for each arm
             samples = {arm: np.random.beta(alphas[arm], betas[arm]) for arm in arms}
-            chosen_arm = max(samples, key=samples.get)
+            chosen_arm = max(samples, key=lambda k: samples[k])
 
             # Pull arm
             prob = true_arm_probs[chosen_arm]
@@ -145,17 +153,17 @@ class SequentialTestingEngine:
 
             # Update posterior
             alphas[chosen_arm] += reward
-            betas[chosen_arm] += (1 - reward)
+            betas[chosen_arm] += 1 - reward
 
             counts[chosen_arm] += 1
             successes[chosen_arm] += reward
 
             # Regret = E[optimal] - E[chosen]
-            cumulative_regret += (best_arm_prob - prob)
+            cumulative_regret += best_arm_prob - prob
 
         total_conv = sum(successes.values())
         conv_rates = {arm: round(successes[arm] / max(counts[arm], 1), 4) for arm in arms}
-        winning_arm = max(conv_rates, key=conv_rates.get)
+        winning_arm = max(conv_rates, key=lambda k: conv_rates[k])
 
         arm_states = [
             BanditArmState(

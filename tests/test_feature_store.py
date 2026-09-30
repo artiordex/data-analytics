@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-import pytest
 
 from data_analytics.feature_store import FeatureStoreEngine
 
@@ -14,11 +13,13 @@ def test_feature_store_point_in_time_asof_join(tmp_path: Path) -> None:
     fs = FeatureStoreEngine(storage_dir=tmp_path)
 
     # 1. Feature Stream: User balance snapshots at 10:00 and 12:00
-    features_df = pd.DataFrame({
-        "user_id": ["u1", "u1", "u2"],
-        "updated_at": ["2026-01-01 10:00:00", "2026-01-01 12:00:00", "2026-01-01 10:00:00"],
-        "account_balance": [1000.0, 2500.0, 500.0],
-    })
+    features_df = pd.DataFrame(
+        {
+            "user_id": ["u1", "u1", "u2"],
+            "updated_at": ["2026-01-01 10:00:00", "2026-01-01 12:00:00", "2026-01-01 10:00:00"],
+            "account_balance": [1000.0, 2500.0, 500.0],
+        }
+    )
 
     fs.register_feature_view(
         name="user_balance",
@@ -32,11 +33,13 @@ def test_feature_store_point_in_time_asof_join(tmp_path: Path) -> None:
     # - u1 at 11:00: should see 10:00 balance (1000.0), NOT 12:00 (2500.0) -> ZERO DATA LEAKAGE!
     # - u1 at 13:00: should see 12:00 balance (2500.0)
     # - u1 at 09:00 (before any feature): should be NaN/None
-    obs_df = pd.DataFrame({
-        "order_id": ["o1", "o2", "o3"],
-        "user_id": ["u1", "u1", "u1"],
-        "ordered_at": ["2026-01-01 11:00:00", "2026-01-01 13:00:00", "2026-01-01 09:00:00"],
-    })
+    obs_df = pd.DataFrame(
+        {
+            "order_id": ["o1", "o2", "o3"],
+            "user_id": ["u1", "u1", "u1"],
+            "ordered_at": ["2026-01-01 11:00:00", "2026-01-01 13:00:00", "2026-01-01 09:00:00"],
+        }
+    )
 
     joined = fs.get_historical_features(
         observations=obs_df,

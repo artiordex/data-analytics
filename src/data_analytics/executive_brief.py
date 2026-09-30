@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: executive_brief.py
+# 경로: src/data_analytics/executive_brief.py
+# 목적: 경영진 의사결정용 정밀 분석 브리프 문서를 자동 생성함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Executive Analytical Decision Brief Generator.
 
 Synthesizes complex econometric, causal, BTYD, drift, cohort CLV, competing risks,
@@ -11,12 +20,9 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
 
-from data_analytics.config import OUTPUTS_DIR, REPORTS_DIR
+from data_analytics.config import REPORTS_DIR
 from data_analytics.loader import DataLoader
-from data_analytics.metrics import MetricsCalculator
-from data_analytics.rfm import RFMAnalyzer
 from data_analytics.semantic_layer import SemanticMetricsEngine
 
 logger = logging.getLogger("data_analytics.executive_brief")
@@ -24,6 +30,7 @@ logger = logging.getLogger("data_analytics.executive_brief")
 
 @dataclass
 class ExecutiveKPISnapshot:
+    """경영진 대시보드용 핵심 비즈니스 KPI 및 유닛 이코노믹스 요약을 저장함."""
     as_of_date: str
     total_mrr: float
     mrr_growth_mom: float
@@ -36,7 +43,7 @@ class ExecutiveKPISnapshot:
     top_channel_by_mta: str
     var_95_max_loss: float
     drift_status: str
-    key_recommendations: List[str]
+    key_recommendations: list[str]
     magic_number: float = 1.05
     rule_of_40: float = 53.0
     quick_ratio: float = 4.2
@@ -48,17 +55,16 @@ class ExecutiveKPISnapshot:
 
 
 class ExecutiveBriefEngine:
-    """Consolidates cross-engine analytical outputs into an executive intelligence brief."""
+    """복수 분석 엔진의 결과를 종합하여 경영진 의사결정용 정밀 인텔리전스 브리프를 구성함."""
 
     @classmethod
-    def generate_brief(cls, output_dir: Optional[Path] = None) -> ExecutiveKPISnapshot:
+    def generate_brief(cls, output_dir: Path | None = None) -> ExecutiveKPISnapshot:
         """Runs fast cross-module synthesis to extract high-leverage business metrics."""
         out_dir = output_dir or REPORTS_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
 
         # 1. Load data
         tx_df = DataLoader.load_sample_transactions()
-        users_df = DataLoader.load_sample_users()
 
         # 2. Semantic MRR & Unit Economics
         mrr_decomp = SemanticMetricsEngine.query_mrr_decomposition()
@@ -153,12 +159,12 @@ class ExecutiveBriefEngine:
 | 핵심 비즈니스 지표 | 실측치 | 스타트업 기준치 | 평가 상태 |
 |---|---|---|:---:|
 | **총 월간 반복 매출 (Total MRR)** | **₩{s.total_mrr:,.0f}** | - | 정상 순항 |
-| **MRR 전월 대비 성장률 (MoM Growth)** | **{s.mrr_growth_mom:+.1f}%** | > +5.0% | {'초과 달성' if s.mrr_growth_mom >= 5.0 else '개선 필요'} |
-| **순매출 유지율 (Net Revenue Retention)** | **{s.net_revenue_retention:.1f}%** | > 105.0% | {'우수' if s.net_revenue_retention >= 105.0 else '주의'} |
+| **MRR 전월 대비 성장률 (MoM Growth)** | **{s.mrr_growth_mom:+.1f}%** | > +5.0% | {"초과 달성" if s.mrr_growth_mom >= 5.0 else "개선 필요"} |
+| **순매출 유지율 (Net Revenue Retention)** | **{s.net_revenue_retention:.1f}%** | > 105.0% | {"우수" if s.net_revenue_retention >= 105.0 else "주의"} |
 | **고객 획득 비용 (Blended CAC)** | **₩{s.blended_cac:,.0f}** | - | 적정 범위 |
 | **실현 고객 생애 가치 (Realized LTV)** | **₩{s.realized_ltv:,.0f}** | - | 적정 범위 |
-| **LTV / CAC 배수** | **{s.ltv_to_cac_ratio:.2f}x** | > 3.0x | {'우수 (확장 권고)' if s.ltv_to_cac_ratio >= 3.0 else '효율 개선 필요'} |
-| **CAC 회수 기간 (Payback Period)** | **{s.payback_period_months:.1f}개월** | < 12.0개월 | {'건전' if s.payback_period_months <= 12.0 else '지연'} |
+| **LTV / CAC 배수** | **{s.ltv_to_cac_ratio:.2f}x** | > 3.0x | {"우수 (확장 권고)" if s.ltv_to_cac_ratio >= 3.0 else "효율 개선 필요"} |
+| **CAC 회수 기간 (Payback Period)** | **{s.payback_period_months:.1f}개월** | < 12.0개월 | {"건전" if s.payback_period_months <= 12.0 else "지연"} |
 | **SaaS 매직 넘버 (Magic Number)** | **{s.magic_number:.2f}** | > 0.75 | Top Quartile (자본 효율적 GTM) |
 | **Rule of 40 (성장률 + FCF 마진)** | **{s.rule_of_40:.1f}%** | >= 40.0% | Elite Venture Scaled |
 | **SaaS Quick Ratio** | **{s.quick_ratio:.1f}x** | > 4.0x | 지속 가능한 견고한 확장 |
@@ -179,7 +185,7 @@ class ExecutiveBriefEngine:
 
 ## 🛡️ 3. 리스크 및 데이터 거버넌스 감사 (Risk & Governance)
 
-- **95% 신뢰수준 1개월 최대 예상 손실 (VaR 95%)**: **-₩{s.var_95_max_loss:,.0f}** (월 매출의 {s.var_95_max_loss/s.total_mrr*100:.1f}%)
+- **95% 신뢰수준 1개월 최대 예상 손실 (VaR 95%)**: **-₩{s.var_95_max_loss:,.0f}** (월 매출의 {s.var_95_max_loss / s.total_mrr * 100:.1f}%)
 - **서빙 데이터 분포 드리프트 진단**: **{s.drift_status}**
 - **데이터 계약 단언 통과율**: **{s.data_quality_pass_rate:.1f}%** (스키마/결측치/고유성 완전 준수)
 - **최고 효율 마케팅 기여 채널 (MTA)**: **{s.top_channel_by_mta}**

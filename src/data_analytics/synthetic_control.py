@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: synthetic_control.py
+# 경로: src/data_analytics/synthetic_control.py
+# 목적: 합성 대조군(SCM) 및 중단 시계열(ITSA) 인과 효과를 추정함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Synthetic Control Method (SCM) & Interrupted Time Series (ITSA) Engine.
 
 Implements Abadie, Diamond, and Hainmueller (2010) Synthetic Control estimator
@@ -9,34 +18,36 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
 import statsmodels.api as sm
+from scipy.optimize import minimize
 
 logger = logging.getLogger("data_analytics.synthetic_control")
 
 
 @dataclass
 class SCMResult:
+    """합성 대조군 가중치 최적화 결과 및 플라시보 순열 검정 p-value를 저장함."""
     treated_unit: str
     intervention_time: Any
-    donor_weights: Dict[str, float]
+    donor_weights: dict[str, float]
     pre_rmspe: float
     post_rmspe: float
     rmspe_ratio: float
     avg_treatment_effect: float
     cumulative_treatment_effect: float
     permutation_p_value: float
-    factual_trajectory: List[float]
-    counterfactual_trajectory: List[float]
-    time_index: List[Any]
+    factual_trajectory: list[float]
+    counterfactual_trajectory: list[float]
+    time_index: list[Any]
 
 
 @dataclass
 class ITSAResult:
+    """중단 시계열 회귀분석 기반 개입 시점의 수준 및 기울기 변화 추정치를 저장함."""
     intervention_time: Any
     baseline_level: float
     baseline_trend: float
@@ -50,7 +61,7 @@ class ITSAResult:
 
 
 class SyntheticControlEngine:
-    """Rigorous quasi-experimental estimator for aggregate interventions (product launches, pricing changes)."""
+    """단일 처치 대상에 대해 공여군(Donor Pool)의 볼록 결합으로 반사실적 대조군을 합성함."""
 
     @classmethod
     def fit_synthetic_control(
@@ -91,7 +102,7 @@ class SyntheticControlEngine:
         # Objective function: min || Y1_pre - Y0_pre @ w ||^2
         def objective(w: np.ndarray) -> float:
             diff = Y1_pre - Y0_pre @ w
-            return float(np.sum(diff ** 2))
+            return float(np.sum(diff**2))
 
         # Constraints: sum(w) = 1, w_j >= 0
         constraints = {"type": "eq", "fun": lambda w: np.sum(w) - 1.0}
@@ -108,9 +119,7 @@ class SyntheticControlEngine:
         )
         optimal_w = opt.x
 
-        donor_weights = {
-            unit: round(float(w), 4) for unit, w in zip(donor_units, optimal_w) if w > 0.001
-        }
+        donor_weights = {unit: round(float(w), 4) for unit, w in zip(donor_units, optimal_w) if w > 0.001}
 
         # Trajectories
         Y0_all = pivot[donor_units].values
@@ -118,17 +127,17 @@ class SyntheticControlEngine:
         factual_trajectory = pivot[treated_unit].values
 
         pre_diff = Y1_pre - Y0_pre @ optimal_w
-        pre_rmspe = float(np.sqrt(np.mean(pre_diff ** 2)))
+        pre_rmspe = float(np.sqrt(np.mean(pre_diff**2)))
 
         post_diff = Y1_post - Y0_post @ optimal_w
-        post_rmspe = float(np.sqrt(np.mean(post_diff ** 2)))
+        post_rmspe = float(np.sqrt(np.mean(post_diff**2)))
         rmspe_ratio = post_rmspe / max(pre_rmspe, 1e-6)
 
         avg_effect = float(np.mean(post_diff))
         cum_effect = float(np.sum(post_diff))
 
         # In-space Placebo Test (Permutation p-value across donor units)
-        placebo_ratios: List[float] = []
+        placebo_ratios: list[float] = []
         for donor in donor_units:
             other_donors = [d for d in donor_units if d != donor]
             if not other_donors:
@@ -186,7 +195,6 @@ class SyntheticControlEngine:
     ) -> ITSAResult:
         """Segmented OLS regression to test immediate level change and trend alteration."""
         sorted_df = df.sort_values(time_col).reset_index(drop=True)
-        times = sorted_df[time_col].tolist()
 
         n = len(sorted_df)
         t_seq = np.arange(n)
@@ -202,12 +210,14 @@ class SyntheticControlEngine:
         y = sorted_df[outcome_col].values.astype(float)
 
         # Regress: Y = beta0 + beta1 * t_seq + beta2 * d_step + beta3 * t_since + eps
-        X = pd.DataFrame({
-            "const": 1.0,
-            "trend": t_seq,
-            "level_change": d_step,
-            "trend_change": t_since,
-        })
+        X = pd.DataFrame(
+            {
+                "const": 1.0,
+                "trend": t_seq,
+                "level_change": d_step,
+                "trend_change": t_since,
+            }
+        )
 
         model = sm.OLS(y, X).fit()
 
@@ -253,13 +263,12 @@ class SyntheticControlEngine:
         """Generates realistic regional or market cohort panel data."""
         np.random.seed(random_state)
         total_periods = n_pre + n_post
-        times = [f"2025-M{m+1:02d}" for m in range(total_periods)]
+        times = [f"2025-M{m + 1:02d}" for m in range(total_periods)]
 
         # Latent common factors
         trend = np.linspace(100, 250, total_periods)
         seasonality = 20 * np.sin(np.linspace(0, 3 * np.pi, total_periods))
 
-        regions = ["Seoul_Treated"] + [f"Region_Control_{i+1}" for i in range(n_donors)]
         rows = []
 
         # Synthetic weights: 0.5 * Region_1 + 0.3 * Region_2 + 0.2 * Region_3
@@ -282,7 +291,11 @@ class SyntheticControlEngine:
                 rows.append({"region": reg, "period": t, "revenue": round(val, 2)})
 
             # Treated: Target Seoul is convex combination + noise + true_effect (in post)
-            seoul_synth = 0.5 * control_vals["Region_Control_1"] + 0.3 * control_vals["Region_Control_2"] + 0.2 * control_vals["Region_Control_3"]
+            seoul_synth = (
+                0.5 * control_vals["Region_Control_1"]
+                + 0.3 * control_vals["Region_Control_2"]
+                + 0.2 * control_vals["Region_Control_3"]
+            )
             effect = true_effect if t_idx >= n_pre else 0.0
             seoul_val = seoul_synth + effect + np.random.normal(0, 2)
             rows.append({"region": "Seoul_Treated", "period": t, "revenue": round(seoul_val, 2)})

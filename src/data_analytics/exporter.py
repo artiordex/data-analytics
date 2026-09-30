@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: exporter.py
+# 경로: src/data_analytics/exporter.py
+# 목적: 다중 포맷(CSV, Parquet, JSON 등) 데이터 내보내기 및 상호 운용성을 지원함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Multi-Format Data Exporter & Interoperability Engine.
 
 Exports dataframes into Parquet, Arrow IPC (Feather), JSONL, Gzipped CSV,
@@ -9,12 +18,11 @@ from __future__ import annotations
 import gzip
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Union
 
 import duckdb
 import pandas as pd
 import pyarrow as pa
-import pyarrow.feather as feather
+from pyarrow import feather
 
 from data_analytics.config import OUTPUTS_DIR
 
@@ -22,20 +30,20 @@ logger = logging.getLogger("data_analytics.exporter")
 
 
 class DataExporter:
-    """Standardized multi-format dataset serialization engine."""
+    """데이터프레임을 Parquet, Feather, CSV, JSONL, DuckDB 등 다중 포맷으로 직렬화하여 내보냄."""
 
     @classmethod
     def export_all_formats(
         cls,
         df: pd.DataFrame,
         base_name: str,
-        output_dir: Optional[Union[str, Path]] = None,
-    ) -> Dict[str, Path]:
+        output_dir: str | Path | None = None,
+    ) -> dict[str, Path]:
         """Exports DataFrame into Parquet, Arrow IPC, JSONL, and Gzipped CSV simultaneously."""
         out_dir = Path(output_dir) if output_dir else (OUTPUTS_DIR / "exports")
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        results: Dict[str, Path] = {}
+        results: dict[str, Path] = {}
 
         # 1. Parquet (Snappy compression)
         pq_path = out_dir / f"{base_name}.parquet"
@@ -64,8 +72,8 @@ class DataExporter:
     @classmethod
     def export_to_duckdb_file(
         cls,
-        tables: Dict[str, pd.DataFrame],
-        db_path: Optional[Union[str, Path]] = None,
+        tables: dict[str, pd.DataFrame],
+        db_path: str | Path | None = None,
     ) -> Path:
         """Saves one or more DataFrames into a standalone persistent DuckDB database file."""
         target_path = Path(db_path) if db_path else (OUTPUTS_DIR / "exports" / "analytics_store.duckdb")

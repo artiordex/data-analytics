@@ -1,11 +1,11 @@
 """Unit tests for SaaS Funnel Conversion Analytics Engine."""
 
 import pytest
-import pandas as pd
+
 from data_analytics.funnel_analytics import (
     FunnelAnalyticsEngine,
-    generate_synthetic_saas_funnel_events,
     event_log_to_funnel_counts,
+    generate_synthetic_saas_funnel_events,
 )
 
 
@@ -39,7 +39,7 @@ def test_bottleneck_identification():
     # Large dropoff at Activation
     funnel = [
         ("Visit", 5000),
-        ("Signup", 4500),   # 10% drop
+        ("Signup", 4500),  # 10% drop
         ("Activation", 900),  # 80% drop — clear bottleneck
         ("Purchase", 810),  # 10% drop
     ]

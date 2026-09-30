@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: clv_btyd.py
+# 경로: src/data_analytics/clv_btyd.py
+# 목적: BG/NBD 및 감마-감마 계량경제 모형 기반 고객 생애 가치를 예측함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """BTYD (Buy 'Til You Die) Econometric CLV Engine.
 
 Implements the BG/NBD (Beta-Geometric/Negative Binomial Distribution) transaction model
@@ -10,17 +19,18 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy import special, optimize
+from scipy import optimize, special
 
 logger = logging.getLogger("data_analytics.clv_btyd")
 
 
 @dataclass
 class BGNBDParams:
+    """BG/NBD 계량경제학 모형의 적합 파라미터(r, alpha, a, b)를 저장함."""
     r: float
     alpha: float
     a: float
@@ -30,6 +40,7 @@ class BGNBDParams:
 
 @dataclass
 class GammaGammaParams:
+    """감마-감마 지출 모형의 적합 파라미터(p, q, v)를 저장함."""
     p: float
     q: float
     v: float
@@ -38,6 +49,7 @@ class GammaGammaParams:
 
 @dataclass
 class CustomerBTYDPrediction:
+    """개별 고객의 생존 확률, 기대 구매 수, 예상 지출액 및 1년 CLV 예측치를 저장함."""
     user_id: str
     frequency: int
     recency_days: float
@@ -50,14 +62,15 @@ class CustomerBTYDPrediction:
 
 @dataclass
 class BTYDModelResult:
+    """BTYD 파이프라인 전체 모형 적합 결과 및 고객별 예측 요약을 저장함."""
     bgnbd_params: BGNBDParams
-    gamma_params: Optional[GammaGammaParams]
+    gamma_params: GammaGammaParams | None
     customer_predictions: pd.DataFrame
-    cohort_summary: Dict[str, Any]
+    cohort_summary: dict[str, Any]
 
 
 class BTYDEngine:
-    """Non-contractual probabilistic customer lifetime value & repeat transaction model."""
+    """BG/NBD 및 감마-감마 계량경제학 모형을 적합하여 계약 비구독형 고객의 미래 생애 가치를 예측함."""
 
     @classmethod
     def calculate_rfm_summary(
@@ -66,7 +79,7 @@ class BTYDEngine:
         user_col: str = "user_id",
         date_col: str = "transaction_date",
         amount_col: str = "amount",
-        reference_date: Optional[datetime] = None,
+        reference_date: datetime | None = None,
     ) -> pd.DataFrame:
         """Transforms raw transaction log into BTYD RFM summary (x, t_x, T, monetary_value).
 
@@ -104,13 +117,15 @@ class BTYDEngine:
             else:
                 monetary = float(group[amount_col].mean())
 
-            records.append({
-                user_col: uid,
-                "frequency": frequency,
-                "recency": recency,
-                "tenure": tenure,
-                "monetary_value": monetary,
-            })
+            records.append(
+                {
+                    user_col: uid,
+                    "frequency": frequency,
+                    "recency": recency,
+                    "tenure": tenure,
+                    "monetary_value": monetary,
+                }
+            )
 
         return pd.DataFrame(records)
 
@@ -138,14 +153,11 @@ class BTYDEngine:
 
             # Terms: (alpha + T)^-(r+x) + (x>0)*a/(b+x-1)*(alpha + t_x)^-(r+x)
             term1 = -(r + x) * np.log(alpha + T)
-            term2 = np.zeros_like(x)
 
             nonzero_x = x > 0
             if np.any(nonzero_x):
                 log_ratio = (
-                    np.log(a)
-                    - np.log(b + x[nonzero_x] - 1.0)
-                    - (r + x[nonzero_x]) * np.log(alpha + t_x[nonzero_x])
+                    np.log(a) - np.log(b + x[nonzero_x] - 1.0) - (r + x[nonzero_x]) * np.log(alpha + t_x[nonzero_x])
                 )
                 # log(exp(term1) + exp(term2)) using logaddexp
                 term1_sub = term1[nonzero_x]
@@ -215,7 +227,6 @@ class BTYDEngine:
         """Forecasts expected transactions in the forward t_periods_days."""
         r, alpha, a, b = params.r, params.alpha, params.a, params.b
         x = np.asarray(frequency, dtype=float)
-        t_x = np.asarray(recency, dtype=float)
         T = np.asarray(tenure, dtype=float)
 
         p_alive = cls.calculate_p_alive(frequency, recency, tenure, params)
@@ -227,7 +238,7 @@ class BTYDEngine:
         return np.clip(expected_tx, 0.0, None)
 
     @classmethod
-    def fit_gamma_gamma(cls, frequency: np.ndarray, monetary_value: np.ndarray) -> Optional[GammaGammaParams]:
+    def fit_gamma_gamma(cls, frequency: np.ndarray, monetary_value: np.ndarray) -> GammaGammaParams | None:
         """Fits Gamma-Gamma submodel for expected monetary value per transaction."""
         repeat_mask = frequency > 0
         if np.sum(repeat_mask) < 10:
@@ -254,7 +265,12 @@ class BTYDEngine:
         try:
             res = optimize.minimize(neg_log_likelihood, init_params, bounds=bounds, method="L-BFGS-B")
             p, q, v = res.x
-            return GammaGammaParams(p=round(float(p), 4), q=round(float(q), 4), v=round(float(v), 2), log_likelihood=round(-float(res.fun), 2))
+            return GammaGammaParams(
+                p=round(float(p), 4),
+                q=round(float(q), 4),
+                v=round(float(v), 2),
+                log_likelihood=round(-float(res.fun), 2),
+            )
         except Exception:
             return None
 
@@ -271,10 +287,10 @@ class BTYDEngine:
         """Executes full BG/NBD and Gamma-Gamma pipeline to predict individual customer CLV."""
         rfm = cls.calculate_rfm_summary(transactions_df, user_col, date_col, amount_col)
 
-        freq = rfm["frequency"].values
-        rec = rfm["recency"].values
-        ten = rfm["tenure"].values
-        mon = rfm["monetary_value"].values
+        freq = np.asarray(rfm["frequency"].to_numpy(), dtype=float)
+        rec = np.asarray(rfm["recency"].to_numpy(), dtype=float)
+        ten = np.asarray(rfm["tenure"].to_numpy(), dtype=float)
+        mon = np.asarray(rfm["monetary_value"].to_numpy(), dtype=float)
 
         bgnbd = cls.fit_bgnbd(freq, rec, ten)
         p_alive = cls.calculate_p_alive(freq, rec, ten, bgnbd)

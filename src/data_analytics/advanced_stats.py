@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: advanced_stats.py
+# 경로: src/data_analytics/advanced_stats.py
+# 목적: Pingouin 기반 고급 통계 가설 검정 및 행동 분석을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Advanced Statistical Hypothesis Testing & Behavioral Analytics Engine using Pingouin.
 
 Provides Bayesian hypothesis testing (Bayes Factor BF10), Two-Way Factorial ANOVA
@@ -9,7 +18,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -20,40 +29,43 @@ logger = logging.getLogger("data_analytics.advanced_stats")
 
 @dataclass
 class BayesianTestResult:
+    """베이지안 T-검정 및 베이즈 요인(BF10) 분석 결과를 저장함."""
     t_stat: float
     degrees_of_freedom: float
     p_value: float
     bf10: float  # Bayes Factor for H1 vs H0
     cohen_d: float
     power: float
-    ci_95: Tuple[float, float]
+    ci_95: tuple[float, float]
     evidence_interpretation: str
     is_significant: bool  # p < 0.05
 
 
 @dataclass
 class TwoWayAnovaResult:
+    """이원 분산분석(Two-Way ANOVA) 주효과 및 상호작용 효과 검정 결과를 저장함."""
     anova_table: pd.DataFrame
     main_effect_a_significant: bool
     main_effect_b_significant: bool
     interaction_significant: bool
-    insights: List[str]
+    insights: list[str]
 
 
 @dataclass
 class PartialCorrResult:
+    """교란 변수를 통제한 편상관 계수 분석 결과를 저장함."""
     x_var: str
     y_var: str
-    covariates: List[str]
+    covariates: list[str]
     partial_r: float
     r2_variance_explained_pct: float
-    ci_95: Tuple[float, float]
+    ci_95: tuple[float, float]
     p_value: float
     interpretation: str
 
 
 class AdvancedStatisticalAnalyzer:
-    """Scientific behavioral hypothesis testing and variance decomposition."""
+    """Pingouin 라이브러리를 활용하여 고급 통계 가설 검정 및 다변량 행동 분석을 수행함."""
 
     @staticmethod
     def interpret_bayes_factor(bf10: float) -> str:
@@ -82,8 +94,8 @@ class AdvancedStatisticalAnalyzer:
     @classmethod
     def bayesian_ttest(
         cls,
-        sample_a: Union[List[float], np.ndarray, pd.Series],
-        sample_b: Union[List[float], np.ndarray, pd.Series],
+        sample_a: list[float] | np.ndarray | pd.Series,
+        sample_b: list[float] | np.ndarray | pd.Series,
         alternative: Literal["two-sided", "greater", "less"] = "two-sided",
         paired: bool = False,
     ) -> BayesianTestResult:
@@ -130,7 +142,7 @@ class AdvancedStatisticalAnalyzer:
         clean_df = df.dropna(subset=[dv, factor_a, factor_b]).copy()
         anova_df = pg.anova(data=clean_df, dv=dv, between=[factor_a, factor_b], detailed=True)
 
-        insights: List[str] = []
+        insights: list[str] = []
 
         sig_a = False
         sig_b = False
@@ -144,18 +156,30 @@ class AdvancedStatisticalAnalyzer:
 
             if source == factor_a:
                 sig_a = p_val < 0.05
-                status = f"유의미함 (p={p_val:.4f}, 부분 설명분산 η²={pct_var}%)" if sig_a else f"유의하지 않음 (p={p_val:.4f})"
+                status = (
+                    f"유의미함 (p={p_val:.4f}, 부분 설명분산 η²={pct_var}%)"
+                    if sig_a
+                    else f"유의하지 않음 (p={p_val:.4f})"
+                )
                 insights.append(f"요인 1 '{factor_a}' 주효과: {status}")
             elif source == factor_b:
                 sig_b = p_val < 0.05
-                status = f"유의미함 (p={p_val:.4f}, 부분 설명분산 η²={pct_var}%)" if sig_b else f"유의하지 않음 (p={p_val:.4f})"
+                status = (
+                    f"유의미함 (p={p_val:.4f}, 부분 설명분산 η²={pct_var}%)"
+                    if sig_b
+                    else f"유의하지 않음 (p={p_val:.4f})"
+                )
                 insights.append(f"요인 2 '{factor_b}' 주효과: {status}")
             elif source in [f"{factor_a} * {factor_b}", f"{factor_a} * {factor_b}"]:
                 sig_ab = p_val < 0.05
                 if sig_ab:
-                    insights.append(f"상호작용 효과 ({factor_a} × {factor_b}): 통계적으로 유의미함 (p={p_val:.4f}). 두 요인의 조합에 따라 성과 패턴이 다르게 나타납니다.")
+                    insights.append(
+                        f"상호작용 효과 ({factor_a} × {factor_b}): 통계적으로 유의미함 (p={p_val:.4f}). 두 요인의 조합에 따라 성과 패턴이 다르게 나타납니다."
+                    )
                 else:
-                    insights.append(f"상호작용 효과 ({factor_a} × {factor_b}): 유의하지 않음 (p={p_val:.4f}). 두 요인은 서로 독립적으로 기여합니다.")
+                    insights.append(
+                        f"상호작용 효과 ({factor_a} × {factor_b}): 유의하지 않음 (p={p_val:.4f}). 두 요인은 서로 독립적으로 기여합니다."
+                    )
 
         return TwoWayAnovaResult(
             anova_table=anova_df,
@@ -184,7 +208,7 @@ class AdvancedStatisticalAnalyzer:
         df: pd.DataFrame,
         x: str,
         y: str,
-        covariates: Union[str, List[str]],
+        covariates: str | list[str],
     ) -> PartialCorrResult:
         """Calculates Pearson partial correlation between x and y, controlling for confounding variables."""
         covars = [covariates] if isinstance(covariates, str) else covariates
@@ -196,7 +220,7 @@ class AdvancedStatisticalAnalyzer:
         p_val = float(res["p_val"].values[0]) if "p_val" in res.columns else float(res["p-val"].values[0])
         ci_raw = res["CI95"].values[0] if "CI95" in res.columns else res["CI95%"].values[0]
         ci_tuple = (float(ci_raw[0]), float(ci_raw[1]))
-        r2_pct = round((r_val ** 2) * 100, 2)
+        r2_pct = round((r_val**2) * 100, 2)
 
         covar_str = ", ".join(covars)
         if p_val < 0.05:

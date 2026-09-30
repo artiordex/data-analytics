@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: network_effects.py
+# 경로: src/data_analytics/network_effects.py
+# 목적: 네트워크 효과, K-factor 바이럴 계수 및 확산 모델을 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Network Effects & Viral Growth Analytics Engine.
 
 Quantifies product virality, network value, and referral-driven growth:
@@ -12,7 +21,6 @@ Quantifies product virality, network value, and referral-driven growth:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -21,57 +29,57 @@ from scipy import optimize
 
 @dataclass
 class KFactorResult:
-    """Viral coefficient analysis result."""
+    """바이럴 계수(K-factor), 초청 전환율 및 바이럴 성장 등급을 저장함."""
 
-    k_factor: float           # average invites × acceptance rate × conversion rate
+    k_factor: float  # average invites × acceptance rate × conversion rate
     invites_per_user: float
     invite_acceptance_rate: float
     invite_conversion_rate: float
     cycle_time_days: float
     monthly_amplification: float  # total users added per month per seed user
-    is_viral: bool            # k_factor > 1.0
-    viral_rating: str         # "Super Viral", "Viral", "Sub-Viral", "Stalled"
+    is_viral: bool  # k_factor > 1.0
+    viral_rating: str  # "Super Viral", "Viral", "Sub-Viral", "Stalled"
 
 
 @dataclass
 class BassDiffusionResult:
-    """Bass Diffusion Model fitted parameters and forecast."""
+    """Bass 확산 모형의 혁신 계수(p), 모방 계수(q) 및 최대 채택 시점 예측을 저장함."""
 
-    p_innovation: float       # coefficient of innovation (external influence)
-    q_imitation: float        # coefficient of imitation (word of mouth)
-    market_potential: float   # M — total addressable market
+    p_innovation: float  # coefficient of innovation (external influence)
+    q_imitation: float  # coefficient of imitation (word of mouth)
+    market_potential: float  # M — total addressable market
     peak_adoption_period: int  # time period of maximum adoption rate
     peak_adoption_rate: float
     r_squared: float
     # Forecasted cumulative adoption (n_periods)
-    forecast: pd.DataFrame    # columns: period, cumulative_adopters, new_adopters
+    forecast: pd.DataFrame  # columns: period, cumulative_adopters, new_adopters
 
 
 @dataclass
 class NetworkValueResult:
-    """Metcalfe / Reed network value estimates."""
+    """Metcalfe 및 Reed 법칙 기반 네트워크 가치 추정치를 저장함."""
 
     n_users: int
-    metcalfe_value: float    # ∝ n²
-    reed_value_log: float    # log₂(2^n) = n (log-normalized)
-    network_density: float   # actual connections / max possible connections
+    metcalfe_value: float  # ∝ n²
+    reed_value_log: float  # log₂(2^n) = n (log-normalized)
+    network_density: float  # actual connections / max possible connections
     critical_mass_threshold: int  # estimated users needed for tipping point
 
 
 @dataclass
 class ViralGrowthReport:
-    """Comprehensive viral and network effects analytics report."""
+    """네트워크 효과, 바이럴 퍼널 및 장기 성장 시뮬레이션 종합 리포트를 저장함."""
 
     k_factor: KFactorResult
-    bass_diffusion: Optional[BassDiffusionResult]
+    bass_diffusion: BassDiffusionResult | None
     network_value: NetworkValueResult
-    referral_funnel: List[Tuple[str, int, float]]  # (stage, count, step_rate)
+    referral_funnel: list[tuple[str, int, float]]  # (stage, count, step_rate)
     steady_state_growth_projection: pd.DataFrame  # period, total_users, new_from_viral
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 class NetworkEffectsEngine:
-    """Network effects, virality, and referral growth analytics engine."""
+    """사용자 간 상호작용에 따른 바이럴 전파율 및 네트워크 가치 팽창을 계량화함."""
 
     def compute_k_factor(
         self,
@@ -87,7 +95,7 @@ class NetworkEffectsEngine:
         """
         k = invites_per_user * invite_acceptance_rate * invite_conversion_rate
         monthly_cycles = 30.0 / max(cycle_time_days, 0.1)
-        monthly_amp = k ** monthly_cycles if k > 0 else 0.0
+        monthly_amp = k**monthly_cycles if k > 0 else 0.0
 
         if k >= 1.5:
             rating = "Super Viral"
@@ -112,7 +120,7 @@ class NetworkEffectsEngine:
     def fit_bass_diffusion(
         self,
         adoption_series: np.ndarray,  # cumulative adopters per period
-        market_potential: Optional[float] = None,
+        market_potential: float | None = None,
     ) -> BassDiffusionResult:
         """Fit Bass Diffusion Model to cumulative adoption data.
 
@@ -163,11 +171,13 @@ class NetworkEffectsEngine:
         t_fc = np.arange(1, T * 2 + 1, dtype=float)
         cum_fc = bass_cumulative(t_fc, p_fit, q_fit)
         new_fc = np.diff(cum_fc, prepend=0.0)
-        forecast_df = pd.DataFrame({
-            "period": t_fc.astype(int),
-            "cumulative_adopters": np.round(cum_fc).astype(int),
-            "new_adopters": np.round(new_fc).astype(int),
-        })
+        forecast_df = pd.DataFrame(
+            {
+                "period": t_fc.astype(int),
+                "cumulative_adopters": np.round(cum_fc).astype(int),
+                "new_adopters": np.round(new_fc).astype(int),
+            }
+        )
 
         return BassDiffusionResult(
             p_innovation=round(p_fit, 5),
@@ -182,7 +192,7 @@ class NetworkEffectsEngine:
     def compute_network_value(
         self,
         n_users: int,
-        actual_connections: Optional[int] = None,
+        actual_connections: int | None = None,
         metcalfe_constant: float = 1.0,
     ) -> NetworkValueResult:
         """Compute Metcalfe's and Reed's Law network value estimates.
@@ -191,7 +201,7 @@ class NetworkEffectsEngine:
         Reed: V ∝ 2^n (number of possible non-trivial subgroups)
         """
         max_connections = n_users * (n_users - 1) / 2
-        metcalfe_value = metcalfe_constant * n_users ** 2
+        metcalfe_value = metcalfe_constant * n_users**2
         # Reed's Law is exponential; log-normalize for display
         reed_value_log = n_users  # log₂(2^n) = n
 
@@ -224,13 +234,17 @@ class NetworkEffectsEngine:
         for t in range(n_periods + 1):
             new_viral = round(total * k_factor) if t > 0 else 0
             total += new_viral + organic_new_per_period if t > 0 else 0
-            rows.append({
-                "period": t,
-                "total_users": round(total),
-                "new_from_viral": new_viral,
-                "new_organic": organic_new_per_period if t > 0 else 0,
-                "viral_share_pct": round(new_viral / max(new_viral + organic_new_per_period, 1) * 100, 1) if t > 0 else 0.0,
-            })
+            rows.append(
+                {
+                    "period": t,
+                    "total_users": round(total),
+                    "new_from_viral": new_viral,
+                    "new_organic": organic_new_per_period if t > 0 else 0,
+                    "viral_share_pct": round(new_viral / max(new_viral + organic_new_per_period, 1) * 100, 1)
+                    if t > 0
+                    else 0.0,
+                }
+            )
         return pd.DataFrame(rows)
 
     def full_analysis(
@@ -240,7 +254,7 @@ class NetworkEffectsEngine:
         invite_conversion_rate: float,
         cycle_time_days: float,
         current_users: int,
-        historical_adoption: Optional[np.ndarray] = None,
+        historical_adoption: np.ndarray | None = None,
         seed_users: int = 1000,
         organic_new_per_period: int = 200,
     ) -> ViralGrowthReport:
@@ -250,7 +264,7 @@ class NetworkEffectsEngine:
             invites_per_user, invite_acceptance_rate, invite_conversion_rate, cycle_time_days
         )
 
-        bass_result: Optional[BassDiffusionResult] = None
+        bass_result: BassDiffusionResult | None = None
         if historical_adoption is not None and len(historical_adoption) >= 6:
             bass_result = self.fit_bass_diffusion(historical_adoption)
 
@@ -274,7 +288,7 @@ class NetworkEffectsEngine:
             f"K-factor = {k:.3f} → {k_result.viral_rating}.",
             f"30일 바이럴 증폭(Monthly Amplification): {k_result.monthly_amplification:.2f}x (k>1 이면 자체 지속 성장).",
             f"Metcalfe 네트워크 가치 지수: {net_val.metcalfe_value:,.0f} (∝ n² = {current_users:,}²).",
-            f"임계 질량(Critical Mass) 추정치: {net_val.critical_mass_threshold:,}명 (현재 {current_users:,}명 {'초과 ✅' if current_users >= net_val.critical_mass_threshold else '미달 ⚠️'}).",
+            f"임계 질량(Critical Mass) 추정치: {net_val.critical_mass_threshold:,}명 (현재 {current_users:,}명 {'초과 (달성)' if current_users >= net_val.critical_mass_threshold else '미달 (주의)'}).",
             f"초대 퍼널: {current_users:,}명 → {invited:,}발송 → {accepted:,}수락 → {converted:,}전환 (순 K-chain 완성).",
         ]
         if bass_result:

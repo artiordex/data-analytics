@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: mediation.py
+# 경로: src/data_analytics/mediation.py
+# 목적: 인과 매개분석을 통해 직접 효과와 간접 효과 메커니즘을 분해함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Causal Mediation Analysis Engine (Direct & Indirect Mechanism Decomposition).
 
 Decomposes the total causal effect of a product feature/intervention into:
@@ -11,18 +20,18 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 import statsmodels.api as sm
+from scipy import stats
 
 logger = logging.getLogger("data_analytics.mediation")
 
 
 @dataclass
 class MediationResult:
+    """인과 매개분석의 총 효과, 자연 직접 효과(NDE), 자연 간접 효과(NIE) 및 매개 비율을 저장함."""
     treatment_var: str
     mediator_var: str
     outcome_var: str
@@ -34,12 +43,12 @@ class MediationResult:
     indirect_effect_p_value: float  # Sobel test p-value
     proportion_mediated: float  # NIE / Total Effect (percentage)
     sobel_z_stat: float
-    ci_95_indirect: Tuple[float, float]
+    ci_95_indirect: tuple[float, float]
     summary_text: str
 
 
 class CausalMediationEngine:
-    """Rigorous causal mediation and mechanism decomposition."""
+    """처치가 중간 매개자를 거쳐 결과에 미치는 직간접 인과 메커니즘을 통계적으로 분해함."""
 
     @classmethod
     def fit_mediation(
@@ -48,7 +57,7 @@ class CausalMediationEngine:
         treatment_col: str,
         mediator_col: str,
         outcome_col: str,
-        covariate_cols: Optional[List[str]] = None,
+        covariate_cols: list[str] | None = None,
         n_bootstraps: int = 500,
         random_state: int = 42,
     ) -> MediationResult:
@@ -56,7 +65,6 @@ class CausalMediationEngine:
         clean_df = df.dropna().copy()
         covariates = covariate_cols or []
 
-        T = clean_df[treatment_col].values.astype(float)
         M = clean_df[mediator_col].values.astype(float)
         Y = clean_df[outcome_col].values.astype(float)
 
@@ -94,7 +102,7 @@ class CausalMediationEngine:
         # -------------------------------------------------------------
         indirect_effect = path_a * path_b
         # Sobel standard error: sqrt(a^2 * s_b^2 + b^2 * s_a^2)
-        sobel_se = float(np.sqrt((path_a ** 2) * (path_b_se ** 2) + (path_b ** 2) * (path_a_se ** 2)))
+        sobel_se = float(np.sqrt((path_a**2) * (path_b_se**2) + (path_b**2) * (path_a_se**2)))
         sobel_z = indirect_effect / max(sobel_se, 1e-9)
         sobel_p = float(2.0 * (1.0 - stats.norm.cdf(np.abs(sobel_z))))
 
@@ -111,7 +119,9 @@ class CausalMediationEngine:
             b_clean = clean_df.iloc[idx]
             # Fast regressions
             b_med = sm.OLS(b_clean[mediator_col].values, sm.add_constant(b_clean[[treatment_col] + covariates])).fit()
-            b_out = sm.OLS(b_clean[outcome_col].values, sm.add_constant(b_clean[[treatment_col, mediator_col] + covariates])).fit()
+            b_out = sm.OLS(
+                b_clean[outcome_col].values, sm.add_constant(b_clean[[treatment_col, mediator_col] + covariates])
+            ).fit()
             boot_indirects.append(b_med.params[treatment_col] * b_out.params[mediator_col])
 
         ci_lower = float(np.percentile(boot_indirects, 2.5))
@@ -120,7 +130,7 @@ class CausalMediationEngine:
         if sobel_p < 0.05:
             summary = (
                 f"유의미한 매개 효과(Mediation Effect) 검증됨 (Sobel Z={sobel_z:.2f}, p={sobel_p:.4f}). "
-                f"총 효과({total_effect:+.3f}) 중 {pm*100:.1f}%가 중간 매개체('{mediator_col}')를 통해 발현됩니다. "
+                f"총 효과({total_effect:+.3f}) 중 {pm * 100:.1f}%가 중간 매개체('{mediator_col}')를 통해 발현됩니다. "
                 f"(직접 효과 NDE={direct_effect:+.3f}, 간접 효과 NIE={indirect_effect:+.3f})."
             )
         else:
@@ -168,9 +178,11 @@ class CausalMediationEngine:
         Y = 50.0 + 25.0 * T + 15.0 * M + 0.3 * user_tenure_days + np.random.normal(0, 8.0, size=n_samples)
         Y = np.maximum(Y, 10.0).round(1)
 
-        return pd.DataFrame({
-            "new_onboarding_treatment": T,
-            "invites_sent_mediator": M,
-            "revenue_outcome_thousands": Y,
-            "user_tenure_days": user_tenure_days.round(1),
-        })
+        return pd.DataFrame(
+            {
+                "new_onboarding_treatment": T,
+                "invites_sent_mediator": M,
+                "revenue_outcome_thousands": Y,
+                "user_tenure_days": user_tenure_days.round(1),
+            }
+        )

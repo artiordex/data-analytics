@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: product_analytics.py
+# 경로: src/data_analytics/product_analytics.py
+# 목적: 제품 고착도(DAU/MAU) 및 기능 채택률을 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Product Analytics & User Engagement Engine.
 
 Core product usage intelligence:
@@ -12,28 +21,27 @@ Core product usage intelligence:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, stats
+from scipy import optimize
 
 
 @dataclass
 class StickinessMetrics:
-    """DAU/WAU/MAU stickiness analysis."""
+    """DAU, WAU, MAU 기반 사용자 제품 고착도 지표를 저장함."""
 
     avg_dau: float
     avg_wau: float
     avg_mau: float
-    dau_mau_ratio: float      # 0-1; higher = stickier; >0.20 = good SaaS
+    dau_mau_ratio: float  # 0-1; higher = stickier; >0.20 = good SaaS
     dau_wau_ratio: float
-    stickiness_rating: str    # "Habit-forming", "Engaging", "Casual", "Sticky but sparse"
+    stickiness_rating: str  # "Habit-forming", "Engaging", "Casual", "Sticky but sparse"
 
 
 @dataclass
 class FeatureAdoptionCurve:
-    """S-curve adoption model for a single product feature."""
+    """S-곡선 로지스틱 모형 기반 개별 기능 채택률 추세를 저장함."""
 
     feature_name: str
     n_users_total: int
@@ -50,44 +58,44 @@ class FeatureAdoptionCurve:
 
 @dataclass
 class PowerUserSegment:
-    """Power user segmentation summary."""
+    """사용 빈도 기반 파워 유저 세그먼트 분포를 저장함."""
 
-    segment_name: str         # "Lurker", "Casual", "Core", "Power"
+    segment_name: str  # "Lurker", "Casual", "Core", "Power"
     n_users: int
     pct_of_users: float
     avg_sessions_l28: float
     avg_events_per_session: float
     avg_features_used: float
-    revenue_contribution_pct: Optional[float] = None
+    revenue_contribution_pct: float | None = None
 
 
 @dataclass
 class ProductHealthScore:
-    """Composite product health score (0–100)."""
+    """고착도, 채택률, 리텐션을 종합한 제품 건강도 점수(0-100)를 저장함."""
 
     overall_score: float
     stickiness_score: float
     depth_score: float
     breadth_score: float
     retention_score: float
-    rating: str               # "World-Class", "Strong", "Developing", "At-Risk"
-    component_weights: Dict[str, float] = field(default_factory=dict)
+    rating: str  # "World-Class", "Strong", "Developing", "At-Risk"
+    component_weights: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
 class ProductAnalyticsReport:
-    """Comprehensive product analytics report."""
+    """제품 사용성, 기능별 채택 곡선 및 유저 참여도 종합 리포트를 저장함."""
 
     stickiness: StickinessMetrics
-    feature_adoption: List[FeatureAdoptionCurve]
-    power_user_segments: List[PowerUserSegment]
+    feature_adoption: list[FeatureAdoptionCurve]
+    power_user_segments: list[PowerUserSegment]
     product_health: ProductHealthScore
-    session_depth_stats: Dict[str, float]
-    insights: List[str] = field(default_factory=list)
+    session_depth_stats: dict[str, float]
+    insights: list[str] = field(default_factory=list)
 
 
 class ProductAnalyticsEngine:
-    """Product usage and engagement analytics engine."""
+    """사용자 세션 로그를 바탕으로 기능별 채택도 및 습관 형성 지수를 분석함."""
 
     def compute_stickiness(
         self,
@@ -142,7 +150,9 @@ class ProductAnalyticsEngine:
 
         try:
             popt, _ = optimize.curve_fit(
-                logistic, t, y,
+                logistic,
+                t,
+                y,
                 p0=[L_estimate, 0.15, n / 2],
                 bounds=([0, 0.001, 0], [n_users_total * 1.5, 2.0, n * 2]),
                 maxfev=3000,
@@ -190,7 +200,7 @@ class ProductAnalyticsEngine:
         session_col: str = "sessions_l28",
         event_col: str = "events_per_session",
         feature_col: str = "features_used",
-    ) -> List[PowerUserSegment]:
+    ) -> list[PowerUserSegment]:
         """Segment users into Lurker/Casual/Core/Power based on L28 activity.
 
         Thresholds (sessions_l28):
@@ -207,28 +217,30 @@ class ProductAnalyticsEngine:
             ("Power", 15, 9999),
         ]
 
-        segments: List[PowerUserSegment] = []
+        segments: list[PowerUserSegment] = []
         for seg_name, lo, hi in thresholds:
             mask = (user_activity_df[session_col] >= lo) & (user_activity_df[session_col] <= hi)
             grp = user_activity_df[mask]
             n = len(grp)
             if n == 0:
                 continue
-            segments.append(PowerUserSegment(
-                segment_name=seg_name,
-                n_users=n,
-                pct_of_users=round(n / max(n_total, 1) * 100, 2),
-                avg_sessions_l28=round(float(grp[session_col].mean()), 2),
-                avg_events_per_session=round(float(grp[event_col].mean()), 2),
-                avg_features_used=round(float(grp[feature_col].mean()), 2),
-            ))
+            segments.append(
+                PowerUserSegment(
+                    segment_name=seg_name,
+                    n_users=n,
+                    pct_of_users=round(n / max(n_total, 1) * 100, 2),
+                    avg_sessions_l28=round(float(grp[session_col].mean()), 2),
+                    avg_events_per_session=round(float(grp[event_col].mean()), 2),
+                    avg_features_used=round(float(grp[feature_col].mean()), 2),
+                )
+            )
         return segments
 
     def compute_product_health(
         self,
         dau_mau_ratio: float,
         avg_events_per_session: float,
-        feature_adoption_rates: List[float],  # adoption rate per feature
+        feature_adoption_rates: list[float],  # adoption rate per feature
         retention_30d: float,  # 30-day retention rate
     ) -> ProductHealthScore:
         """Compute composite product health score."""
@@ -240,10 +252,10 @@ class ProductAnalyticsEngine:
 
         weights = {"stickiness": 0.30, "depth": 0.25, "breadth": 0.20, "retention": 0.25}
         overall = (
-            stickiness_score * weights["stickiness"] +
-            depth_score * weights["depth"] +
-            breadth_score * weights["breadth"] +
-            retention_score * weights["retention"]
+            stickiness_score * weights["stickiness"]
+            + depth_score * weights["depth"]
+            + breadth_score * weights["breadth"]
+            + retention_score * weights["retention"]
         )
         overall = max(0.0, min(100.0, overall))
 
@@ -272,7 +284,7 @@ class ProductAnalyticsEngine:
         dau_series: np.ndarray,
         wau_series: np.ndarray,
         mau_series: np.ndarray,
-        feature_curves: Optional[Dict[str, np.ndarray]] = None,
+        feature_curves: dict[str, np.ndarray] | None = None,
         n_users_total: int = 10_000,
         retention_30d: float = 0.40,
     ) -> ProductAnalyticsReport:
@@ -280,7 +292,7 @@ class ProductAnalyticsEngine:
         stickiness = self.compute_stickiness(dau_series, wau_series, mau_series)
 
         # Feature adoption
-        adoption_curves: List[FeatureAdoptionCurve] = []
+        adoption_curves: list[FeatureAdoptionCurve] = []
         if feature_curves:
             for fname, cumulative in feature_curves.items():
                 ac = self.fit_feature_adoption_scurve(fname, cumulative, n_users_total)
@@ -313,7 +325,9 @@ class ProductAnalyticsEngine:
             f"DAU/MAU Stickiness: {stickiness.dau_mau_ratio:.1%} → {stickiness.stickiness_rating}.",
             f"제품 건강 점수: {health.overall_score:.1f}/100 ({health.rating}).",
             f"세션 깊이: 평균 {depth_stats['mean']:.1f}개 이벤트/세션, P90: {depth_stats['p90']:.1f}개.",
-            f"Power User ({power_seg.pct_of_users:.1f}%, {power_seg.n_users:,}명) → 최고 참여도: 세션 {power_seg.avg_sessions_l28:.0f}/L28." if power_seg else "Power User 세그먼트 없음.",
+            f"Power User ({power_seg.pct_of_users:.1f}%, {power_seg.n_users:,}명) → 최고 참여도: 세션 {power_seg.avg_sessions_l28:.0f}/L28."
+            if power_seg
+            else "Power User 세그먼트 없음.",
             f"Core User ({core_seg.pct_of_users:.1f}%) 활성화 추진 시 Power 전환 가능성 높음." if core_seg else "",
         ]
         insights = [i for i in insights if i]
@@ -332,7 +346,7 @@ def generate_synthetic_product_usage(
     n_users: int = 5000,
     n_days: int = 90,
     seed: int = 42,
-) -> Tuple:
+) -> tuple:
     """Generate synthetic product usage dataset.
 
     Returns: (usage_df, dau_series, wau_series, mau_series, feature_curves)
@@ -343,12 +357,14 @@ def generate_synthetic_product_usage(
     sessions = rng.negative_binomial(3, 0.30, n_users)
     events_per_session = rng.negative_binomial(5, 0.25, n_users) + 1
     features_used = rng.integers(1, 7, n_users)
-    usage_df = pd.DataFrame({
-        "user_id": [f"U{i:05d}" for i in range(n_users)],
-        "sessions_l28": sessions,
-        "events_per_session": events_per_session,
-        "features_used": features_used,
-    })
+    usage_df = pd.DataFrame(
+        {
+            "user_id": [f"U{i:05d}" for i in range(n_users)],
+            "sessions_l28": sessions,
+            "events_per_session": events_per_session,
+            "features_used": features_used,
+        }
+    )
 
     # DAU/WAU/MAU time series
     base_mau = n_users * 0.60
@@ -372,6 +388,3 @@ def generate_synthetic_product_usage(
         feature_curves[feat] = cum
 
     return usage_df, dau_series, wau_series, mau_series, feature_curves
-
-
-from typing import Tuple  # noqa: E402

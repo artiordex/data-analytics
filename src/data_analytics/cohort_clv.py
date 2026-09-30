@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: cohort_clv.py
+# 경로: src/data_analytics/cohort_clv.py
+# 목적: 구독형 계약 코호트 CLV 및 SaaS 유닛 이코노믹스를 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Contractual Cohort CLV & SaaS Unit Economics Engine.
 
 Implements triangular cohort retention and net revenue retention (NRR) matrices,
@@ -8,8 +17,7 @@ CAC payback period, SaaS Magic Number, Rule of 40, and Quick Ratio.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -20,10 +28,10 @@ logger = logging.getLogger("data_analytics.cohort_clv")
 
 @dataclass
 class RetentionCurveFit:
-    """Best-fit parametric model for cohort retention decay."""
+    """코호트 리텐션 함수(지수, 파워, 와이블) 적합 모수 및 RMSE 지표를 저장함."""
 
     model_name: str
-    parameters: Dict[str, float]
+    parameters: dict[str, float]
     r_squared: float
     rmse: float
     projected_retention_m12: float
@@ -33,7 +41,7 @@ class RetentionCurveFit:
 
 @dataclass
 class SaaSScorecard:
-    """Core venture-scale SaaS metrics scorecard."""
+    """월별 ARPU, CAC, Payback Period 등 SaaS 유닛 이코노믹스 건전성 지표를 저장함."""
 
     arpu_monthly: float
     gross_margin_pct: float
@@ -54,7 +62,7 @@ class SaaSScorecard:
 
 @dataclass
 class CohortCLVResult:
-    """Complete contractual cohort retention and unit economics result."""
+    """계약형 코호트 리텐션 곡선 적합치 및 미래 잔존 CLV 추정치를 저장함."""
 
     cohort_user_matrix: pd.DataFrame
     cohort_retention_rate_matrix: pd.DataFrame
@@ -62,13 +70,13 @@ class CohortCLVResult:
     average_retention_by_tenure: pd.Series
     average_nrr_by_tenure: pd.Series
     best_retention_model: RetentionCurveFit
-    alternative_models: List[RetentionCurveFit]
+    alternative_models: list[RetentionCurveFit]
     scorecard: SaaSScorecard
-    insights: List[str]
+    insights: list[str]
 
 
 class ContractualCohortCLVEngine:
-    """Production analytics engine for SaaS subscription cohorts and unit economics."""
+    """구독형 계약 코호트의 감쇠 패턴을 비선형 회귀로 모델링하고 고객 유닛 경제성을 진단함."""
 
     # Parametric decay functions
     @staticmethod
@@ -115,7 +123,6 @@ class ContractualCohortCLVEngine:
                 loyalty = rng.beta(a=3.5, b=1.5)
                 expansion_propensity = rng.beta(a=1.5, b=4.0)
 
-                active = True
                 curr_price = tier_price
 
                 # Iterate through subsequent observation months
@@ -123,20 +130,21 @@ class ContractualCohortCLVEngine:
                     tenure = t - c_idx
 
                     if tenure == 0:
-                        records.append({
-                            "user_id": uid,
-                            "cohort_month": c_date[:7],
-                            "activity_month": cohort_dates[t][:7],
-                            "tenure_month": tenure,
-                            "mrr": curr_price,
-                            "active": 1,
-                        })
+                        records.append(
+                            {
+                                "user_id": uid,
+                                "cohort_month": c_date[:7],
+                                "activity_month": cohort_dates[t][:7],
+                                "tenure_month": tenure,
+                                "mrr": curr_price,
+                                "active": 1,
+                            }
+                        )
                         continue
 
                     # Churn check: hazard decreases with tenure
                     monthly_churn_prob = max(0.015, (1.0 - loyalty) * (0.18 / np.sqrt(tenure + 1)))
                     if rng.random() < monthly_churn_prob:
-                        active = False
                         break
 
                     # Expansion / Contraction check
@@ -148,14 +156,16 @@ class ContractualCohortCLVEngine:
                         # Contraction / Downsell
                         curr_price = max(curr_price * 0.7, 29000.0)
 
-                    records.append({
-                        "user_id": uid,
-                        "cohort_month": c_date[:7],
-                        "activity_month": cohort_dates[t][:7],
-                        "tenure_month": tenure,
-                        "mrr": round(curr_price, -2),
-                        "active": 1,
-                    })
+                    records.append(
+                        {
+                            "user_id": uid,
+                            "cohort_month": c_date[:7],
+                            "activity_month": cohort_dates[t][:7],
+                            "tenure_month": tenure,
+                            "mrr": round(curr_price, -2),
+                            "active": 1,
+                        }
+                    )
 
         return pd.DataFrame(records)
 
@@ -177,12 +187,16 @@ class ContractualCohortCLVEngine:
         data = df.copy()
 
         # 1. User count matrix
-        user_matrix = data.pivot_table(
-            index=cohort_col,
-            columns=tenure_col,
-            values=user_col,
-            aggfunc="nunique",
-        ).fillna(0).astype(int)
+        user_matrix = (
+            data.pivot_table(
+                index=cohort_col,
+                columns=tenure_col,
+                values=user_col,
+                aggfunc="nunique",
+            )
+            .fillna(0)
+            .astype(int)
+        )
 
         cohort_sizes = user_matrix.iloc[:, 0]
         # Retention rate matrix
@@ -310,9 +324,9 @@ class ContractualCohortCLVEngine:
         )
 
     @classmethod
-    def _fit_retention_curves(cls, tenures: np.ndarray, retention: np.ndarray) -> List[RetentionCurveFit]:
+    def _fit_retention_curves(cls, tenures: np.ndarray, retention: np.ndarray) -> list[RetentionCurveFit]:
         """Fits Power-law, Exponential, and Weibull retention decay curves."""
-        models: List[RetentionCurveFit] = []
+        models: list[RetentionCurveFit] = []
 
         # 1. Power Law: R(t) = (1 + a*t)^(-b)
         try:
@@ -331,15 +345,17 @@ class ContractualCohortCLVEngine:
             m24 = float(cls._power_law(np.array([24.0]), *popt)[0])
             m36 = float(cls._power_law(np.array([36.0]), *popt)[0])
 
-            models.append(RetentionCurveFit(
-                model_name="Power-Law (Flattening Long-Tail)",
-                parameters={"a": round(float(popt[0]), 4), "b": round(float(popt[1]), 4)},
-                r_squared=round(max(0.0, r2), 4),
-                rmse=round(rmse, 4),
-                projected_retention_m12=round(m12, 4),
-                projected_retention_m24=round(m24, 4),
-                projected_retention_m36=round(m36, 4),
-            ))
+            models.append(
+                RetentionCurveFit(
+                    model_name="Power-Law (Flattening Long-Tail)",
+                    parameters={"a": round(float(popt[0]), 4), "b": round(float(popt[1]), 4)},
+                    r_squared=round(max(0.0, r2), 4),
+                    rmse=round(rmse, 4),
+                    projected_retention_m12=round(m12, 4),
+                    projected_retention_m24=round(m24, 4),
+                    projected_retention_m36=round(m36, 4),
+                )
+            )
         except Exception as exc:
             logger.warning("Power-law fit failed: %s", exc)
 
@@ -360,15 +376,17 @@ class ContractualCohortCLVEngine:
             m24 = float(cls._weibull(np.array([24.0]), *popt)[0])
             m36 = float(cls._weibull(np.array([36.0]), *popt)[0])
 
-            models.append(RetentionCurveFit(
-                model_name="Weibull (Flexible Aging/Burn-in)",
-                parameters={"lambda": round(float(popt[0]), 4), "gamma": round(float(popt[1]), 4)},
-                r_squared=round(max(0.0, r2), 4),
-                rmse=round(rmse, 4),
-                projected_retention_m12=round(m12, 4),
-                projected_retention_m24=round(m24, 4),
-                projected_retention_m36=round(m36, 4),
-            ))
+            models.append(
+                RetentionCurveFit(
+                    model_name="Weibull (Flexible Aging/Burn-in)",
+                    parameters={"lambda": round(float(popt[0]), 4), "gamma": round(float(popt[1]), 4)},
+                    r_squared=round(max(0.0, r2), 4),
+                    rmse=round(rmse, 4),
+                    projected_retention_m12=round(m12, 4),
+                    projected_retention_m24=round(m24, 4),
+                    projected_retention_m36=round(m36, 4),
+                )
+            )
         except Exception as exc:
             logger.warning("Weibull fit failed: %s", exc)
 
@@ -389,15 +407,17 @@ class ContractualCohortCLVEngine:
             m24 = float(cls._exponential(np.array([24.0]), *popt)[0])
             m36 = float(cls._exponential(np.array([36.0]), *popt)[0])
 
-            models.append(RetentionCurveFit(
-                model_name="Exponential (Constant Memoryless Hazard)",
-                parameters={"k": round(float(popt[0]), 4)},
-                r_squared=round(max(0.0, r2), 4),
-                rmse=round(rmse, 4),
-                projected_retention_m12=round(m12, 4),
-                projected_retention_m24=round(m24, 4),
-                projected_retention_m36=round(m36, 4),
-            ))
+            models.append(
+                RetentionCurveFit(
+                    model_name="Exponential (Constant Memoryless Hazard)",
+                    parameters={"k": round(float(popt[0]), 4)},
+                    r_squared=round(max(0.0, r2), 4),
+                    rmse=round(rmse, 4),
+                    projected_retention_m12=round(m12, 4),
+                    projected_retention_m24=round(m24, 4),
+                    projected_retention_m36=round(m36, 4),
+                )
+            )
         except Exception as exc:
             logger.warning("Exponential fit failed: %s", exc)
 
@@ -423,9 +443,15 @@ class ContractualCohortCLVEngine:
             else:
                 # Extrapolate beyond observed months using best-fit retention decay
                 if "Power-Law" in best_curve.model_name:
-                    factor = float(cls._power_law(np.array([float(t)]), best_curve.parameters["a"], best_curve.parameters["b"])[0])
+                    factor = float(
+                        cls._power_law(np.array([float(t)]), best_curve.parameters["a"], best_curve.parameters["b"])[0]
+                    )
                 elif "Weibull" in best_curve.model_name:
-                    factor = float(cls._weibull(np.array([float(t)]), best_curve.parameters["lambda"], best_curve.parameters["gamma"])[0])
+                    factor = float(
+                        cls._weibull(
+                            np.array([float(t)]), best_curve.parameters["lambda"], best_curve.parameters["gamma"]
+                        )[0]
+                    )
                 else:
                     factor = float(cls._exponential(np.array([float(t)]), best_curve.parameters["k"])[0])
 
@@ -441,7 +467,7 @@ class ContractualCohortCLVEngine:
         card: SaaSScorecard,
         best_fit: RetentionCurveFit,
         retention: pd.Series,
-    ) -> List[str]:
+    ) -> list[str]:
         insights = []
 
         # LTV / CAC health
@@ -459,7 +485,7 @@ class ContractualCohortCLVEngine:
         # Best curve fit
         insights.append(
             f"Cohort retention decay fits {best_fit.model_name} (R² = {best_fit.r_squared:.3f}, RMSE = {best_fit.rmse:.4f}), "
-            f"projecting M12 retention at {best_fit.projected_retention_m12*100:.1f}% and M36 at {best_fit.projected_retention_m36*100:.1f}%."
+            f"projecting M12 retention at {best_fit.projected_retention_m12 * 100:.1f}% and M36 at {best_fit.projected_retention_m36 * 100:.1f}%."
         )
 
         # Net Revenue Retention

@@ -1,16 +1,24 @@
+# =============================================================================
+# 파일명: visualizer.py
+# 경로: src/data_analytics/visualizer.py
+# 목적: 한글 폰트 지원 차트 시각화 및 스타일링 유틸리티를 제공함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Visualizer Module with Seaborn, Matplotlib, and Korean Font Support."""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from matplotlib import ticker
 
 from data_analytics.config import FIGURES_DIR, setup_korean_font
 
@@ -18,9 +26,9 @@ logger = logging.getLogger("data_analytics.visualizer")
 
 
 class Visualizer:
-    """High-quality Seaborn and Matplotlib visualization suite for business reporting."""
+    """Seaborn 및 Matplotlib 기반으로 한글 폰트를 지원하는 고품질 비즈니스 분석 시각화 차트를 생성함."""
 
-    def __init__(self, output_dir: Optional[Path] = None):
+    def __init__(self, output_dir: Path | None = None):
         self.output_dir = output_dir or FIGURES_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
         setup_korean_font()
@@ -71,7 +79,7 @@ class Visualizer:
 
         # Line chart for Paying Users on secondary axis
         ax2 = ax1.twinx()
-        line = ax2.plot(x, mrr_df["paying_users"], color="#e67e22", marker="o", linewidth=2.5, label="유료 고객 수 (명)")
+        ax2.plot(x, mrr_df["paying_users"], color="#e67e22", marker="o", linewidth=2.5, label="유료 고객 수 (명)")
         ax2.set_ylabel("유료 고객 수 (명)", color="#e67e22", fontsize=11, fontweight="bold")
         ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda val, _: f"{val:,.0f}"))
         ax2.grid(False)

@@ -1,8 +1,9 @@
 """Unit tests for Product Analytics Engine."""
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
+
 from data_analytics.product_analytics import (
     ProductAnalyticsEngine,
     generate_synthetic_product_usage,
@@ -11,12 +12,14 @@ from data_analytics.product_analytics import (
 
 def _make_usage_df(n: int = 500, seed: int = 0) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    return pd.DataFrame({
-        "user_id": [f"U{i}" for i in range(n)],
-        "sessions_l28": rng.negative_binomial(4, 0.30, n),
-        "events_per_session": rng.negative_binomial(5, 0.25, n) + 1,
-        "features_used": rng.integers(1, 7, n),
-    })
+    return pd.DataFrame(
+        {
+            "user_id": [f"U{i}" for i in range(n)],
+            "sessions_l28": rng.negative_binomial(4, 0.30, n),
+            "events_per_session": rng.negative_binomial(5, 0.25, n) + 1,
+            "features_used": rng.integers(1, 7, n),
+        }
+    )
 
 
 def test_stickiness_habit_forming():

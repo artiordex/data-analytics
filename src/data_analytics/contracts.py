@@ -1,17 +1,26 @@
+# =============================================================================
+# 파일명: contracts.py
+# 경로: src/data_analytics/contracts.py
+# 목적: Pandera 기반 데이터 계약 스키마 검증을 정의함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Data Contracts and Schema Validation with Pandera."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, List, Tuple
 
 import pandas as pd
+
 try:
     import pandera.pandas as pa
     from pandera.pandas import Check, Column, DataFrameSchema
 except ImportError:
-    import pandera as pa
-    from pandera import Check, Column, DataFrameSchema
+    import pandera as pa  # type: ignore[no-redef]
+    from pandera import Check, Column, DataFrameSchema  # type: ignore[no-redef]
 
 logger = logging.getLogger("data_analytics.contracts")
 
@@ -57,42 +66,48 @@ FunnelEventModel = FunnelEventSchema
 
 
 class DataValidator:
-    """Validates datasets against strict data contracts and business logic rules."""
+    """Pandera 스키마 계약을 통해 트랜잭션, 사용자, 퍼널 데이터셋의 정합성을 검증함."""
 
     @classmethod
-    def validate_transactions(cls, df: pd.DataFrame) -> Tuple[bool, pd.DataFrame, List[str]]:
+    def validate_transactions(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
         """Validate transaction DataFrame against TransactionSchema."""
-        errors: List[str] = []
+        errors: list[str] = []
         try:
             validated_df = TransactionSchema.validate(df, lazy=True)
             return True, validated_df, []
         except pa.errors.SchemaErrors as err:
             for failure in err.failure_cases.itertuples():
-                errors.append(f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'")
+                errors.append(
+                    f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'"
+                )
             return False, df, errors
 
     @classmethod
-    def validate_users(cls, df: pd.DataFrame) -> Tuple[bool, pd.DataFrame, List[str]]:
+    def validate_users(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
         """Validate user signups DataFrame against UserSignupSchema."""
-        errors: List[str] = []
+        errors: list[str] = []
         try:
             validated_df = UserSignupSchema.validate(df, lazy=True)
             return True, validated_df, []
         except pa.errors.SchemaErrors as err:
             for failure in err.failure_cases.itertuples():
-                errors.append(f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'")
+                errors.append(
+                    f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'"
+                )
             return False, df, errors
 
     @classmethod
-    def validate_funnel(cls, df: pd.DataFrame) -> Tuple[bool, pd.DataFrame, List[str]]:
+    def validate_funnel(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
         """Validate funnel events DataFrame against FunnelEventSchema."""
-        errors: List[str] = []
+        errors: list[str] = []
         try:
             validated_df = FunnelEventSchema.validate(df, lazy=True)
             return True, validated_df, []
         except pa.errors.SchemaErrors as err:
             for failure in err.failure_cases.itertuples():
-                errors.append(f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'")
+                errors.append(
+                    f"Column '{failure.column}': check '{failure.check}' failed at index {failure.index} with value '{failure.failure_case}'"
+                )
             return False, df, errors
 
 

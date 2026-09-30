@@ -9,7 +9,7 @@ import pytest
 from data_analytics.accelerator import NumbaMonteCarloEngine
 from data_analytics.advanced_stats import AdvancedStatisticalAnalyzer
 from data_analytics.boosting_model import BoostingAnalyticsEngine
-from data_analytics.contracts import DataValidator, validate_funnel_df, validate_transactions_df, validate_users_df
+from data_analytics.contracts import DataValidator, validate_transactions_df, validate_users_df
 from data_analytics.loader import DataLoader
 from data_analytics.survival import CustomerSurvivalAnalyzer
 from data_analytics.tuner import BayesianModelTuner
@@ -53,11 +53,13 @@ def test_survival_analysis(sample_datasets: tuple[pd.DataFrame, pd.DataFrame]) -
 def test_boosting_models() -> None:
     np.random.seed(42)
     n = 200
-    X = pd.DataFrame({
-        "feature_1": np.random.normal(10, 2, n),
-        "feature_2": np.random.exponential(5, n),
-        "feature_3": np.random.uniform(0, 100, n),
-    })
+    X = pd.DataFrame(
+        {
+            "feature_1": np.random.normal(10, 2, n),
+            "feature_2": np.random.exponential(5, n),
+            "feature_3": np.random.uniform(0, 100, n),
+        }
+    )
     # Classification target (imbalanced)
     y_clf = pd.Series((X["feature_1"] + X["feature_2"] > 18).astype(int))
 
@@ -87,10 +89,12 @@ def test_boosting_models() -> None:
 def test_bayesian_tuner() -> None:
     np.random.seed(42)
     n = 120
-    X = pd.DataFrame({
-        "f1": np.random.normal(5, 1, n),
-        "f2": np.random.normal(10, 2, n),
-    })
+    X = pd.DataFrame(
+        {
+            "f1": np.random.normal(5, 1, n),
+            "f2": np.random.normal(10, 2, n),
+        }
+    )
     y = pd.Series((X["f1"] + X["f2"] > 15).astype(int))
 
     tune_res = BayesianModelTuner.tune_churn_classifier(X, y, algorithm="lightgbm", n_trials=3, cv_folds=2)
@@ -112,20 +116,24 @@ def test_advanced_statistical_testing() -> None:
 
     # 2. Two-Way ANOVA
     n = 120
-    df_anova = pd.DataFrame({
-        "f_a": np.random.choice(["X", "Y"], n),
-        "f_b": np.random.choice(["High", "Low"], n),
-        "value": np.random.normal(50, 5, n),
-    })
+    df_anova = pd.DataFrame(
+        {
+            "f_a": np.random.choice(["X", "Y"], n),
+            "f_b": np.random.choice(["High", "Low"], n),
+            "value": np.random.normal(50, 5, n),
+        }
+    )
     anova_res = AdvancedStatisticalAnalyzer.two_way_anova(df_anova, dv="value", factor_a="f_a", factor_b="f_b")
     assert len(anova_res.anova_table) >= 3
     assert len(anova_res.insights) >= 3
 
     # 3. Partial correlation
-    df_corr = pd.DataFrame({
-        "x": np.random.normal(10, 2, n),
-        "z": np.random.normal(20, 5, n),
-    })
+    df_corr = pd.DataFrame(
+        {
+            "x": np.random.normal(10, 2, n),
+            "z": np.random.normal(20, 5, n),
+        }
+    )
     df_corr["y"] = 2.0 * df_corr["x"] + 3.0 * df_corr["z"] + np.random.normal(0, 0.5, n)
     pcorr_res = AdvancedStatisticalAnalyzer.partial_correlation(df_corr, x="x", y="y", covariates="z")
     assert pcorr_res.partial_r > 0.8

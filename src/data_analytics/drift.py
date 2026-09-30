@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: drift.py
+# 경로: src/data_analytics/drift.py
+# 목적: PSI 및 KS 검정 기반 데이터 드리프트와 분포 안정성을 감시함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Automated Data Drift & Distribution Stability Detection Engine.
 
 Implements Population Stability Index (PSI), Kolmogorov-Smirnov (KS) tests,
@@ -8,7 +17,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -19,6 +27,7 @@ logger = logging.getLogger("data_analytics.drift")
 
 @dataclass
 class FeatureDriftReport:
+    """개별 특성의 PSI, KS 통계량 및 드리프트 감지 상태를 저장함."""
     feature_name: str
     feature_type: str  # numeric or categorical
     psi_score: float
@@ -26,24 +35,25 @@ class FeatureDriftReport:
     p_value: float
     metric_name: str
     metric_value: float
-    reference_mean: Optional[float]
-    current_mean: Optional[float]
+    reference_mean: float | None
+    current_mean: float | None
     alert_level: str  # OK, WARNING, ERROR
 
 
 @dataclass
 class DatasetDriftSummary:
+    """전체 데이터셋의 공변량 변화 및 특성 분포 붕괴 종합 진단을 저장함."""
     total_features_evaluated: int
     features_with_drift_count: int
-    critical_drift_features: List[str]
-    moderate_drift_features: List[str]
+    critical_drift_features: list[str]
+    moderate_drift_features: list[str]
     dataset_drift_detected: bool  # True if >= 33% of features drifted or any critical
-    feature_reports: List[FeatureDriftReport]
+    feature_reports: list[FeatureDriftReport]
     summary_dataframe: pd.DataFrame
 
 
 class DataDriftDetector:
-    """Production data quality monitor for covariate shift and feature distribution decay."""
+    """기준 기간과 현재 기간 간의 분포 차이를 통계적으로 검정하여 모델 서빙 품질 저하를 조기 감지함."""
 
     @staticmethod
     def calculate_psi(
@@ -100,7 +110,9 @@ class DataDriftDetector:
         psi = cls.calculate_psi(ref, cur)
 
         # 2-sample Kolmogorov-Smirnov test
-        ks_stat, ks_pval = stats.ks_2samp(ref, cur)
+        ks_res = stats.ks_2samp(ref, cur)
+        ks_stat = float(np.asarray(ks_res.statistic).item())
+        ks_pval = float(np.asarray(ks_res.pvalue).item())
 
         if psi < 0.10:
             status = "STABLE"
@@ -151,12 +163,16 @@ class DataDriftDetector:
         psi = float(np.sum((cur_props - ref_props) * np.log(cur_props / ref_props)))
 
         # Chi-square contingency test
-        contingency = np.array([
-            [ref_counts.get(c, 0) for c in all_cats],
-            [cur_counts.get(c, 0) for c in all_cats],
-        ])
+        contingency = np.array(
+            [
+                [ref_counts.get(c, 0) for c in all_cats],
+                [cur_counts.get(c, 0) for c in all_cats],
+            ]
+        )
         try:
-            chi2, p_val, _, _ = stats.chi2_contingency(contingency)
+            chi2_res = stats.chi2_contingency(contingency)
+            chi2 = float(np.asarray(chi2_res.statistic).item())
+            p_val = float(np.asarray(chi2_res.pvalue).item())
         except Exception:
             chi2, p_val = 0.0, 1.0
 
@@ -188,7 +204,7 @@ class DataDriftDetector:
         cls,
         reference_df: pd.DataFrame,
         current_df: pd.DataFrame,
-        feature_cols: Optional[List[str]] = None,
+        feature_cols: list[str] | None = None,
     ) -> DatasetDriftSummary:
         """Comprehensive drift diagnostic comparing historical reference to incoming current data."""
         if feature_cols is None:
@@ -196,14 +212,16 @@ class DataDriftDetector:
         else:
             common_cols = [c for c in feature_cols if c in reference_df.columns and c in current_df.columns]
 
-        reports: List[FeatureDriftReport] = []
-        critical_feats: List[str] = []
-        moderate_feats: List[str] = []
+        reports: list[FeatureDriftReport] = []
+        critical_feats: list[str] = []
+        moderate_feats: list[str] = []
 
         summary_rows = []
 
         for col in common_cols:
-            is_num = pd.api.types.is_numeric_dtype(reference_df[col]) and not pd.api.types.is_bool_dtype(reference_df[col])
+            is_num = pd.api.types.is_numeric_dtype(reference_df[col]) and not pd.api.types.is_bool_dtype(
+                reference_df[col]
+            )
 
             if is_num:
                 rep = cls.evaluate_numeric_drift(reference_df[col], current_df[col], col)
@@ -217,15 +235,17 @@ class DataDriftDetector:
             elif rep.drift_status == "MODERATE_DRIFT":
                 moderate_feats.append(col)
 
-            summary_rows.append({
-                "Feature": rep.feature_name,
-                "Type": rep.feature_type,
-                "PSI Score": rep.psi_score,
-                "Status": rep.drift_status,
-                "Test Metric": f"{rep.metric_name}={rep.metric_value}",
-                "p-value": rep.p_value,
-                "Alert": rep.alert_level,
-            })
+            summary_rows.append(
+                {
+                    "Feature": rep.feature_name,
+                    "Type": rep.feature_type,
+                    "PSI Score": rep.psi_score,
+                    "Status": rep.drift_status,
+                    "Test Metric": f"{rep.metric_name}={rep.metric_value}",
+                    "p-value": rep.p_value,
+                    "Alert": rep.alert_level,
+                }
+            )
 
         summary_df = pd.DataFrame(summary_rows).sort_values("PSI Score", ascending=False).reset_index(drop=True)
 

@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
-import pytest
-
 from data_analytics.cohort_clv import (
     CohortCLVResult,
     ContractualCohortCLVEngine,

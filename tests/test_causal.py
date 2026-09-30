@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from data_analytics.causal import CausalInferenceEngine
 
@@ -39,7 +38,9 @@ def test_propensity_score_matching() -> None:
     y = 200 + 50 * treat + 15 * x1 + 8 * x2 + np.random.normal(0, 5, n)
     df = pd.DataFrame({"y": y, "t": treat, "x1": x1, "x2": x2})
 
-    res = CausalInferenceEngine.propensity_score_matching(df, outcome_col="y", treatment_col="t", feature_cols=["x1", "x2"], caliper=0.20)
+    res = CausalInferenceEngine.propensity_score_matching(
+        df, outcome_col="y", treatment_col="t", feature_cols=["x1", "x2"], caliper=0.20
+    )
     assert res.n_treated_matched > 0
     assert 40 <= res.att <= 60
     assert res.p_value < 0.05

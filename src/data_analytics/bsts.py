@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: bsts.py
+# 경로: src/data_analytics/bsts.py
+# 목적: 베이지안 구조 시계열(BSTS) 및 반사실적 인과 효과를 추정함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Bayesian Structural Time Series (BSTS) & Counterfactual Causal Impact Engine.
 
 Implements state-space unobserved components modeling (local linear trend,
@@ -9,8 +18,9 @@ or macro shocks without randomized A/B control groups.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -22,15 +32,15 @@ logger = logging.getLogger("data_analytics.bsts")
 
 @dataclass
 class CausalImpactMetrics:
-    """Summary of cumulative and relative counterfactual causal impact."""
+    """베이지안 구조 시계열 기반 반사실적 인과 효과 및 유의성 지표를 저장함."""
 
     actual_post_sum: float
     counterfactual_post_sum: float
-    counterfactual_ci_95: Tuple[float, float]
+    counterfactual_ci_95: tuple[float, float]
     absolute_lift: float
-    absolute_lift_ci_95: Tuple[float, float]
+    absolute_lift_ci_95: tuple[float, float]
     relative_lift_pct: float
-    relative_lift_ci_95: Tuple[float, float]
+    relative_lift_ci_95: tuple[float, float]
     pointwise_average_lift: float
     posterior_prob_positive_effect: float  # P(Cumulative Lift > 0)
     p_value_two_sided: float
@@ -39,7 +49,7 @@ class CausalImpactMetrics:
 
 @dataclass
 class BSTSResult:
-    """Complete Bayesian Structural Time Series causal evaluation result."""
+    """BSTS 상태 공간 모형 적합 및 기간별 인과 궤적 결과를 저장함."""
 
     pre_period_length: int
     post_period_length: int
@@ -47,13 +57,13 @@ class BSTSResult:
     model_bic: float
     metrics: CausalImpactMetrics
     pointwise_df: pd.DataFrame
-    parameters: Dict[str, float]
+    parameters: dict[str, float]
     summary_text: str
-    insights: List[str]
+    insights: list[str]
 
 
 class BayesianStructuralTimeSeriesEngine:
-    """Enterprise state-space causal impact evaluation toolkit."""
+    """상태 공간 모형(추세, 계절성, 회귀요소)을 적합하여 개입(Intervention)의 인과적 영향을 추정함."""
 
     @classmethod
     def generate_synthetic_intervention_series(
@@ -88,13 +98,15 @@ class BayesianStructuralTimeSeriesEngine:
 
         actual_revenue = counterfactual + treatment_shock
 
-        return pd.DataFrame({
-            "date": dates,
-            "revenue": np.round(actual_revenue, 2),
-            "market_index": np.round(market_index, 2),
-            "organic_traffic": np.round(organic_traffic, 2),
-            "is_post_intervention": (t >= intervention_day).astype(int),
-        })
+        return pd.DataFrame(
+            {
+                "date": dates,
+                "revenue": np.round(actual_revenue, 2),
+                "market_index": np.round(market_index, 2),
+                "organic_traffic": np.round(organic_traffic, 2),
+                "is_post_intervention": (t >= intervention_day).astype(int),
+            }
+        )
 
     @classmethod
     def fit_causal_impact(
@@ -102,10 +114,10 @@ class BayesianStructuralTimeSeriesEngine:
         df: pd.DataFrame,
         time_col: str = "date",
         outcome_col: str = "revenue",
-        intervention_time: Optional[Any] = None,
-        post_col: Optional[str] = "is_post_intervention",
-        control_cols: Optional[Sequence[str]] = None,
-        seasonal_period: Optional[int] = 7,
+        intervention_time: Any | None = None,
+        post_col: str | None = "is_post_intervention",
+        control_cols: Sequence[str] | None = None,
+        seasonal_period: int | None = 7,
         level: str = "local linear trend",
     ) -> BSTSResult:
         """Fits Bayesian Structural Time Series on pre-period and evaluates post-period counterfactual lift.
@@ -157,6 +169,7 @@ class BayesianStructuralTimeSeriesEngine:
         )
 
         import warnings
+
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore")
             fitted_res = model.fit(disp=False, maxiter=500)
@@ -195,7 +208,7 @@ class BayesianStructuralTimeSeriesEngine:
         # Cumulative Standard Error for statistical inference
         # Residual variance sigma2_irregular
         sigma2_irregular = float(param_dict.get("sigma2.irregular", np.var(fitted_res.resid)))
-        cum_var = float(np.sum(cf_se ** 2) + n_post * sigma2_irregular)
+        cum_var = float(np.sum(cf_se**2) + n_post * sigma2_irregular)
         cum_se = np.sqrt(max(1e-9, cum_var))
 
         # Posterior probability that true cumulative lift is strictly positive
@@ -220,15 +233,17 @@ class BayesianStructuralTimeSeriesEngine:
 
         # 4. Build Pointwise Trajectory DataFrame
         post_dates = data.loc[post_mask, time_col].values
-        pointwise_df = pd.DataFrame({
-            "time": post_dates,
-            "actual": np.round(y_post, 2),
-            "counterfactual": np.round(cf_mean, 2),
-            "cf_ci_lower": np.round(cf_ci_lower, 2),
-            "cf_ci_upper": np.round(cf_ci_upper, 2),
-            "pointwise_lift": np.round(pointwise_lift, 2),
-            "cumulative_lift": np.round(cumulative_lift, 2),
-        })
+        pointwise_df = pd.DataFrame(
+            {
+                "time": post_dates,
+                "actual": np.round(y_post, 2),
+                "counterfactual": np.round(cf_mean, 2),
+                "cf_ci_lower": np.round(cf_ci_lower, 2),
+                "cf_ci_upper": np.round(cf_ci_upper, 2),
+                "pointwise_lift": np.round(pointwise_lift, 2),
+                "cumulative_lift": np.round(cumulative_lift, 2),
+            }
+        )
 
         # 5. Strategic summary text and insights
         summary_text = (
@@ -236,7 +251,7 @@ class BayesianStructuralTimeSeriesEngine:
             f"In the absence of the intervention, the expected counterfactual baseline was {cf_post_sum:,.1f} "
             f"[95% CI: {cf_ci_lower_sum:,.1f}, {cf_ci_upper_sum:,.1f}]. "
             f"The intervention generated an estimated causal lift of +{total_abs_lift:,.1f} "
-            f"({rel_lift_pct:+.1f}%), with posterior probability of positive causal effect P(Lift > 0) = {posterior_prob*100:.1f}% "
+            f"({rel_lift_pct:+.1f}%), with posterior probability of positive causal effect P(Lift > 0) = {posterior_prob * 100:.1f}% "
             f"(p = {p_val_two_sided:.4f})."
         )
 
@@ -260,15 +275,15 @@ class BayesianStructuralTimeSeriesEngine:
         m: CausalImpactMetrics,
         n_pre: int,
         n_post: int,
-        params: Dict[str, float],
-    ) -> List[str]:
+        params: dict[str, float],
+    ) -> list[str]:
         insights = []
 
         if m.is_statistically_significant:
             insights.append(
                 f"Statistically significant causal impact confirmed: {m.relative_lift_pct:+.1f}% lift "
                 f"(95% CI: [{m.relative_lift_ci_95[0]:+.1f}%, {m.relative_lift_ci_95[1]:+.1f}%], "
-                f"P(Lift > 0) = {m.posterior_prob_positive_effect*100:.1f}%)."
+                f"P(Lift > 0) = {m.posterior_prob_positive_effect * 100:.1f}%)."
             )
         else:
             insights.append(

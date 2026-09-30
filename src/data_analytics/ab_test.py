@@ -1,20 +1,30 @@
+# =============================================================================
+# 파일명: ab_test.py
+# 경로: src/data_analytics/ab_test.py
+# 목적: 통계적 A/B 가설 검정 및 신뢰구간 분석을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Statistical A/B Testing & Hypothesis Testing Engine."""
 
 from __future__ import annotations
 
 import logging
 import math
-from typing import Any, NamedTuple, Optional
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 from scipy import stats
-from statsmodels.stats.proportion import proportions_ztest, confint_proportions_2indep
+from statsmodels.stats.proportion import confint_proportions_2indep, proportions_ztest
 
 logger = logging.getLogger("data_analytics.ab_test")
 
 
 class ABTestResult(NamedTuple):
+    """통계적 가설 검정 및 신뢰구간 분석 결과를 저장함."""
     metric_type: str
     group_a_size: int
     group_b_size: int
@@ -32,7 +42,7 @@ class ABTestResult(NamedTuple):
 
 
 class ABTestingEngine:
-    """Rigorous statistical testing framework for experimentation and feature rollouts."""
+    """모비율 및 모평균 차이에 대한 통계적 가설 검정 및 표본 크기 계산을 수행함."""
 
     @classmethod
     def test_proportions(
@@ -74,7 +84,9 @@ class ABTestingEngine:
 
         if is_significant:
             if rate_b > rate_a:
-                rec = f"실험군(B)의 전환율이 통계적으로 유의하게 {relative_lift:+.2f}% 향상되었습니다. 배포를 권장합니다."
+                rec = (
+                    f"실험군(B)의 전환율이 통계적으로 유의하게 {relative_lift:+.2f}% 향상되었습니다. 배포를 권장합니다."
+                )
             else:
                 rec = f"실험군(B)의 전환율이 통계적으로 유의하게 {relative_lift:+.2f}% 하락했습니다. 배포를 중단하고 롤백을 권장합니다."
         else:
@@ -119,22 +131,24 @@ class ABTestingEngine:
         relative_lift = ((mean_b - mean_a) / mean_a * 100.0) if mean_a != 0 else 0.0
 
         # Check normality via Shapiro-Wilk (on subsample if n > 5000)
-        sub_a = arr_a[:min(n_a, 1000)]
-        sub_b = arr_b[:min(n_b, 1000)]
+        sub_a = arr_a[: min(n_a, 1000)]
+        sub_b = arr_b[: min(n_b, 1000)]
         _, p_norm_a = stats.shapiro(sub_a)
         _, p_norm_b = stats.shapiro(sub_b)
 
         # Non-parametric vs Parametric selection
         if p_norm_a < 0.01 or p_norm_b < 0.01:
             # Skewed distribution (e.g. monetary revenue) -> Mann-Whitney U Test
-            stat_res, p_val = stats.mannwhitneyu(arr_b, arr_a, alternative="two-sided")
+            u_res = stats.mannwhitneyu(arr_b, arr_a, alternative="two-sided")
             test_name = "Mann-Whitney U Test (Non-parametric)"
-            t_stat = float(stat_res)
+            t_stat = float(np.asarray(u_res.statistic).item())
+            p_val = float(np.asarray(u_res.pvalue).item())
         else:
             # Normal distribution -> Welch's t-test (unequal variances assumed)
-            stat_res, p_val = stats.ttest_ind(arr_b, arr_a, equal_var=False)
+            t_res = stats.ttest_ind(arr_b, arr_a, equal_var=False)
             test_name = "Welch's Two-Sample t-Test"
-            t_stat = float(stat_res)
+            t_stat = float(np.asarray(t_res.statistic).item())
+            p_val = float(np.asarray(t_res.pvalue).item())
 
         # Effect Size: Cohen's d
         s_pooled = math.sqrt(((n_a - 1) * np.var(arr_a, ddof=1) + (n_b - 1) * np.var(arr_b, ddof=1)) / (n_a + n_b - 2))
@@ -184,7 +198,9 @@ class ABTestingEngine:
         z_beta = stats.norm.ppf(power)
 
         p_pooled = (p1 + p2) / 2
-        numerator = (z_alpha * math.sqrt(2 * p_pooled * (1 - p_pooled)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
+        numerator = (
+            z_alpha * math.sqrt(2 * p_pooled * (1 - p_pooled)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))
+        ) ** 2
         denominator = (p2 - p1) ** 2
 
         sample_size = math.ceil(numerator / denominator)

@@ -1,7 +1,8 @@
 """Unit tests for Retention Economics Engine."""
 
-import pytest
 import numpy as np
+import pytest
+
 from data_analytics.retention_economics import (
     RetentionEconomicsEngine,
     generate_synthetic_cohort_specs,
@@ -33,7 +34,7 @@ def test_cohort_nrr_above_100_with_expansion():
         cohort_label="Enterprise",
         initial_customers=50,
         initial_mrr=500_000.0,
-        monthly_churn_rate=0.005,   # very low churn
+        monthly_churn_rate=0.005,  # very low churn
         monthly_expansion_rate=0.03,  # 3% expansion per month
         n_months=12,
     )
@@ -63,7 +64,7 @@ def test_churn_roi_positive_arr_delta():
     engine = RetentionEconomicsEngine()
     result = engine.simulate_churn_roi(
         baseline_monthly_churn_pct=2.0,
-        improvement_bps=50,   # 0.50pp improvement
+        improvement_bps=50,  # 0.50pp improvement
         baseline_arr=5_000_000.0,
         avg_customers=500,
         avg_ltv=50_000.0,

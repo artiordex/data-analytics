@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: instrumental_vars.py
+# 경로: src/data_analytics/instrumental_vars.py
+# 목적: 2단계 최소제곱법(2SLS) 도구변수 회귀분석으로 내생성을 해결함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Instrumental Variables (IV) & Two-Stage Least Squares (2SLS) Engine.
 
 Solves endogeneity, omitted variable bias, and reverse causality in econometric modeling
@@ -10,19 +19,19 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 import statsmodels.api as sm
+from scipy import stats
 
 logger = logging.getLogger("data_analytics.instrumental_vars")
 
 
 @dataclass
 class FirstStageDiagnostics:
-    instrument_names: List[str]
+    """도구변수 1단계 회귀의 F-통계량 및 도구변수 유효성 진단 결과를 저장함."""
+    instrument_names: list[str]
     f_statistic: float
     f_p_value: float
     is_weak_instrument: bool  # Rule of thumb: F < 10 indicates weak instrument
@@ -31,6 +40,7 @@ class FirstStageDiagnostics:
 
 @dataclass
 class TwoStageLeastSquaresResult:
+    """2SLS 회귀 추정 계수, 표준오차 및 내생성(Hausman) 검정 결과를 저장함."""
     endogenous_var: str
     outcome_var: str
     ols_estimate: float
@@ -38,7 +48,7 @@ class TwoStageLeastSquaresResult:
     iv_2sls_estimate: float
     iv_2sls_std_error: float
     iv_2sls_p_value: float
-    ci_95: Tuple[float, float]
+    ci_95: tuple[float, float]
     hausman_statistic: float
     hausman_p_value: float
     endogeneity_detected: bool  # Hausman rejects H0 (OLS is inconsistent)
@@ -47,7 +57,7 @@ class TwoStageLeastSquaresResult:
 
 
 class InstrumentalVariablesEngine:
-    """Production Two-Stage Least Squares (2SLS) econometric estimator."""
+    """외생적 도구변수를 활용하여 내생성 문제를 해결하고 가격 탄력성 등 인과 효과를 추정함."""
 
     @classmethod
     def fit_2sls(
@@ -55,8 +65,8 @@ class InstrumentalVariablesEngine:
         df: pd.DataFrame,
         outcome_col: str,
         endogenous_col: str,
-        instrument_cols: List[str],
-        covariate_cols: Optional[List[str]] = None,
+        instrument_cols: list[str],
+        covariate_cols: list[str] | None = None,
     ) -> TwoStageLeastSquaresResult:
         """Executes full 2SLS regression with proper residual adjustment and diagnostics."""
         clean_df = df.dropna().copy()
@@ -117,7 +127,7 @@ class InstrumentalVariablesEngine:
         actual_X = sm.add_constant(clean_df[[endogenous_col] + covariates])
         true_residuals = y - (actual_X.values @ ss_model.params.values)
         k = ss_X.shape[1]
-        sigma2 = float(np.sum(true_residuals ** 2) / (n - k))
+        sigma2 = float(np.sum(true_residuals**2) / (n - k))
 
         # Covariance matrix: sigma2 * (X_hat' X_hat)^(-1)
         X_hat = ss_X.values
@@ -195,7 +205,13 @@ class InstrumentalVariablesEngine:
         supplier_cost_shock = np.random.normal(30.0, 6.0, n_samples)
 
         # Endogenous Price P: set based on cost + unobserved demand shock (endogenous!)
-        price = 10.0 + 0.8 * supplier_cost_shock + 0.4 * competitor_price + 0.9 * unobserved_demand + np.random.normal(0, 0.8, n_samples)
+        price = (
+            10.0
+            + 0.8 * supplier_cost_shock
+            + 0.4 * competitor_price
+            + 0.9 * unobserved_demand
+            + np.random.normal(0, 0.8, n_samples)
+        )
 
         # Sales quantity Q: true price elasticity = -1.8, but unobserved demand pushes quantity UP!
         # Naive OLS will underestimate price sensitivity (elasticity closer to 0 or positive)
@@ -209,10 +225,12 @@ class InstrumentalVariablesEngine:
         )
         quantity = np.exp(log_q).round(1)
 
-        return pd.DataFrame({
-            "quantity": quantity,
-            "price": np.round(price, 2),
-            "supplier_cost_shock": np.round(supplier_cost_shock, 2),
-            "competitor_price": np.round(competitor_price, 2),
-            "business_size": np.round(business_size, 2),
-        })
+        return pd.DataFrame(
+            {
+                "quantity": quantity,
+                "price": np.round(price, 2),
+                "supplier_cost_shock": np.round(supplier_cost_shock, 2),
+                "competitor_price": np.round(competitor_price, 2),
+                "business_size": np.round(business_size, 2),
+            }
+        )

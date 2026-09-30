@@ -1,10 +1,19 @@
+# =============================================================================
+# 파일명: cli.py
+# 경로: src/data_analytics/cli.py
+# 목적: 데이터 분석 플랫폼의 커맨드 라인 인터페이스(CLI)를 제공함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Command Line Interface for Data Analytics Platform (Pure Analytics & Modeling)."""
 
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -14,26 +23,34 @@ from tabulate import tabulate
 from data_analytics.ab_test import ABTestingEngine
 from data_analytics.accelerator import NumbaMonteCarloEngine
 from data_analytics.advanced_stats import AdvancedStatisticalAnalyzer
+from data_analytics.anomaly_triage import (
+    MultivariateAnomalyEngine,
+    generate_synthetic_transaction_stream,
+)
 from data_analytics.attribution import MultiTouchAttributionEngine
+from data_analytics.bayesian_ab import BayesianABEngine
 from data_analytics.benchmark import OLAPBenchmarkSuite
 from data_analytics.boosting_model import BoostingAnalyticsEngine
 from data_analytics.bsts import BayesianStructuralTimeSeriesEngine
-from data_analytics.anomaly_triage import MultivariateAnomalyEngine, generate_synthetic_transaction_stream
-from data_analytics.bayesian_ab import BayesianABEngine
 from data_analytics.causal import CausalInferenceEngine
-from data_analytics.churn_alert import ChurnEarlyWarningEngine, generate_synthetic_b2b_accounts
+from data_analytics.churn_alert import (
+    ChurnEarlyWarningEngine,
+    generate_synthetic_b2b_accounts,
+)
 from data_analytics.churn_model import ChurnPredictor
 from data_analytics.clustering import CustomerClusteringEngine
 from data_analytics.clv_btyd import BTYDEngine
 from data_analytics.cohort_clv import ContractualCohortCLVEngine
 from data_analytics.competing_risks import CompetingRisksEngine
 from data_analytics.config import (
-    FIGURES_DIR,
     OUTPUTS_DIR,
-    REPORTS_DIR,
     SAMPLES_DATA_DIR,
 )
-from data_analytics.contracts import validate_funnel_df, validate_transactions_df, validate_users_df
+from data_analytics.contracts import (
+    validate_funnel_df,
+    validate_transactions_df,
+    validate_users_df,
+)
 from data_analytics.data_quality import DataQualitySuite
 from data_analytics.doubly_robust import DoublyRobustEngine
 from data_analytics.drift import DataDriftDetector
@@ -41,14 +58,37 @@ from data_analytics.executive_brief import ExecutiveBriefEngine
 from data_analytics.exporter import DataExporter
 from data_analytics.feature_store import FeatureStoreEngine
 from data_analytics.forecasting import TimeSeriesForecaster
+from data_analytics.funnel_analytics import (
+    FunnelAnalyticsEngine,
+    event_log_to_funnel_counts,
+    generate_synthetic_saas_funnel_events,
+)
 from data_analytics.instrumental_vars import InstrumentalVariablesEngine
 from data_analytics.loader import DataLoader
+from data_analytics.market_sizing import MarketSizingEngine
 from data_analytics.mediation import CausalMediationEngine
 from data_analytics.metrics import MetricsCalculator
+from data_analytics.network_effects import (
+    NetworkEffectsEngine,
+    generate_synthetic_adoption_curve,
+)
 from data_analytics.pipeline import BatchAnalyticsPipeline
+from data_analytics.price_elasticity import (
+    PriceElasticityEngine,
+    generate_saas_pricing_dataset,
+)
+from data_analytics.product_analytics import (
+    ProductAnalyticsEngine,
+    generate_synthetic_product_usage,
+)
 from data_analytics.profiling import DataProfiler
 from data_analytics.reports import ReportGenerator
+from data_analytics.retention_economics import (
+    RetentionEconomicsEngine,
+    generate_synthetic_cohort_specs,
+)
 from data_analytics.rfm import RFMAnalyzer
+from data_analytics.scenario_planning import ScenarioPlanningEngine
 from data_analytics.semantic_layer import SemanticMetricsEngine
 from data_analytics.sensitivity import CausalSensitivityEngine
 from data_analytics.sequential_test import SequentialTestingEngine
@@ -66,6 +106,7 @@ def ensure_samples() -> tuple[Path, Path, Path]:
     funnel_file = SAMPLES_DATA_DIR / "funnel_events.csv"
     if not (tx_file.exists() and users_file.exists() and funnel_file.exists()):
         from data_analytics.generator import generate_datasets
+
         generate_datasets()
     return tx_file, users_file, funnel_file
 
@@ -109,12 +150,14 @@ def cmd_demo(_: argparse.Namespace) -> None:
     display_mrr["성장률"] = display_mrr["mrr_growth_pct"].apply(lambda v: f"{v:+.1f}%" if v == v else "-")
     display_mrr["유료고객수"] = display_mrr["paying_users"].apply(lambda v: f"{v:,}명")
     display_mrr["ARPU (원)"] = display_mrr["arpu"].apply(lambda v: f"{v:,.0f}")
-    print(tabulate(
-        display_mrr[["기준월", "MRR (원)", "성장률", "유료고객수", "ARPU (원)"]],
-        headers="keys",
-        tablefmt="pretty",
-        showindex=False,
-    ))
+    print(
+        tabulate(
+            display_mrr[["기준월", "MRR (원)", "성장률", "유료고객수", "ARPU (원)"]],
+            headers="keys",
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
 
     print("\n[3/4] Generating publication-grade Seaborn visual charts...")
     fig_mrr = visualizer.plot_mrr_trend(mrr_df)
@@ -162,14 +205,28 @@ def cmd_rfm(args: argparse.Namespace) -> None:
     display_sum["평균주문횟수"] = display_sum["avg_frequency"].apply(lambda v: f"{v:.1f}회")
 
     cols = ["segment", "고객수", "고객비중", "총매출 (원)", "매출비중", "평균최근주문(일)", "평균주문횟수", "strategy"]
-    print(tabulate(display_sum[cols], headers=["세그먼트", "고객수", "비중", "총매출 (원)", "매출비중", "최근주문", "주문횟수", "액션 전략"], tablefmt="pretty", showindex=False))
+    print(
+        tabulate(
+            display_sum[cols],
+            headers=["세그먼트", "고객수", "비중", "총매출 (원)", "매출비중", "최근주문", "주문횟수", "액션 전략"],
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
 
     print("\n[Top 5 VIP 최우수 고객 (Champions)]")
     champions = rfm_df[rfm_df["segment"] == "Champions"].sort_values("monetary", ascending=False).head(5)
     champ_disp = champions[["user_id", "recency", "frequency", "monetary", "avg_order_value", "rfm_score"]].copy()
     champ_disp["monetary"] = champ_disp["monetary"].apply(lambda v: f"{v:,.0f} 원")
     champ_disp["avg_order_value"] = champ_disp["avg_order_value"].apply(lambda v: f"{v:,.0f} 원")
-    print(tabulate(champ_disp, headers=["고객ID", "최근주문(일전)", "주문횟수", "총결제액", "AOV", "RFM스코어"], tablefmt="pretty", showindex=False))
+    print(
+        tabulate(
+            champ_disp,
+            headers=["고객ID", "최근주문(일전)", "주문횟수", "총결제액", "AOV", "RFM스코어"],
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
     print()
 
 
@@ -191,15 +248,19 @@ def cmd_ab_test(args: argparse.Namespace) -> None:
         print(f"  [실험 유형] {res.metric_type}")
         print(f"  [분석 기법] {res.test_method}")
         print("-" * 65)
-        print(f"  대조군 (Group A) : 표본 {res.group_a_size:,}명 | 전환율 {res.group_a_metric*100:.2f}%")
-        print(f"  실험군 (Group B) : 표본 {res.group_b_size:,}명 | 전환율 {res.group_b_metric*100:.2f}%")
+        print(f"  대조군 (Group A) : 표본 {res.group_a_size:,}명 | 전환율 {res.group_a_metric * 100:.2f}%")
+        print(f"  실험군 (Group B) : 표본 {res.group_b_size:,}명 | 전환율 {res.group_b_metric * 100:.2f}%")
         print("-" * 65)
-        print(f"  절대 차이 (Diff) : {res.absolute_diff*100:+.2f}%p")
+        print(f"  절대 차이 (Diff) : {res.absolute_diff * 100:+.2f}%p")
         print(f"  상대 리프트 (Lift): {res.relative_lift_pct:+.2f}%")
-        print(f"  95% 신뢰구간 (CI): [{res.ci_lower*100:+.2f}%p, {res.ci_upper*100:+.2f}%p]")
+        print(f"  95% 신뢰구간 (CI): [{res.ci_lower * 100:+.2f}%p, {res.ci_upper * 100:+.2f}%p]")
         print(f"  검정 통계량 (Z)  : {res.test_statistic}")
-        print(f"  p-value          : {res.p_value} ({'유의미함 (p < ' + str(args.alpha) + ')' if res.is_significant else '유의미하지 않음'})")
-        print(f"  통계적 유의성    : {'✅ 채택 (Statistically Significant)' if res.is_significant else '❌ 기각 (Not Significant)'}")
+        print(
+            f"  p-value          : {res.p_value} ({'유의미함 (p < ' + str(args.alpha) + ')' if res.is_significant else '유의미하지 않음'})"
+        )
+        print(
+            f"  통계적 유의성    : {'✅ 채택 (Statistically Significant)' if res.is_significant else '❌ 기각 (Not Significant)'}"
+        )
         print("-" * 65)
         print(f"  💡 최종 권고     : {res.recommendation}\n")
 
@@ -227,14 +288,28 @@ def cmd_churn(args: argparse.Namespace) -> None:
     print(tabulate(metrics_table, headers=["평가 지표", "수치"], tablefmt="pretty"))
 
     print("\n[이탈 유발 주요 행동 요인 (Feature Importance Top 5)]")
-    feat_table = [[k, f"{v*100:.2f}%"] for k, v in list(eval_res.feature_importances.items())[:5]]
+    feat_table = [[k, f"{v * 100:.2f}%"] for k, v in list(eval_res.feature_importances.items())[:5]]
     print(tabulate(feat_table, headers=["행동 특성 변수", "기여도"], tablefmt="pretty"))
 
     print("\n[이탈 위험 최상위 고객 리스트 (Critical Risk Top 5)]")
     top_churn = results_df[results_df["risk_tier"] == "CRITICAL"].head(5).copy()
     top_churn["total_spend"] = top_churn["total_spend"].apply(lambda v: f"{v:,.0f} 원")
-    disp_cols = ["user_id", "total_spend", "transaction_count", "days_since_last_payment", "churn_probability", "risk_tier"]
-    print(tabulate(top_churn[disp_cols], headers=["고객ID", "누적결제액", "결제횟수", "마지막결제일(일전)", "이탈확률", "위험등급"], tablefmt="pretty", showindex=False))
+    disp_cols = [
+        "user_id",
+        "total_spend",
+        "transaction_count",
+        "days_since_last_payment",
+        "churn_probability",
+        "risk_tier",
+    ]
+    print(
+        tabulate(
+            top_churn[disp_cols],
+            headers=["고객ID", "누적결제액", "결제횟수", "마지막결제일(일전)", "이탈확률", "위험등급"],
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
     print()
 
 
@@ -259,7 +334,14 @@ def cmd_forecast(args: argparse.Namespace) -> None:
     fc_df["최소 하한 (Lower 95%)"] = fc_df["lower_bound"].apply(lambda v: f"{v:,.0f}")
     fc_df["최대 상한 (Upper 95%)"] = fc_df["upper_bound"].apply(lambda v: f"{v:,.0f}")
 
-    print(tabulate(fc_df[["예측월", "예측 MRR (원)", "최소 하한 (Lower 95%)", "최대 상한 (Upper 95%)"]], headers="keys", tablefmt="pretty", showindex=False))
+    print(
+        tabulate(
+            fc_df[["예측월", "예측 MRR (원)", "최소 하한 (Lower 95%)", "최대 상한 (Upper 95%)"]],
+            headers="keys",
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
     print()
 
 
@@ -306,7 +388,9 @@ def cmd_stats(args: argparse.Namespace) -> None:
     overview = loader.dataset_overview(df)
 
     print(f"\n[Dataset Overview: {p.name}]")
-    print(f"  Total Rows: {overview['total_rows']:,} | Total Columns: {overview['total_columns']} | Memory: {overview['memory_mb']} MB\n")
+    print(
+        f"  Total Rows: {overview['total_rows']:,} | Total Columns: {overview['total_columns']} | Memory: {overview['memory_mb']} MB\n"
+    )
     print(tabulate(overview["columns"], headers="keys", tablefmt="pretty", showindex=False))
     print()
 
@@ -335,10 +419,20 @@ def cmd_survival(_: argparse.Namespace) -> None:
     print("\n[전체 고객 잔존율 생존 함수 (Kaplan-Meier Milestones)]")
     rows = []
     for day, info in sorted(km_res.summary_milestones.items()):
-        rows.append([f"{day}일 차", f"{info['retention_rate_pct']:.1f}%", f"[{info['ci_lower_95']*100:.1f}%, {info['ci_upper_95']*100:.1f}%]"])
+        rows.append(
+            [
+                f"{day}일 차",
+                f"{info['retention_rate_pct']:.1f}%",
+                f"[{info['ci_lower_95'] * 100:.1f}%, {info['ci_upper_95'] * 100:.1f}%]",
+            ]
+        )
     print(tabulate(rows, headers=["경과 기간", "잔존 확률(Retention)", "95% 신뢰구간"], tablefmt="pretty"))
-    print(f"  ✓ 고객 중간 생존 기간(Median Lifespan): {km_res.median_survival_days if km_res.median_survival_days else '365일 초과'}일")
-    print(f"  ✓ 관측 이탈(Event=1): {km_res.observed_churn_events:,}명 | 활성 잔존(Censored=0): {km_res.censored_samples:,}명\n")
+    print(
+        f"  ✓ 고객 중간 생존 기간(Median Lifespan): {km_res.median_survival_days if km_res.median_survival_days else '365일 초과'}일"
+    )
+    print(
+        f"  ✓ 관측 이탈(Event=1): {km_res.observed_churn_events:,}명 | 활성 잔존(Censored=0): {km_res.censored_samples:,}명\n"
+    )
 
     print("[유입 채널별 생존 곡선 비교 (Log-Rank Test)]")
     cohort_res = CustomerSurvivalAnalyzer.compare_cohorts(surv_df, cohort_col="channel")
@@ -347,7 +441,11 @@ def cmd_survival(_: argparse.Namespace) -> None:
         med = cohort_res.group_medians.get(grp)
         c_rows.append([grp, f"{med:.0f}일" if med else ">365일", f"{r90:.1f}%"])
     print(tabulate(c_rows, headers=["유입 채널(Cohort)", "중앙 생존 기간", "90일차 잔존율"], tablefmt="pretty"))
-    sig_str = "통계적으로 유의미한 차이 존재" if cohort_res.is_statistically_significant else "채널 간 유의미한 생존율 차이 없음"
+    sig_str = (
+        "통계적으로 유의미한 차이 존재"
+        if cohort_res.is_statistically_significant
+        else "채널 간 유의미한 생존율 차이 없음"
+    )
     print(f"  ✓ Log-Rank p-value: {cohort_res.logrank_test_p_value:.4f} ({sig_str})\n")
 
     print("[콕스 비례위험 회귀분석 (Cox Proportional Hazards Regression)]")
@@ -379,7 +477,9 @@ def cmd_boost(_: argparse.Namespace) -> None:
     clv_target = df["total_spend"]
     clv_features = df[["transaction_count", "avg_ticket_size", "tenure_days", "payment_frequency_ratio"]]
     clv_res = BoostingAnalyticsEngine.train_clv_regressor(clv_features, clv_target, algorithm="lightgbm")
-    print(f"  ✓ RMSE: {clv_res.rmse:,.0f}원 | MAE: {clv_res.mae:,.0f}원 | R² Score: {clv_res.r2:.4f} | MAPE: {clv_res.mape:.1f}%")
+    print(
+        f"  ✓ RMSE: {clv_res.rmse:,.0f}원 | MAE: {clv_res.mae:,.0f}원 | R² Score: {clv_res.r2:.4f} | MAPE: {clv_res.mape:.1f}%"
+    )
     print("\n  [CLV 기여도 피처 중요도 (Feature Importance %)]")
     imp_rows = [[k, f"{v:.1f}%"] for k, v in list(clv_res.feature_importances.items())]
     print(tabulate(imp_rows, headers=["피처", "기여도"], tablefmt="pretty"))
@@ -425,7 +525,9 @@ def cmd_bayes(_: argparse.Namespace) -> None:
     print(f"  ✓ 해석: {bf_res.evidence_interpretation}")
 
     print("\n[2/3] 이원 분산분석 (Two-Way Factorial ANOVA & Interaction Effects)")
-    anova_res = AdvancedStatisticalAnalyzer.two_way_anova(merged, dv="amount", factor_a="channel", factor_b="initial_plan")
+    anova_res = AdvancedStatisticalAnalyzer.two_way_anova(
+        merged, dv="amount", factor_a="channel", factor_b="initial_plan"
+    )
     for ins in anova_res.insights:
         print(f"  • {ins}")
 
@@ -436,7 +538,9 @@ def cmd_bayes(_: argparse.Namespace) -> None:
     ref_dt = users_with_spend["signup_date"].max()
     users_with_spend["tenure_days"] = (ref_dt - users_with_spend["signup_date"]).dt.days
 
-    pcorr = AdvancedStatisticalAnalyzer.partial_correlation(users_with_spend, x="tx_count", y="total_spend", covariates="tenure_days")
+    pcorr = AdvancedStatisticalAnalyzer.partial_correlation(
+        users_with_spend, x="tx_count", y="total_spend", covariates="tenure_days"
+    )
     print(f"  ✓ {pcorr.interpretation}")
     print()
 
@@ -466,9 +570,13 @@ def cmd_monte_carlo(args: argparse.Namespace) -> None:
     print(tabulate(p_rows, headers=["시나리오 분위수", "예상 연간 매출(ARR)"], tablefmt="pretty"))
 
     print("\n[개별 고객 생애가치(CLV) 확률적 5만회 시뮬레이션]")
-    clv_res = NumbaMonteCarloEngine.simulate_clv_distribution(avg_monthly_arpu=89000, monthly_retention_rate=0.96, n_simulations=50000)
+    clv_res = NumbaMonteCarloEngine.simulate_clv_distribution(
+        avg_monthly_arpu=89000, monthly_retention_rate=0.96, n_simulations=50000
+    )
     print(f"  ✓ 연산 속도: {clv_res.execution_time_ms:.2f} ms")
-    print(f"  ✓ 평균 CLV: {clv_res.mean_clv:,.0f}원 | 중간값: {clv_res.median_clv:,.0f}원 | 하위 10%: {clv_res.p10_clv:,.0f}원 | 상위 10%: {clv_res.p90_clv:,.0f}원\n")
+    print(
+        f"  ✓ 평균 CLV: {clv_res.mean_clv:,.0f}원 | 중간값: {clv_res.median_clv:,.0f}원 | 하위 10%: {clv_res.p10_clv:,.0f}원 | 상위 10%: {clv_res.p90_clv:,.0f}원\n"
+    )
 
 
 def cmd_validate(_: argparse.Namespace) -> None:
@@ -507,10 +615,16 @@ def cmd_causal(_: argparse.Namespace) -> None:
     merged["treat"] = merged["initial_plan"].isin(["Pro", "Enterprise"]).astype(int)
 
     print("[1/2] 이중차분법 (Difference-in-Differences, DiD) 준실험 평가")
-    did_res = CausalInferenceEngine.difference_in_differences(merged, outcome_col="amount", treatment_col="treat", post_col="post")
+    did_res = CausalInferenceEngine.difference_in_differences(
+        merged, outcome_col="amount", treatment_col="treat", post_col="post"
+    )
     print(f"  ✓ 처치 효과 추정치 (b3): {did_res.treatment_effect_estimate:+,.0f}원")
-    print(f"  ✓ t-stat: {did_res.t_stat:.4f} | p-value: {did_res.p_value:.4f} (95% CI: [{did_res.ci_95[0]:+,.0f}원, {did_res.ci_95[1]:+,.0f}원])")
-    print(f"  ✓ 반사실적 기대치(Counterfactual): {did_res.counterfactual_estimate:,.0f}원 vs 실제 결과: {did_res.mean_treatment_post:,.0f}원")
+    print(
+        f"  ✓ t-stat: {did_res.t_stat:.4f} | p-value: {did_res.p_value:.4f} (95% CI: [{did_res.ci_95[0]:+,.0f}원, {did_res.ci_95[1]:+,.0f}원])"
+    )
+    print(
+        f"  ✓ 반사실적 기대치(Counterfactual): {did_res.counterfactual_estimate:,.0f}원 vs 실제 결과: {did_res.mean_treatment_post:,.0f}원"
+    )
     print(f"  ✓ 결론: {did_res.summary_text}\n")
 
     print("[2/2] 성향점수 매칭 (Propensity Score Matching, PSM) 처치 효과 (ATT)")
@@ -541,7 +655,7 @@ def cmd_btyd(_: argparse.Namespace) -> None:
     summary_rows = [
         ["전체 분석 대상 고객수", f"{res.cohort_summary['total_customers']:,}명"],
         ["생존 확률 P(Alive) >= 50% 활성 고객", f"{res.cohort_summary['active_customers_p_alive_over_50']:,}명"],
-        ["전체 고객 평균 생존 확률", f"{res.cohort_summary['avg_p_alive']*100:.1f}%"],
+        ["전체 고객 평균 생존 확률", f"{res.cohort_summary['avg_p_alive'] * 100:.1f}%"],
         ["향후 12개월 기대 총매출(Forward Revenue)", f"{res.cohort_summary['total_expected_forward_revenue']:,.0f}원"],
         ["고객 1인당 평균 기대 CLV", f"{res.cohort_summary['avg_expected_clv']:,.0f}원"],
     ]
@@ -552,15 +666,24 @@ def cmd_btyd(_: argparse.Namespace) -> None:
     print(tabulate(p_rows, headers=["파라미터", "추정값"], tablefmt="pretty"))
 
     print("\n[향후 1년 기대 CLV 상위 10명 고객 예측 리포트]")
-    top_cust = res.customer_predictions.head(10)[["user_id", "frequency", "p_alive", "expected_purchases_1y", "predicted_clv_1y"]].copy()
-    top_cust["p_alive"] = top_cust["p_alive"].apply(lambda v: f"{v*100:.1f}%")
+    top_cust = res.customer_predictions.head(10)[
+        ["user_id", "frequency", "p_alive", "expected_purchases_1y", "predicted_clv_1y"]
+    ].copy()
+    top_cust["p_alive"] = top_cust["p_alive"].apply(lambda v: f"{v * 100:.1f}%")
     top_cust["expected_purchases_1y"] = top_cust["expected_purchases_1y"].apply(lambda v: f"{v:.1f}회")
     top_cust["predicted_clv_1y"] = top_cust["predicted_clv_1y"].apply(lambda v: f"{v:,.0f}원")
-    print(tabulate(top_cust, headers=["고객 ID", "반복구매수", "현재 생존확률 P(Alive)", "1년 기대구매수", "1년 예측 CLV"], tablefmt="pretty", showindex=False))
+    print(
+        tabulate(
+            top_cust,
+            headers=["고객 ID", "반복구매수", "현재 생존확률 P(Alive)", "1년 기대구매수", "1년 예측 CLV"],
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
     print()
 
 
-def cmd_attribution(_: argparse.Namespace) -> None:
+def cmd_attribution(_args: argparse.Namespace) -> None:
     """Run Markov Chain Multi-Touch Marketing Attribution with Removal Effects."""
     print("\n==================================================================")
     print(" 🎯 Multi-Touch Attribution: Markov Chain vs Heuristic Models")
@@ -612,13 +735,19 @@ def cmd_drift(_: argparse.Namespace) -> None:
     ref_df = tx[tx["transaction_date"].dt.year == 2025].copy()
     cur_df = tx[tx["transaction_date"].dt.year == 2026].copy()
 
-    print(f"[*] Comparing Reference Dataset ({len(ref_df):,} rows, 2025) vs Current Dataset ({len(cur_df):,} rows, 2026)...")
+    print(
+        f"[*] Comparing Reference Dataset ({len(ref_df):,} rows, 2025) vs Current Dataset ({len(cur_df):,} rows, 2026)..."
+    )
     summary = DataDriftDetector.compare_datasets(ref_df, cur_df, feature_cols=["amount", "plan"])
 
     print("\n[피처별 데이터 분포 드리프트 진단표]")
     print(tabulate(summary.summary_dataframe, headers="keys", tablefmt="pretty", showindex=False))
 
-    status_str = "⚠️ 드리프트 감지됨 (재학습/보정 권장)" if summary.dataset_drift_detected else "✅ 안정 (데이터 분포 일관성 유지)"
+    status_str = (
+        "⚠️ 드리프트 감지됨 (재학습/보정 권장)"
+        if summary.dataset_drift_detected
+        else "✅ 안정 (데이터 분포 일관성 유지)"
+    )
     print(f"\n  ✓ 전체 데이터셋 상태: {status_str}")
     if summary.critical_drift_features:
         print(f"  ✓ 심각한 드리프트 발생 피처 (PSI >= 0.25): {', '.join(summary.critical_drift_features)}")
@@ -640,7 +769,7 @@ def cmd_cluster(_: argparse.Namespace) -> None:
     res = CustomerClusteringEngine.fit_optimal_kmeans(rfm, feature_cols=feature_cols)
 
     print(f"\n  ✓ 최적 군집 수 k: {res.optimal_k}개 (평균 실루엣 점수: {res.silhouette_avg:.4f})")
-    print(f"  ✓ PCA 2차원 설명 분산 비율: {sum(res.pca_explained_variance_ratio[:2])*100:.1f}%\n")
+    print(f"  ✓ PCA 2차원 설명 분산 비율: {sum(res.pca_explained_variance_ratio[:2]) * 100:.1f}%\n")
 
     print("[군집별 행동 특성 프로파일]")
     print(tabulate(res.cluster_summary_table, headers="keys", tablefmt="pretty", showindex=False))
@@ -662,7 +791,14 @@ def cmd_semantic(_: argparse.Namespace) -> None:
     display_mrr["new_mrr"] = display_mrr["new_mrr"].apply(lambda v: f"{v:,.0f}원")
     display_mrr["expansion_mrr"] = display_mrr["expansion_mrr"].apply(lambda v: f"{v:,.0f}원")
     display_mrr["arpu"] = display_mrr["arpu"].apply(lambda v: f"{v:,.0f}원")
-    print(tabulate(display_mrr, headers=["기준월", "유료고객", "총 MRR", "신규 MRR", "업그레이드 MRR", "ARPU"], tablefmt="pretty", showindex=False))
+    print(
+        tabulate(
+            display_mrr,
+            headers=["기준월", "유료고객", "총 MRR", "신규 MRR", "업그레이드 MRR", "ARPU"],
+            tablefmt="pretty",
+            showindex=False,
+        )
+    )
 
     print("\n[2/3] SaaS 유닛 이코노믹스 (Unit Economics)")
     econ = SemanticMetricsEngine.calculate_unit_economics()
@@ -690,7 +826,7 @@ def cmd_pipeline(_: argparse.Namespace) -> None:
     status_icon = "✅ 성공 (All Steps Passed)" if report.success else "⚠️ 실패 또는 경고 발생"
     print(f"\n  ✓ 파이프라인 실행 상태: {status_icon}")
     print(f"  ✓ 총 소요 시간: {report.total_duration_seconds:.3f}초 | 실행 ID: {report.run_id}")
-    print(f"  ✓ 파이프라인 매니페스트 저장: outputs/pipeline_manifest.json\n")
+    print("  ✓ 파이프라인 매니페스트 저장: outputs/pipeline_manifest.json\n")
 
 
 def cmd_sequential(_: argparse.Namespace) -> None:
@@ -707,7 +843,9 @@ def cmd_sequential(_: argparse.Namespace) -> None:
     print("[1/2] 혼합 순차 확률비 검정 (mSPRT - 피킹 방지 상시 유효 가설검정)")
     print(f"  ✓ 관측 표본 수: {sprt.observed_steps:,}쌍")
     print(f"  ✓ 검정 통계량 Lambda: {sprt.test_statistic_lambda:.4f} (임계값: {sprt.boundary_threshold:.1f})")
-    print(f"  ✓ 상시 유효 P-value: {sprt.always_valid_p_value:.5f} (처치군 전환율 리프트: {sprt.treatment_lift*100:+.2f}%p)")
+    print(
+        f"  ✓ 상시 유효 P-value: {sprt.always_valid_p_value:.5f} (처치군 전환율 리프트: {sprt.treatment_lift * 100:+.2f}%p)"
+    )
     print(f"  ✓ 의사결정: {sprt.decision}\n")
 
     print("[2/2] 톰슨 샘플링 (Thompson Sampling) 멀티암드 밴딧 시뮬레이션 (5,000회)")
@@ -717,14 +855,22 @@ def cmd_sequential(_: argparse.Namespace) -> None:
     arm_rows = []
     for state in mab.arm_states:
         alloc_pct = (state.trials / mab.total_rounds) * 100.0
-        arm_rows.append([
-            state.arm_name,
-            f"{state.trials:,}회 ({alloc_pct:.1f}%)",
-            f"{state.successes:,}건",
-            f"{state.conversion_rate*100:.2f}%",
-            f"Beta({state.posterior_alpha:.0f}, {state.posterior_beta:.0f})",
-        ])
-    print(tabulate(arm_rows, headers=["실험 대안(Arm)", "트래픽 동적 할당", "전환 성공", "관측 전환율", "베이지안 사후분포"], tablefmt="pretty"))
+        arm_rows.append(
+            [
+                state.arm_name,
+                f"{state.trials:,}회 ({alloc_pct:.1f}%)",
+                f"{state.successes:,}건",
+                f"{state.conversion_rate * 100:.2f}%",
+                f"Beta({state.posterior_alpha:.0f}, {state.posterior_beta:.0f})",
+            ]
+        )
+    print(
+        tabulate(
+            arm_rows,
+            headers=["실험 대안(Arm)", "트래픽 동적 할당", "전환 성공", "관측 전환율", "베이지안 사후분포"],
+            tablefmt="pretty",
+        )
+    )
     print(f"\n  ✓ 최적 대안 자동 확정: '{mab.winning_arm}' (누적 후회 최소화: {mab.cumulative_regret:.1f})\n")
 
 
@@ -745,7 +891,10 @@ def cmd_timeseries(_: argparse.Namespace) -> None:
     granger = TimeSeriesEconometricsEngine.test_granger_causality(
         mrr_df["new_mrr"], mrr_df["total_mrr"], cause_name="New_MRR_유입", effect_name="Total_MRR_총매출"
     )
-    lag_rows = [[f"Lag {k}", f"{v:.4f}", "유의미함 (p < 0.05)" if v < 0.05 else "유의하지 않음"] for k, v in granger.lag_p_values.items()]
+    lag_rows = [
+        [f"Lag {k}", f"{v:.4f}", "유의미함 (p < 0.05)" if v < 0.05 else "유의하지 않음"]
+        for k, v in granger.lag_p_values.items()
+    ]
     print(tabulate(lag_rows, headers=["시차 (Lag)", "p-value", "판정"], tablefmt="pretty"))
     print(f"  ✓ {granger.summary_text}\n")
 
@@ -754,7 +903,9 @@ def cmd_timeseries(_: argparse.Namespace) -> None:
     print(f"  ✓ 최적 선택 차수: ARIMA{arima_res.best_order} (AIC={arima_res.aic:.1f}, BIC={arima_res.bic:.1f})")
     print("  ✓ 향후 3개월 점예측 및 95% 신뢰구간:")
     fc_rows = []
-    for i, (pt, lo, hi) in enumerate(zip(arima_res.forecast_points, arima_res.forecast_ci_lower, arima_res.forecast_ci_upper), start=1):
+    for i, (pt, lo, hi) in enumerate(
+        zip(arima_res.forecast_points, arima_res.forecast_ci_lower, arima_res.forecast_ci_upper), start=1
+    ):
         fc_rows.append([f"+{i}개월 후", f"{pt:,.0f}원", f"[{lo:,.0f}원, {hi:,.0f}원]"])
     print(tabulate(fc_rows, headers=["예측 시점", "예상 MRR", "95% 신뢰구간"], tablefmt="pretty"))
     print()
@@ -805,21 +956,29 @@ def cmd_uplift(args: argparse.Namespace) -> None:
 
     res = UpliftEngine.evaluate_uplift(df, cate, "treatment", "conversion", meta_learner_name=learner_name)
 
-    print(f"\n  ✓ 전체 평균 처치 효과 (Overall ATE): {res.overall_ate:+.4f} ({res.overall_ate*100:+.2f}%p)")
-    print(f"  ✓ 상위 10% 최우선 타겟팅 순수 리프트: {res.top_decile_lift:+.4f} ({res.top_decile_lift*100:+.2f}%p)")
+    print(f"\n  ✓ 전체 평균 처치 효과 (Overall ATE): {res.overall_ate:+.4f} ({res.overall_ate * 100:+.2f}%p)")
+    print(f"  ✓ 상위 10% 최우선 타겟팅 순수 리프트: {res.top_decile_lift:+.4f} ({res.top_decile_lift * 100:+.2f}%p)")
     print(f"  ✓ Qini Score: {res.qini_score:.2f} | AUUC (Area Under Uplift Curve): {res.auuc:.2f}\n")
 
     print("[*] 10분위수별(Deciles) 타겟팅 처치 효과 및 누적 Qini Gain:")
     table_rows = []
     for d in res.decile_table:
-        table_rows.append([
-            f"Decile {d.decile}",
-            f"{d.treated_conv_rate*100:.1f}%",
-            f"{d.control_conv_rate*100:.1f}%",
-            f"{d.uplift*100:+.2f}%p",
-            f"{d.cumulative_gain:,.1f}",
-        ])
-    print(tabulate(table_rows, headers=["분위 (Decile)", "처치군 전환율", "대조군 전환율", "순수 Uplift", "누적 Qini 이득"], tablefmt="pretty"))
+        table_rows.append(
+            [
+                f"Decile {d.decile}",
+                f"{d.treated_conv_rate * 100:.1f}%",
+                f"{d.control_conv_rate * 100:.1f}%",
+                f"{d.uplift * 100:+.2f}%p",
+                f"{d.cumulative_gain:,.1f}",
+            ]
+        )
+    print(
+        tabulate(
+            table_rows,
+            headers=["분위 (Decile)", "처치군 전환율", "대조군 전환율", "순수 Uplift", "누적 Qini 이득"],
+            tablefmt="pretty",
+        )
+    )
 
     print("\n[*] 마케팅 예산 최적 배분을 위한 고객 행동 세분화 (Cohort Segmentation):")
     seg_rows = []
@@ -827,10 +986,12 @@ def cmd_uplift(args: argparse.Namespace) -> None:
         pct = (cnt / res.sample_size) * 100
         seg_rows.append([seg, f"{cnt:,}명", f"{pct:.1f}%"])
     print(tabulate(seg_rows, headers=["고객 세그먼트", "고객 수", "비중 (%)"], tablefmt="pretty"))
-    print("\n  💡 Action Item: 'Persuadables'에 마케팅 프로모션을 집중하고, 'Sure Things'와 'Sleeping Dogs'를 제외하여 마케팅 ROI 극대화.\n")
+    print(
+        "\n  💡 Action Item: 'Persuadables'에 마케팅 프로모션을 집중하고, 'Sure Things'와 'Sleeping Dogs'를 제외하여 마케팅 ROI 극대화.\n"
+    )
 
 
-def cmd_feature_store(_: argparse.Namespace) -> None:
+def cmd_feature_store(_args: argparse.Namespace) -> None:
     """Demonstrate point-in-time correct ASOF joins without label leakage."""
     print("\n==================================================================")
     print(" 🏪 Point-in-Time Correct Feature Store (ASOF Join Engine)")
@@ -877,16 +1038,18 @@ def cmd_feature_store(_: argparse.Namespace) -> None:
     print("[*] 생성된 학습용 데이터셋 샘플 (Top 5 rows):")
     sample_rows = []
     for _, r in training_set.head(5).iterrows():
-        sample_rows.append([
-            r["event_id"],
-            r["user_id"],
-            str(r["event_ts"])[:16],
-            r["target_conversion"],
-            r["user_engagement__weekly_active_days"],
-            r["user_engagement__app_minutes"],
-            r["user_financial__credit_score"],
-            r["user_financial__debt_to_income"],
-        ])
+        sample_rows.append(
+            [
+                r["event_id"],
+                r["user_id"],
+                str(r["event_ts"])[:16],
+                r["target_conversion"],
+                r["user_engagement__weekly_active_days"],
+                r["user_engagement__app_minutes"],
+                r["user_financial__credit_score"],
+                r["user_financial__debt_to_income"],
+            ]
+        )
     headers = ["이벤트ID", "고객ID", "관측 시점", "타겟", "주간활성일", "앱사용(분)", "신용점수", "DTI비율"]
     print(tabulate(sample_rows, headers=headers, tablefmt="pretty"))
     print("\n  🛡️ 보장: 과거 특정 시점 예측 시 미래 데이터가 유입되는 스누핑 편향(Lookahead Bias) 원천 차단.\n")
@@ -917,11 +1080,13 @@ def cmd_synth_control(_: argparse.Namespace) -> None:
     print(f"  ✓ RMSPE Ratio (Post/Pre):       {scm.rmspe_ratio:.2f}")
     print(f"  ✓ 평균 처치 효과 (Avg Treatment Lift): +{scm.avg_treatment_effect:,.2f}만원/월")
     print(f"  ✓ 누적 순증 효과 (Cumulative Lift):   +{scm.cumulative_treatment_effect:,.2f}만원")
-    print(f"  ✓ 공간적 위약 효과 순열 검정 p-value:  {scm.permutation_p_value:.4f} "
-          f"({'유의미함 (p < 0.05)' if scm.permutation_p_value < 0.05 else '위약 검정 통과'})\n")
+    print(
+        f"  ✓ 공간적 위약 효과 순열 검정 p-value:  {scm.permutation_p_value:.4f} "
+        f"({'유의미함 (p < 0.05)' if scm.permutation_p_value < 0.05 else '위약 검정 통과'})\n"
+    )
 
     print("[*] 합성 대조군 가중치 조합 (Synthetic Donor Weights):")
-    weight_rows = [[unit, f"{w*100:.1f}%"] for unit, w in scm.donor_weights.items()]
+    weight_rows = [[unit, f"{w * 100:.1f}%"] for unit, w in scm.donor_weights.items()]
     print(tabulate(weight_rows, headers=["대조군 지역 (Donor Unit)", "합성 반영 가중치 (%)"], tablefmt="pretty"))
 
     print("\n[2/2] 분절 시계열 회귀 분석 (Interrupted Time Series Analysis, ITSA)...")
@@ -932,8 +1097,12 @@ def cmd_synth_control(_: argparse.Namespace) -> None:
         outcome_col="revenue",
         intervention_time="2025-M13",
     )
-    print(f"  ✓ 개입 직후 즉각적 수준 변동 (Level Jump): {itsa.immediate_level_change:+.2f} (p={itsa.level_change_p_value:.4f})")
-    print(f"  ✓ 개입 이후 월간 추세 가속도 (Trend Slope): {itsa.post_trend_change:+.2f}/월 (p={itsa.trend_change_p_value:.4f})")
+    print(
+        f"  ✓ 개입 직후 즉각적 수준 변동 (Level Jump): {itsa.immediate_level_change:+.2f} (p={itsa.level_change_p_value:.4f})"
+    )
+    print(
+        f"  ✓ 개입 이후 월간 추세 가속도 (Trend Slope): {itsa.post_trend_change:+.2f}/월 (p={itsa.trend_change_p_value:.4f})"
+    )
     print(f"  ✓ 모형 설명력 (R-squared): {itsa.r_squared:.4f}")
     print(f"  ✓ 계량 진단 요약: {itsa.summary_text}\n")
 
@@ -949,12 +1118,24 @@ def cmd_brief(_: argparse.Namespace) -> None:
     print("[1] Top-Line SaaS 유닛 이코노믹스 및 재무 건전성:")
     kpi_rows = [
         ["총 월간 반복 매출 (Total MRR)", f"₩{snapshot.total_mrr:,.0f}", "안정 순항"],
-        ["전월 대비 성장률 (MoM Growth)", f"{snapshot.mrr_growth_mom:+.1f}%", "초과 달성" if snapshot.mrr_growth_mom >= 5.0 else "개선 요망"],
+        [
+            "전월 대비 성장률 (MoM Growth)",
+            f"{snapshot.mrr_growth_mom:+.1f}%",
+            "초과 달성" if snapshot.mrr_growth_mom >= 5.0 else "개선 요망",
+        ],
         ["순매출 유지율 (Net Revenue Retention)", f"{snapshot.net_revenue_retention:.1f}%", "우수 (> 105%)"],
         ["고객 획득 비용 (Blended CAC)", f"₩{snapshot.blended_cac:,.0f}", "적정 범위"],
         ["실현 고객 생애 가치 (Realized LTV)", f"₩{snapshot.realized_ltv:,.0f}", "적정 범위"],
-        ["LTV / CAC 배수", f"{snapshot.ltv_to_cac_ratio:.2f}x", "자본 효율성 우수" if snapshot.ltv_to_cac_ratio >= 3.0 else "주의"],
-        ["CAC 회수 기간 (Payback Period)", f"{snapshot.payback_period_months:.1f}개월", "빠른 회수" if snapshot.payback_period_months <= 12.0 else "지연"],
+        [
+            "LTV / CAC 배수",
+            f"{snapshot.ltv_to_cac_ratio:.2f}x",
+            "자본 효율성 우수" if snapshot.ltv_to_cac_ratio >= 3.0 else "주의",
+        ],
+        [
+            "CAC 회수 기간 (Payback Period)",
+            f"{snapshot.payback_period_months:.1f}개월",
+            "빠른 회수" if snapshot.payback_period_months <= 12.0 else "지연",
+        ],
         ["유료 활성 고객사 수", f"{snapshot.active_customers:,}개사", "확장세 지속"],
     ]
     print(tabulate(kpi_rows, headers=["핵심 지표 (Key Metric)", "실측치", "상태 진단"], tablefmt="pretty"))
@@ -968,7 +1149,7 @@ def cmd_brief(_: argparse.Namespace) -> None:
     for idx, rec in enumerate(snapshot.key_recommendations, start=1):
         print(f"  {idx}. {rec}")
 
-    print(f"\n  📄 Markdown 종합 보고서 발행 완료: outputs/reports/EXECUTIVE_ANALYTICS_BRIEF.md\n")
+    print("\n  📄 Markdown 종합 보고서 발행 완료: outputs/reports/EXECUTIVE_ANALYTICS_BRIEF.md\n")
 
 
 def cmd_benchmark(args: argparse.Namespace) -> None:
@@ -983,26 +1164,44 @@ def cmd_benchmark(args: argparse.Namespace) -> None:
     groupby_res = OLAPBenchmarkSuite.run_groupby_benchmark(df, n_runs=args.runs)
     gb_rows = []
     for r in groupby_res:
-        gb_rows.append([
-            r.engine_name,
-            f"{r.duration_ms:.1f} ms",
-            f"{r.throughput_rows_sec:,.0f} rows/s",
-            f"{r.speedup_vs_baseline:.2f}x" if r.speedup_vs_baseline != 1.0 else "1.00x (기준)",
-        ])
-    print(tabulate(gb_rows, headers=["엔진 (Engine)", "소요 시간 (중앙값)", "처리량 (Throughput)", "Pandas 대비 속도"], tablefmt="pretty"))
+        gb_rows.append(
+            [
+                r.engine_name,
+                f"{r.duration_ms:.1f} ms",
+                f"{r.throughput_rows_sec:,.0f} rows/s",
+                f"{r.speedup_vs_baseline:.2f}x" if r.speedup_vs_baseline != 1.0 else "1.00x (기준)",
+            ]
+        )
+    print(
+        tabulate(
+            gb_rows,
+            headers=["엔진 (Engine)", "소요 시간 (중앙값)", "처리량 (Throughput)", "Pandas 대비 속도"],
+            tablefmt="pretty",
+        )
+    )
 
     print(f"\n[*] Running Operation 2: Multi-Predicate Filter & Scan ({args.runs} runs each)...")
     filter_res = OLAPBenchmarkSuite.run_filter_scan_benchmark(df, n_runs=args.runs)
     filt_rows = []
     for r in filter_res:
-        filt_rows.append([
-            r.engine_name,
-            f"{r.duration_ms:.1f} ms",
-            f"{r.throughput_rows_sec:,.0f} rows/s",
-            f"{r.speedup_vs_baseline:.2f}x" if r.speedup_vs_baseline != 1.0 else "1.00x (기준)",
-        ])
-    print(tabulate(filt_rows, headers=["엔진 (Engine)", "소요 시간 (중앙값)", "처리량 (Throughput)", "Pandas 대비 속도"], tablefmt="pretty"))
-    print("\n  💡 분석 결론: 대용량 분석 질의는 DuckDB/Polars를 기본 OLAP 백엔드로 채택하여 연산 지연을 80% 이상 단축 가능.\n")
+        filt_rows.append(
+            [
+                r.engine_name,
+                f"{r.duration_ms:.1f} ms",
+                f"{r.throughput_rows_sec:,.0f} rows/s",
+                f"{r.speedup_vs_baseline:.2f}x" if r.speedup_vs_baseline != 1.0 else "1.00x (기준)",
+            ]
+        )
+    print(
+        tabulate(
+            filt_rows,
+            headers=["엔진 (Engine)", "소요 시간 (중앙값)", "처리량 (Throughput)", "Pandas 대비 속도"],
+            tablefmt="pretty",
+        )
+    )
+    print(
+        "\n  💡 분석 결론: 대용량 분석 질의는 DuckDB/Polars를 기본 OLAP 백엔드로 채택하여 연산 지연을 80% 이상 단축 가능.\n"
+    )
 
 
 def cmd_generate_events(args: argparse.Namespace) -> None:
@@ -1040,14 +1239,26 @@ def cmd_iv(_: argparse.Namespace) -> None:
         covariate_cols=["competitor_price", "business_size"],
     )
 
-    print(f"  ✓ 1단계 회귀 F-통계량: {res.first_stage.f_statistic:.2f} (p={res.first_stage.f_p_value:.5f}) "
-          f"[{'도구변수 적합성 충족 (F > 10)' if not res.first_stage.is_weak_instrument else '약한 도구변수 경고'}]")
+    print(
+        f"  ✓ 1단계 회귀 F-통계량: {res.first_stage.f_statistic:.2f} (p={res.first_stage.f_p_value:.5f}) "
+        f"[{'도구변수 적합성 충족 (F > 10)' if not res.first_stage.is_weak_instrument else '약한 도구변수 경고'}]"
+    )
     print(f"  ✓ 1단계 설명력 (Partial R2): {res.first_stage.partial_r_squared:.4f}\n")
 
     print("[*] 단순 OLS vs 2SLS 인과 추정치 비교:")
     table_rows = [
-        ["단순 OLS (Naive OLS, 내생성 편향)", f"{res.ols_estimate:+.4f}", f"{res.ols_p_value:.5f}", "신뢰 불가 (과소 추정)"],
-        ["2SLS IV (내생성 제거 순수 인과효과)", f"{res.iv_2sls_estimate:+.4f}", f"{res.iv_2sls_p_value:.5f}", "신뢰 채택"],
+        [
+            "단순 OLS (Naive OLS, 내생성 편향)",
+            f"{res.ols_estimate:+.4f}",
+            f"{res.ols_p_value:.5f}",
+            "신뢰 불가 (과소 추정)",
+        ],
+        [
+            "2SLS IV (내생성 제거 순수 인과효과)",
+            f"{res.iv_2sls_estimate:+.4f}",
+            f"{res.iv_2sls_p_value:.5f}",
+            "신뢰 채택",
+        ],
     ]
     print(tabulate(table_rows, headers=["추정 방법론", "가격 탄력성 계수", "p-value", "진단 결론"], tablefmt="pretty"))
 
@@ -1076,17 +1287,35 @@ def cmd_mediation(_: argparse.Namespace) -> None:
     )
 
     print(f"  ✓ 총 처치 효과 (Total Causal Effect):   +{res.total_effect:,.2f}천원 (p={res.total_effect_p_value:.4f})")
-    print(f"  ✓ 직접 효과 (Natural Direct Effect, NDE): +{res.natural_direct_effect:,.2f}천원 (p={res.direct_effect_p_value:.4f})")
-    print(f"  ✓ 간접 매개 효과 (Indirect Effect, NIE):   +{res.natural_indirect_effect:,.2f}천원 (p={res.indirect_effect_p_value:.4f})")
-    print(f"  ✓ 매개 비율 (Proportion Mediated, PM):    {res.proportion_mediated*100:.1f}%\n")
+    print(
+        f"  ✓ 직접 효과 (Natural Direct Effect, NDE): +{res.natural_direct_effect:,.2f}천원 (p={res.direct_effect_p_value:.4f})"
+    )
+    print(
+        f"  ✓ 간접 매개 효과 (Indirect Effect, NIE):   +{res.natural_indirect_effect:,.2f}천원 (p={res.indirect_effect_p_value:.4f})"
+    )
+    print(f"  ✓ 매개 비율 (Proportion Mediated, PM):    {res.proportion_mediated * 100:.1f}%\n")
 
     print("[*] 메커니즘 분해 요약:")
     table_rows = [
         ["총 인과 효과 (Total Effect)", f"+{res.total_effect:.2f}", "100.0%", "전체 매출 증대분"],
-        ["직접 효과 (NDE, 온보딩 UX 직결)", f"+{res.natural_direct_effect:.2f}", f"{(res.natural_direct_effect/res.total_effect)*100:.1f}%", "초기 경험 개선 효과"],
-        ["간접 매개 효과 (NIE, 초대 발송 경유)", f"+{res.natural_indirect_effect:.2f}", f"{res.proportion_mediated*100:.1f}%", "네트워크 효과를 통한 간접 매출"],
+        [
+            "직접 효과 (NDE, 온보딩 UX 직결)",
+            f"+{res.natural_direct_effect:.2f}",
+            f"{(res.natural_direct_effect / res.total_effect) * 100:.1f}%",
+            "초기 경험 개선 효과",
+        ],
+        [
+            "간접 매개 효과 (NIE, 초대 발송 경유)",
+            f"+{res.natural_indirect_effect:.2f}",
+            f"{res.proportion_mediated * 100:.1f}%",
+            "네트워크 효과를 통한 간접 매출",
+        ],
     ]
-    print(tabulate(table_rows, headers=["경로 (Path)", "효과 크기 (천원)", "비중 (%)", "비즈니스 해석"], tablefmt="pretty"))
+    print(
+        tabulate(
+            table_rows, headers=["경로 (Path)", "효과 크기 (천원)", "비중 (%)", "비즈니스 해석"], tablefmt="pretty"
+        )
+    )
 
     print(f"\n  ✓ Sobel 점근 검정 통계량: Z = {res.sobel_z_stat:.2f} (p = {res.indirect_effect_p_value:.4f})")
     print(f"  ✓ 간접 효과 95% 부트스트랩 신뢰구간: [{res.ci_95_indirect[0]:.2f}, {res.ci_95_indirect[1]:.2f}]")
@@ -1116,21 +1345,33 @@ def cmd_quality(_: argparse.Namespace) -> None:
     )
     report = suite.run()
 
-    print(f"  ✓ 전체 단언 수: {report.total_expectations}개 중 {report.passed_expectations}개 통과 ({report.success_rate:.1f}%)")
+    print(
+        f"  ✓ 전체 단언 수: {report.total_expectations}개 중 {report.passed_expectations}개 통과 ({report.success_rate:.1f}%)"
+    )
     print(f"  ✓ 최종 판정: {'✅ SUITE PASSED (배포 가능)' if report.suite_passed else '❌ SUITE FAILED'}\n")
 
     table_rows = []
     for r in report.results:
-        table_rows.append([
-            r.column,
-            r.expectation_type.replace("expect_", ""),
-            "PASS" if r.success else "FAIL",
-            str(r.observed_value),
-            str(r.expected_value),
-        ])
-    print(tabulate(table_rows, headers=["대상 컬럼", "검증 규칙", "결과", "실측치 (Observed)", "기대 기준 (Expected)"], tablefmt="pretty"))
+        table_rows.append(
+            [
+                r.column,
+                r.expectation_type.replace("expect_", ""),
+                "PASS" if r.success else "FAIL",
+                str(r.observed_value),
+                str(r.expected_value),
+            ]
+        )
+    print(
+        tabulate(
+            table_rows,
+            headers=["대상 컬럼", "검증 규칙", "결과", "실측치 (Observed)", "기대 기준 (Expected)"],
+            tablefmt="pretty",
+        )
+    )
     if not report.suite_passed:
-        print("\n  ℹ️ 통계 진단: SaaS 정액 요금제(29,000원, 99,000원) 특성상 선두 자릿수(2, 9) 편중으로 벤포드 법칙 불일치 감지 (구독 모델의 정상적인 고정가 패턴).")
+        print(
+            "\n  ℹ️ 통계 진단: SaaS 정액 요금제(29,000원, 99,000원) 특성상 선두 자릿수(2, 9) 편중으로 벤포드 법칙 불일치 감지 (구독 모델의 정상적인 고정가 패턴)."
+        )
     print("\n  📄 감사 리포트 저장 완료: outputs/reports/quality_report_production_transactions.json\n")
 
 
@@ -1143,7 +1384,7 @@ def cmd_competing_risks(_: argparse.Namespace) -> None:
     df = CompetingRisksEngine.generate_saas_churn_dataset(n_samples=1500, seed=42)
 
     covariates = ["weekly_sessions", "team_seats", "support_tickets", "card_retries"]
-    print(f"[*] Fitting Aalen-Johansen Cumulative Incidence Functions (CIF) & Cause-Specific Cox...")
+    print("[*] Fitting Aalen-Johansen Cumulative Incidence Functions (CIF) & Cause-Specific Cox...")
     res = CompetingRisksEngine.fit(
         df=df,
         duration_col="duration_days",
@@ -1158,28 +1399,50 @@ def cmd_competing_risks(_: argparse.Namespace) -> None:
     print("[*] 이탈/실패 유형별 발생 건수 및 비중:")
     cause_rows = []
     for cid, cs in res.causes.items():
-        cause_rows.append([
-            cid,
-            cs.cause_name,
-            f"{cs.total_events:,}명",
-            f"{cs.percentage:.1f}%",
-            f"{cs.cif_milestones[90]:.1f}%",
-            f"{cs.cif_milestones[365]:.1f}%",
-        ])
-    print(tabulate(cause_rows, headers=["코드", "이탈 원인", "발생 건수", "전체 비중", "90일 누적위험", "365일 누적위험"], tablefmt="pretty"))
+        cause_rows.append(
+            [
+                cid,
+                cs.cause_name,
+                f"{cs.total_events:,}명",
+                f"{cs.percentage:.1f}%",
+                f"{cs.cif_milestones[90]:.1f}%",
+                f"{cs.cif_milestones[365]:.1f}%",
+            ]
+        )
+    print(
+        tabulate(
+            cause_rows,
+            headers=["코드", "이탈 원인", "발생 건수", "전체 비중", "90일 누적위험", "365일 누적위험"],
+            tablefmt="pretty",
+        )
+    )
 
     print("\n[*] 경쟁 위험 편향 진단 (Naive 1-KM vs Aalen-Johansen True CIF):")
     bias_rows = []
     for cid, cs in res.causes.items():
         for m in (90, 365):
-            bias_rows.append([
-                cs.cause_name,
-                f"{m}일",
-                f"{cs.cif_milestones[m]:.1f}%",
-                f"{cs.naive_km_milestones[m]:.1f}%",
-                f"+{cs.bias_gap_pct[m]:.1f}%p",
-            ])
-    print(tabulate(bias_rows, headers=["이탈 원인", "시점", "True CIF (경쟁위험보정)", "Naive KM (일반카플란마이어)", "과대추정 편향(+Bias)"], tablefmt="pretty"))
+            bias_rows.append(
+                [
+                    cs.cause_name,
+                    f"{m}일",
+                    f"{cs.cif_milestones[m]:.1f}%",
+                    f"{cs.naive_km_milestones[m]:.1f}%",
+                    f"+{cs.bias_gap_pct[m]:.1f}%p",
+                ]
+            )
+    print(
+        tabulate(
+            bias_rows,
+            headers=[
+                "이탈 원인",
+                "시점",
+                "True CIF (경쟁위험보정)",
+                "Naive KM (일반카플란마이어)",
+                "과대추정 편향(+Bias)",
+            ],
+            tablefmt="pretty",
+        )
+    )
 
     print("\n[*] 원인별 원인특이적 Cox 비례위험 모형 (Cause-Specific Hazards):")
     for cid, cph_res in res.cause_specific_hazards.items():
@@ -1192,7 +1455,13 @@ def cmd_competing_risks(_: argparse.Namespace) -> None:
             sig = "***" if p < 0.001 else ("**" if p < 0.01 else ("*" if p < 0.05 else "ns"))
             direction = "위험 증가 (+)" if hr > 1.0 else "보호/유지 (-)"
             cox_rows.append([cov, f"{hr:.3f}", f"[{ci[0]:.2f}, {ci[1]:.2f}]", f"{p:.4f}", sig, direction])
-        print(tabulate(cox_rows, headers=["변수 (Covariate)", "위험비 (HR)", "95% CI", "p-value", "유의성", "비즈니스 영향"], tablefmt="pretty"))
+        print(
+            tabulate(
+                cox_rows,
+                headers=["변수 (Covariate)", "위험비 (HR)", "95% CI", "p-value", "유의성", "비즈니스 영향"],
+                tablefmt="pretty",
+            )
+        )
 
     print("\n💡 전략적 핵심 통찰 (Executive Actionable Insights):")
     for ins in res.insights:
@@ -1236,22 +1505,34 @@ def cmd_cohort_clv(_: argparse.Namespace) -> None:
     fit_rows = []
     all_models = [res.best_retention_model] + res.alternative_models
     for m in all_models:
-        fit_rows.append([
-            m.model_name,
-            f"{m.r_squared:.4f}",
-            f"{m.rmse:.4f}",
-            f"{m.projected_retention_m12*100:.1f}%",
-            f"{m.projected_retention_m24*100:.1f}%",
-            f"{m.projected_retention_m36*100:.1f}%",
-        ])
-    print(tabulate(fit_rows, headers=["모형 (Model)", "R² (설명력)", "RMSE", "M12 예측", "M24 예측", "M36 예측"], tablefmt="pretty"))
+        fit_rows.append(
+            [
+                m.model_name,
+                f"{m.r_squared:.4f}",
+                f"{m.rmse:.4f}",
+                f"{m.projected_retention_m12 * 100:.1f}%",
+                f"{m.projected_retention_m24 * 100:.1f}%",
+                f"{m.projected_retention_m36 * 100:.1f}%",
+            ]
+        )
+    print(
+        tabulate(
+            fit_rows,
+            headers=["모형 (Model)", "R² (설명력)", "RMSE", "M12 예측", "M24 예측", "M36 예측"],
+            tablefmt="pretty",
+        )
+    )
 
     print("\n[*] 벤처 SaaS 건전성 스코어카드 (SaaS Economics Scorecard):")
     score_rows = [
         ["12개월 할인 LTV (12M Discounted LTV)", f"₩{card.ltv_12m:,.0f}", "-"],
         ["36개월 할인 LTV (36M Discounted LTV)", f"₩{card.ltv_36m:,.0f}", "-"],
         ["5개년 장기 LTV (5-Year Infinite LTV)", f"₩{card.ltv_infinite:,.0f}", "-"],
-        ["LTV / CAC 비율 (36M LTV 기준)", f"{card.ltv_cac_ratio:.2f}x", "기준치 >= 3.0x (우수)" if card.ltv_cac_ratio >= 3.0 else "최적화 필요"],
+        [
+            "LTV / CAC 비율 (36M LTV 기준)",
+            f"{card.ltv_cac_ratio:.2f}x",
+            "기준치 >= 3.0x (우수)" if card.ltv_cac_ratio >= 3.0 else "최적화 필요",
+        ],
         ["SaaS 매직 넘버 (Magic Number)", f"{card.magic_number:.2f}", card.magic_number_rating],
         ["Rule of 40 (성장률 + FCF 마진)", f"{card.rule_of_40_score:.1f}%", card.rule_of_40_rating],
         ["Quick Ratio (순증가 / 순이탈 비율)", f"{card.quick_ratio:.1f}x", card.quick_ratio_rating],
@@ -1265,7 +1546,7 @@ def cmd_cohort_clv(_: argparse.Namespace) -> None:
     print()
 
 
-def cmd_bsts(_: argparse.Namespace) -> None:
+def cmd_bsts(_args: argparse.Namespace) -> None:
     """Run Bayesian Structural Time Series (BSTS) & Counterfactual Causal Impact."""
     print("\n==================================================================")
     print(" 📈 Bayesian Structural Time Series (BSTS) & Causal Impact Engine")
@@ -1300,11 +1581,27 @@ def cmd_bsts(_: argparse.Namespace) -> None:
     sig_str = "✅ 통계적으로 유의함 (p < 0.05)" if m.is_statistically_significant else "❌ 유의하지 않음"
     impact_rows = [
         ["실제 사후 누적 매출 (Actual)", f"₩{m.actual_post_sum:,.1f}만", "-"],
-        ["반사실적 기대 매출 (Counterfactual)", f"₩{m.counterfactual_post_sum:,.1f}만", f"95% CI: [{m.counterfactual_ci_95[0]:,.1f}, {m.counterfactual_ci_95[1]:,.1f}]"],
-        ["절대적 인과 증분 (Absolute Lift)", f"+₩{m.absolute_lift:,.1f}만", f"95% CI: [{m.absolute_lift_ci_95[0]:,.1f}, {m.absolute_lift_ci_95[1]:,.1f}]"],
-        ["상대적 인과 증분 (Relative Lift %)", f"{m.relative_lift_pct:+.1f}%", f"95% CI: [{m.relative_lift_ci_95[0]:+.1f}%, {m.relative_lift_ci_95[1]:+.1f}%]"],
+        [
+            "반사실적 기대 매출 (Counterfactual)",
+            f"₩{m.counterfactual_post_sum:,.1f}만",
+            f"95% CI: [{m.counterfactual_ci_95[0]:,.1f}, {m.counterfactual_ci_95[1]:,.1f}]",
+        ],
+        [
+            "절대적 인과 증분 (Absolute Lift)",
+            f"+₩{m.absolute_lift:,.1f}만",
+            f"95% CI: [{m.absolute_lift_ci_95[0]:,.1f}, {m.absolute_lift_ci_95[1]:,.1f}]",
+        ],
+        [
+            "상대적 인과 증분 (Relative Lift %)",
+            f"{m.relative_lift_pct:+.1f}%",
+            f"95% CI: [{m.relative_lift_ci_95[0]:+.1f}%, {m.relative_lift_ci_95[1]:+.1f}%]",
+        ],
         ["일평균 인과 매출 증분 (Daily Avg Lift)", f"+₩{m.pointwise_average_lift:,.1f}만/일", "-"],
-        ["양(+)의 인과 효과 사후 확률 (Posterior Prob)", f"{m.posterior_prob_positive_effect*100:.1f}%", "P(Causal Lift > 0)"],
+        [
+            "양(+)의 인과 효과 사후 확률 (Posterior Prob)",
+            f"{m.posterior_prob_positive_effect * 100:.1f}%",
+            "P(Causal Lift > 0)",
+        ],
         ["양측 점근 p-value", f"{m.p_value_two_sided:.4f}", sig_str],
     ]
     print(tabulate(impact_rows, headers=["평가 지표 (Metric)", "측정값", "신뢰구간 / 유의성"], tablefmt="pretty"))
@@ -1314,15 +1611,23 @@ def cmd_bsts(_: argparse.Namespace) -> None:
     sample_df["time"] = sample_df["time"].astype(str).str[:10]
     sample_rows = []
     for _, r in sample_df.iterrows():
-        sample_rows.append([
-            r["time"],
-            f"{r['actual']:.1f}",
-            f"{r['counterfactual']:.1f}",
-            f"[{r['cf_ci_lower']:.1f}, {r['cf_ci_upper']:.1f}]",
-            f"+{r['pointwise_lift']:.1f}",
-            f"+{r['cumulative_lift']:.1f}",
-        ])
-    print(tabulate(sample_rows, headers=["날짜", "실제치", "반사실적 기준", "반사실적 95% CI", "일일 인과 증분", "누적 인과 증분"], tablefmt="pretty"))
+        sample_rows.append(
+            [
+                r["time"],
+                f"{r['actual']:.1f}",
+                f"{r['counterfactual']:.1f}",
+                f"[{r['cf_ci_lower']:.1f}, {r['cf_ci_upper']:.1f}]",
+                f"+{r['pointwise_lift']:.1f}",
+                f"+{r['cumulative_lift']:.1f}",
+            ]
+        )
+    print(
+        tabulate(
+            sample_rows,
+            headers=["날짜", "실제치", "반사실적 기준", "반사실적 95% CI", "일일 인과 증분", "누적 인과 증분"],
+            tablefmt="pretty",
+        )
+    )
 
     print("\n💡 인과추론 전략 요약 (Executive Causal Takeaways):")
     for ins in res.insights:
@@ -1348,7 +1653,9 @@ def cmd_doubly_robust(_: argparse.Namespace) -> None:
     )
 
     c = res.comparison
-    print(f"\n  ✓ 전체 관측 대상: {res.total_samples:,}명 (프로모션 처치군: {res.treated_count:,}명, 대조군: {res.control_count:,}명)")
+    print(
+        f"\n  ✓ 전체 관측 대상: {res.total_samples:,}명 (프로모션 처치군: {res.treated_count:,}명, 대조군: {res.control_count:,}명)"
+    )
     print(f"  ✓ 투입 교란 공변량 (Confounders): {', '.join(covariates)}\n")
 
     print("[*] 성향점수 분포 및 공통 지지(Common Support) 오버랩 진단:")
@@ -1356,15 +1663,47 @@ def cmd_doubly_robust(_: argparse.Namespace) -> None:
 
     print("\n[*] 인과 추정량 비교 벤치마크 (Estimator Benchmark Table):")
     est_rows = [
-        ["1. 단순 평균 차이 (Naive Difference)", f"+₩{c.naive_difference:,.2f}만", "-", f"{c.naive_p_value:.4f}", "❌ 심각한 선택 편향 (+교란 왜곡)"],
-        ["2. 회귀 조정 (G-Computation / Ridge)", f"+₩{c.regression_adjustment_estimate:,.2f}만", f"[{c.regression_ci_95[0]:,.2f}, {c.regression_ci_95[1]:,.2f}]", "-", "모형 오지정 시 편향 잔존 위험"],
-        ["3. 역확률 가중 (IPTW Horvitz-Thompson)", f"+₩{c.iptw_estimate:,.2f}만", f"[{c.iptw_ci_95[0]:,.2f}, {c.iptw_ci_95[1]:,.2f}]", "-", "극단 가중치 민감성 존재"],
-        ["4. 이중 로버스트 (AIPW Doubly Robust)", f"+₩{c.aipw_doubly_robust_estimate:,.2f}만", f"[{c.aipw_ci_95[0]:,.2f}, {c.aipw_ci_95[1]:,.2f}]", f"{c.aipw_p_value:.4f}", "✅ 준모수적 점근 효율성 & 편향 제거"],
+        [
+            "1. 단순 평균 차이 (Naive Difference)",
+            f"+₩{c.naive_difference:,.2f}만",
+            "-",
+            f"{c.naive_p_value:.4f}",
+            "❌ 심각한 선택 편향 (+교란 왜곡)",
+        ],
+        [
+            "2. 회귀 조정 (G-Computation / Ridge)",
+            f"+₩{c.regression_adjustment_estimate:,.2f}만",
+            f"[{c.regression_ci_95[0]:,.2f}, {c.regression_ci_95[1]:,.2f}]",
+            "-",
+            "모형 오지정 시 편향 잔존 위험",
+        ],
+        [
+            "3. 역확률 가중 (IPTW Horvitz-Thompson)",
+            f"+₩{c.iptw_estimate:,.2f}만",
+            f"[{c.iptw_ci_95[0]:,.2f}, {c.iptw_ci_95[1]:,.2f}]",
+            "-",
+            "극단 가중치 민감성 존재",
+        ],
+        [
+            "4. 이중 로버스트 (AIPW Doubly Robust)",
+            f"+₩{c.aipw_doubly_robust_estimate:,.2f}만",
+            f"[{c.aipw_ci_95[0]:,.2f}, {c.aipw_ci_95[1]:,.2f}]",
+            f"{c.aipw_p_value:.4f}",
+            "✅ 준모수적 점근 효율성 & 편향 제거",
+        ],
     ]
-    print(tabulate(est_rows, headers=["추정 방법 (Method)", "추정 인과 증분 (ATE)", "95% 신뢰구간", "p-value", "신뢰도 및 특성"], tablefmt="pretty"))
+    print(
+        tabulate(
+            est_rows,
+            headers=["추정 방법 (Method)", "추정 인과 증분 (ATE)", "95% 신뢰구간", "p-value", "신뢰도 및 특성"],
+            tablefmt="pretty",
+        )
+    )
 
     direction = "과대추정(+)" if c.confounding_bias_gap > 0 else "과소추정(-)"
-    print(f"\n  ⚠️ 교란 편향(Confounding Bias) 제거량: Naive 대비 {direction} ₩{abs(c.confounding_bias_gap):,.2f}만 왜곡 배제")
+    print(
+        f"\n  ⚠️ 교란 편향(Confounding Bias) 제거량: Naive 대비 {direction} ₩{abs(c.confounding_bias_gap):,.2f}만 왜곡 배제"
+    )
     print(f"  💡 최종 진단: {res.summary_text}\n")
 
     print("💡 인과추론 전략 시사점 (Executive Actionable Insights):")
@@ -1399,22 +1738,49 @@ def cmd_sensitivity(_: argparse.Namespace) -> None:
     print("[*] 1. Cinelli & Hazlett (2020) 생략 변수 편향 (OVB) 강건성 지표:")
     ch_rows = [
         ["처치 변수 부분 설명력 (Partial R² of Treatment)", f"{ch.partial_r2_treatment:.2f}%", "-"],
-        ["로버스트니스 밸류 (RV, 효과를 0으로 만드는데 필요한 최소 R²)", f"{ch.robustness_value_rv:.1f}%", "미관측 교란 요인의 최소 필요 설명력"],
-        ["유의성 기각 밸류 (RV_alpha, p=0.05 도달에 필요한 최소 R²)", f"{ch.robustness_value_rv_alpha:.1f}%", "이 값보다 약한 미관측 교란요인은 결론을 뒤집지 못함"],
+        [
+            "로버스트니스 밸류 (RV, 효과를 0으로 만드는데 필요한 최소 R²)",
+            f"{ch.robustness_value_rv:.1f}%",
+            "미관측 교란 요인의 최소 필요 설명력",
+        ],
+        [
+            "유의성 기각 밸류 (RV_alpha, p=0.05 도달에 필요한 최소 R²)",
+            f"{ch.robustness_value_rv_alpha:.1f}%",
+            "이 값보다 약한 미관측 교란요인은 결론을 뒤집지 못함",
+        ],
     ]
     print(tabulate(ch_rows, headers=["강건성 평가 지표 (Metric)", "측정값", "해석 기준"], tablefmt="pretty"))
 
     print("\n[*] 관측된 벤치마크 공변량의 부분 설명력 (Observed Benchmark Covariates):")
     bench_rows = [[k, f"{v:.2f}%"] for k, v in ch.benchmark_covariates.items()]
-    print(tabulate(bench_rows, headers=["관측된 통제 변수 (Covariate)", "종속변수 부분 설명력 (Partial R²)"], tablefmt="pretty"))
+    print(
+        tabulate(
+            bench_rows, headers=["관측된 통제 변수 (Covariate)", "종속변수 부분 설명력 (Partial R²)"], tablefmt="pretty"
+        )
+    )
 
     print("\n[*] 2. Rosenbaum's Bounds (Wilcoxon Signed-Rank 민감도 상한 p-value):")
     rb_display = rb.bounds_table.copy()
     rb_display["gamma"] = rb_display["gamma"].apply(lambda g: f"Γ = {g:.2f}")
     rb_display["p_upper"] = rb_display["p_upper"].apply(lambda p: f"{p:.4e}" if p < 0.0001 else f"{p:.4f}")
     rb_display["p_lower"] = rb_display["p_lower"].apply(lambda p: f"{p:.4e}" if p < 0.0001 else f"{p:.4f}")
-    rb_display["is_significant"] = rb_display["is_significant"].apply(lambda s: "✅ 유의함 (p < 0.05)" if s else "❌ 유의성 상실")
-    print(tabulate(rb_display, headers=["승산비 승수 (Gamma)", "Z 상한", "p-value 상한 (Worst-Case)", "p-value 하한 (Best-Case)", "유의성 판정"], showindex=False, tablefmt="pretty"))
+    rb_display["is_significant"] = rb_display["is_significant"].apply(
+        lambda s: "✅ 유의함 (p < 0.05)" if s else "❌ 유의성 상실"
+    )
+    print(
+        tabulate(
+            rb_display,
+            headers=[
+                "승산비 승수 (Gamma)",
+                "Z 상한",
+                "p-value 상한 (Worst-Case)",
+                "p-value 하한 (Best-Case)",
+                "유의성 판정",
+            ],
+            showindex=False,
+            tablefmt="pretty",
+        )
+    )
 
     print(f"\n  🎯 임계 감도 지수 (Critical Gamma*): Γ* = {rb.gamma_star_threshold:.2f}")
     print(f"  🛡️ 인과 결론 신뢰도 등급: {rb.robustness_rating}\n")
@@ -1433,7 +1799,9 @@ def cmd_churn_alert(_: argparse.Namespace) -> None:
     print("[*] Generating synthetic B2B SaaS portfolio: 60 accounts (Starter/Growth/Scale/Enterprise)...")
     df = generate_synthetic_b2b_accounts(n_accounts=60, seed=42)
 
-    print("[*] Evaluating 5-factor composite health scores (Activity WoW, Seat Utilization, Feature Adoption, Support Friction, Billing Health)...")
+    print(
+        "[*] Evaluating 5-factor composite health scores (Activity WoW, Seat Utilization, Feature Adoption, Support Friction, Billing Health)..."
+    )
     engine = ChurnEarlyWarningEngine()
     summary = engine.analyze_portfolio(df)
 
@@ -1448,27 +1816,39 @@ def cmd_churn_alert(_: argparse.Namespace) -> None:
     for tier, count in s["tier_distribution"].items():
         pct = count / s["total_accounts"] * 100
         mrr = s["tier_mrr"].get(tier, 0.0)
-        tier_rows.append([
-            f"{tier_emoji.get(tier, '')} {tier}",
-            count,
-            f"{pct:.1f}%",
-            f"₩{mrr:,.0f}",
-        ])
+        tier_rows.append(
+            [
+                f"{tier_emoji.get(tier, '')} {tier}",
+                count,
+                f"{pct:.1f}%",
+                f"₩{mrr:,.0f}",
+            ]
+        )
     print(tabulate(tier_rows, headers=["Tier", "계정 수", "비율", "MRR"], tablefmt="pretty"))
 
     if summary.critical_queue:
-        print(f"\n[*] 🔴 CRITICAL 계정 우선 인터벤션 큐 (매출 위험 역순, 상위 {min(5, len(summary.critical_queue))}개):")
+        print(
+            f"\n[*] 🔴 CRITICAL 계정 우선 인터벤션 큐 (매출 위험 역순, 상위 {min(5, len(summary.critical_queue))}개):"
+        )
         crit_rows = []
         for a in summary.critical_queue[:5]:
-            crit_rows.append([
-                a.account_id,
-                a.company_name,
-                f"{a.health_score:.1f}",
-                f"{a.churn_probability*100:.1f}%",
-                f"₩{a.revenue_at_risk:,.0f}",
-                a.primary_risk_factor,
-            ])
-        print(tabulate(crit_rows, headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"], tablefmt="pretty"))
+            crit_rows.append(
+                [
+                    a.account_id,
+                    a.company_name,
+                    f"{a.health_score:.1f}",
+                    f"{a.churn_probability * 100:.1f}%",
+                    f"₩{a.revenue_at_risk:,.0f}",
+                    a.primary_risk_factor,
+                ]
+            )
+        print(
+            tabulate(
+                crit_rows,
+                headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"],
+                tablefmt="pretty",
+            )
+        )
 
         print("\n[*] 최우선 CRITICAL 계정 처방적 플레이북 (Prescriptive Playbooks):")
         top_crit = summary.critical_queue[0]
@@ -1480,33 +1860,46 @@ def cmd_churn_alert(_: argparse.Namespace) -> None:
         print(f"\n[*] 🔶 AT_RISK 계정 모니터링 큐 (상위 {min(5, len(summary.at_risk_queue))}개):")
         risk_rows = []
         for a in summary.at_risk_queue[:5]:
-            risk_rows.append([
-                a.account_id,
-                a.company_name,
-                f"{a.health_score:.1f}",
-                f"{a.churn_probability*100:.1f}%",
-                f"₩{a.revenue_at_risk:,.0f}",
-                a.primary_risk_factor,
-            ])
-        print(tabulate(risk_rows, headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"], tablefmt="pretty"))
+            risk_rows.append(
+                [
+                    a.account_id,
+                    a.company_name,
+                    f"{a.health_score:.1f}",
+                    f"{a.churn_probability * 100:.1f}%",
+                    f"₩{a.revenue_at_risk:,.0f}",
+                    a.primary_risk_factor,
+                ]
+            )
+        print(
+            tabulate(
+                risk_rows,
+                headers=["계정 ID", "회사명", "건강도", "이탈 확률", "MRR 위험 노출", "주요 위험 요인"],
+                tablefmt="pretty",
+            )
+        )
 
     if summary.expansion_candidates:
-        print(f"\n[*] 💚 Expansion Upsell 후보 계정 (상위 {min(3, len(summary.expansion_candidates))}개 — AE 핸드오프 우선순위):")
+        print(
+            f"\n[*] 💚 Expansion Upsell 후보 계정 (상위 {min(3, len(summary.expansion_candidates))}개 — AE 핸드오프 우선순위):"
+        )
         exp_rows = []
         for a in summary.expansion_candidates[:3]:
-            exp_rows.append([
-                a.account_id,
-                a.company_name,
-                f"{a.health_score:.1f}",
-                f"₩{a.mrr:,.0f}",
-                "Enterprise Tier 업그레이드 우선 타겟",
-            ])
+            exp_rows.append(
+                [
+                    a.account_id,
+                    a.company_name,
+                    f"{a.health_score:.1f}",
+                    f"₩{a.mrr:,.0f}",
+                    "Enterprise Tier 업그레이드 우선 타겟",
+                ]
+            )
         print(tabulate(exp_rows, headers=["계정 ID", "회사명", "건강도", "현재 MRR", "AE 권고사항"], tablefmt="pretty"))
 
-    print(f"\n💡 포트폴리오 건전성 요약 (Customer Success Intelligence):")
+    print("\n💡 포트폴리오 건전성 요약 (Customer Success Intelligence):")
     print(f"  • CRITICAL + AT_RISK 계정 {s['critical_count'] + s['at_risk_count']}개 → 즉각 CSM 개입 필요")
     print(f"  • 총 위험 MRR ₩{s['total_revenue_at_risk']:,.0f}은 즉각적 재계약 / 이탈 방어 ROI 기준으로 활용하십시오.")
     print(f"  • Expansion 후보 {s['expansion_count']}개 계정 → AE 핸드오프로 Net New ARR 기회 포착 권고\n")
+
 
 def cmd_anomaly_triage(_: argparse.Namespace) -> None:
     """Run Multivariate Anomaly Triage: Isolation Forest + LOF + Mahalanobis consensus."""
@@ -1548,21 +1941,25 @@ def cmd_anomaly_triage(_: argparse.Namespace) -> None:
         anom_rows = []
         for a in res.top_anomalies[:10]:
             raw = a.raw or {}
-            anom_rows.append([
-                raw.get("txn_id", f"idx-{a.index}"),
-                f"${raw.get('amount_usd', 0):,.0f}" if "amount_usd" in raw else "-",
-                raw.get("retry_count", "-"),
-                raw.get("hour_of_day", "-"),
-                raw.get("seats", "-"),
-                f"{a.consensus_score:.3f}",
-                a.confidence,
-                ", ".join(a.top_drivers[:2]),
-            ])
-        print(tabulate(
-            anom_rows,
-            headers=["거래 ID", "금액(USD)", "재시도", "시간", "Seats", "컨센서스 점수", "신뢰도", "주요 드라이버"],
-            tablefmt="pretty"
-        ))
+            anom_rows.append(
+                [
+                    raw.get("txn_id", f"idx-{a.index}"),
+                    f"${raw.get('amount_usd', 0):,.0f}" if "amount_usd" in raw else "-",
+                    raw.get("retry_count", "-"),
+                    raw.get("hour_of_day", "-"),
+                    raw.get("seats", "-"),
+                    f"{a.consensus_score:.3f}",
+                    a.confidence,
+                    ", ".join(a.top_drivers[:2]),
+                ]
+            )
+        print(
+            tabulate(
+                anom_rows,
+                headers=["거래 ID", "금액(USD)", "재시도", "시간", "Seats", "컨센서스 점수", "신뢰도", "주요 드라이버"],
+                tablefmt="pretty",
+            )
+        )
 
     print("\n💡 이상치 탐지 인사이트 (Anomaly Intelligence):")
     for ins in res.insights:
@@ -1587,31 +1984,51 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     # --- Scenario 1: Statistically decisive treatment winner ---
     print("[*] 시나리오 1: 무료→유료 전환 온보딩 UI 실험 (Control: 8.2% vs Treatment: 12.4%, n=2,500/arm)")
     res1 = engine.evaluate(
-        control_n=2500, control_successes=205,
-        treatment_n=2500, treatment_successes=310,
+        control_n=2500,
+        control_successes=205,
+        treatment_n=2500,
+        treatment_successes=310,
         variant_names=("기존 온보딩 (Control)", "신규 체크리스트 UI (Treatment)"),
     )
     v_ctrl, v_trt = res1.variants
     rows_1 = [
         ["그룹", "표본 수", "전환 수", "전환율", "사후 평균 (95% CI)", "P(Best)", "기대 손실"],
-        [v_ctrl.name, f"{v_ctrl.n_obs:,}", f"{v_ctrl.n_successes:,}", f"{v_ctrl.conversion_rate*100:.2f}%",
-         f"{v_ctrl.posterior_mean*100:.2f}% [{v_ctrl.credible_interval_95[0]*100:.2f}%, {v_ctrl.credible_interval_95[1]*100:.2f}%]",
-         f"{v_ctrl.prob_best:.1%}", f"{res1.expected_loss_control:.5f}"],
-        [v_trt.name, f"{v_trt.n_obs:,}", f"{v_trt.n_successes:,}", f"{v_trt.conversion_rate*100:.2f}%",
-         f"{v_trt.posterior_mean*100:.2f}% [{v_trt.credible_interval_95[0]*100:.2f}%, {v_trt.credible_interval_95[1]*100:.2f}%]",
-         f"{v_trt.prob_best:.1%}", f"{res1.expected_loss_treatment:.5f}"],
+        [
+            v_ctrl.name,
+            f"{v_ctrl.n_obs:,}",
+            f"{v_ctrl.n_successes:,}",
+            f"{v_ctrl.conversion_rate * 100:.2f}%",
+            f"{v_ctrl.posterior_mean * 100:.2f}% [{v_ctrl.credible_interval_95[0] * 100:.2f}%, {v_ctrl.credible_interval_95[1] * 100:.2f}%]",
+            f"{v_ctrl.prob_best:.1%}",
+            f"{res1.expected_loss_control:.5f}",
+        ],
+        [
+            v_trt.name,
+            f"{v_trt.n_obs:,}",
+            f"{v_trt.n_successes:,}",
+            f"{v_trt.conversion_rate * 100:.2f}%",
+            f"{v_trt.posterior_mean * 100:.2f}% [{v_trt.credible_interval_95[0] * 100:.2f}%, {v_trt.credible_interval_95[1] * 100:.2f}%]",
+            f"{v_trt.prob_best:.1%}",
+            f"{res1.expected_loss_treatment:.5f}",
+        ],
     ]
     print(tabulate(rows_1[1:], headers=rows_1[0], tablefmt="pretty"))
     print(f"\n  🎯 결론: {res1.rope_conclusion} | P(Treatment Better) = {res1.prob_treatment_better:.1%}")
-    print(f"  📈 상대적 업리프트: {res1.relative_uplift_pct:+.1f}% (95% CI: [{res1.relative_uplift_ci_95[0]:+.1f}%, {res1.relative_uplift_ci_95[1]:+.1f}%])")
+    print(
+        f"  📈 상대적 업리프트: {res1.relative_uplift_pct:+.1f}% (95% CI: [{res1.relative_uplift_ci_95[0]:+.1f}%, {res1.relative_uplift_ci_95[1]:+.1f}%])"
+    )
     print(f"  ✅ 권고사항: {res1.recommended_action}")
 
     # --- Scenario 2: ROPE detection (nearly identical rates) ---
     print("\n[*] 시나리오 2: ROPE 감지 — 미미한 효과 크기 확인 (Control: 10.00% vs Treatment: 10.04%, n=5,000/arm)")
-    rope_engine = BayesianABEngine(prior_alpha=1.0, prior_beta=1.0, rope_half_width=0.01, n_mc_samples=100_000, random_state=0)
+    rope_engine = BayesianABEngine(
+        prior_alpha=1.0, prior_beta=1.0, rope_half_width=0.01, n_mc_samples=100_000, random_state=0
+    )
     res2 = rope_engine.evaluate(
-        control_n=5000, control_successes=500,
-        treatment_n=5000, treatment_successes=502,
+        control_n=5000,
+        control_successes=500,
+        treatment_n=5000,
+        treatment_successes=502,
     )
     print(f"  ROPE 결론: {res2.rope_conclusion} | P(Treatment Better) = {res2.prob_treatment_better:.1%}")
     print(f"  권고: {res2.recommended_action}")
@@ -1620,20 +2037,29 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     print("\n[*] 시나리오 3: K=3 다중 Arm 비교 — 가격 실험 (Free/Trial/Premium 랜딩 페이지)")
     arm_data = {
         "무료 플랜 강조 (Control)": (1500, 120),  # 8.0%
-        "30일 Trial 강조": (1500, 175),              # 11.7%
-        "Premium 소셜 프루프": (1500, 240),          # 16.0%
+        "30일 Trial 강조": (1500, 175),  # 11.7%
+        "Premium 소셜 프루프": (1500, 240),  # 16.0%
     }
     res3 = engine.multi_arm_compare(arm_data)
     arm_rows = []
     for name in res3.arm_names:
         n, s = arm_data[name]
-        arm_rows.append([
-            name, f"{n:,}", f"{s:,}", f"{s/n*100:.1f}%",
-            f"{res3.prob_best[name]:.1%}",
-            f"{res3.expected_losses[name]:.5f}",
-            f"{res3.thompson_allocation[name]:.1%}",
-        ])
-    print(tabulate(arm_rows, headers=["Arm", "n", "전환", "전환율", "P(Best)", "기대 손실", "Thompson 배분"], tablefmt="pretty"))
+        arm_rows.append(
+            [
+                name,
+                f"{n:,}",
+                f"{s:,}",
+                f"{s / n * 100:.1f}%",
+                f"{res3.prob_best[name]:.1%}",
+                f"{res3.expected_losses[name]:.5f}",
+                f"{res3.thompson_allocation[name]:.1%}",
+            ]
+        )
+    print(
+        tabulate(
+            arm_rows, headers=["Arm", "n", "전환", "전환율", "P(Best)", "기대 손실", "Thompson 배분"], tablefmt="pretty"
+        )
+    )
     print(f"\n  🏆 승자: {res3.winner or '미결정'}")
     for ins in res3.insights:
         print(f"  • {ins}")
@@ -1642,6 +2068,293 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     for ins in res1.insights:
         print(f"  • {ins}")
     print()
+
+
+def cmd_market_sizing(_: argparse.Namespace) -> None:
+    """TAM/SAM/SOM 시장 규모 정량화 및 경쟁 집중도 분석."""
+    print("\n" + "=" * 68)
+    print(" \U0001f30f Market Sizing: TAM / SAM / SOM + 경쟁 집중도(HHI) 분석")
+    print("=" * 68 + "\n")
+
+    engine = MarketSizingEngine()
+
+    tam, sam, som = engine.estimate_tam_sam_som(
+        total_market_companies=120_000,
+        avg_deal_size=6_000_000,
+        serviceable_fraction=0.25,
+        obtainable_fraction=0.08,
+        currency="KRW",
+    )
+
+    rows = []
+    for est in [tam, sam, som]:
+        rows.append(
+            [
+                est.label,
+                f"{est.amount / 1e12:.2f}조 KRW",
+                f"{est.confidence_range[0] / 1e12:.2f}조 ~ {est.confidence_range[1] / 1e12:.2f}조",
+                est.methodology,
+            ]
+        )
+    print("[시장 규모 TAM / SAM / SOM 추정]")
+    print(tabulate(rows, headers=["구분", "규모", "신뢰 구간", "방법론"], tablefmt="rounded_grid"))
+
+    competitor_shares_dict = {"A사": 28, "B사": 22, "C사": 15, "D사": 10, "E사": 8, "us": 17}
+    hhi = engine.compute_hhi(competitor_shares_dict, our_company="us")
+    print(f"\n[경쟁 집중도] HHI = {hhi.hhi:.1f}  \u25b8  {hhi.concentration}")
+    print(f"  Top-1 점유율: {hhi.top_player_share:.0f}%  |  Top-3 합계: {hhi.top3_combined_share:.0f}%")
+    print(f"  자사 점유율: {hhi.our_share:.0f}%  |  선두 대비 갭: -{hhi.share_gap_to_leader:.0f}%p")
+
+    pen = engine.model_penetration_curve(
+        product_category="B2B SaaS HR-Tech",
+        current_penetration_pct=3.5,
+        tam=720_000_000_000,
+        avg_revenue_per_user=6_000_000,
+    )
+    crossover = pen.crossover_year if pen.crossover_year else "10년+ 후"
+    print(f"\n[Rogers 확산 곡선] 현재 침투율: {pen.current_penetration_pct:.1f}%  |  50% 침투 달성 예측: {crossover}년")
+    peak_row = pen.forecast.loc[pen.forecast["market_users"].idxmax()]
+    print(f"  최대 사용자 수: {peak_row['market_users']:,}명 ({int(peak_row['year'])}년 예측)")
+    print("\n\u2705 market-sizing 완료\n")
+
+
+def cmd_price_elasticity(_: argparse.Namespace) -> None:
+    """가격 탄력성 추정 및 수요 충격 시뮬레이션."""
+    print("\n" + "=" * 68)
+    print(" \U0001f4b2 Price Elasticity: 로그-로그 OLS 탄력성 & 수요 충격 시뮬레이션")
+    print("=" * 68 + "\n")
+
+    df = generate_saas_pricing_dataset(n_periods=200, seed=42)
+    engine = PriceElasticityEngine(random_state=42)
+    result = engine.full_analysis(df, price_col="price", quantity_col="quantity", segment_col="segment")
+
+    # Overall elasticity
+    ov = result.overall
+    print(
+        f"[전체 가격 탄력성]  ε = {ov.own_price_elasticity:.3f}  SE={ov.se:.3f}  p={ov.p_value:.4f}  "
+        f"({'탄력적' if abs(ov.own_price_elasticity) > 1 else '비탄력적'})"
+    )
+
+    rows = []
+    for est in result.by_segment:
+        rows.append(
+            [
+                est.segment,
+                f"{est.own_price_elasticity:.3f}",
+                f"{est.se:.3f}",
+                f"{est.p_value:.4f}",
+                "탄력적" if abs(est.own_price_elasticity) > 1 else "비탄력적",
+            ]
+        )
+    print("\n[세그먼트별 가격 탄력성 (log-log OLS)]")
+    print(tabulate(rows, headers=["세그먼트", "탄력성 (ε)", "SE", "p-value", "해석"], tablefmt="rounded_grid"))
+
+    opt = result.revenue_optimization
+    if opt:
+        print(
+            f"\n[수익 최적화] 최적 가격: {opt.optimal_price:,.0f}  \u2192  최대 예상 수익: {opt.optimal_revenue:,.0f}"
+        )
+        print(f"  수익 개선: {opt.revenue_uplift_pct:+.1f}%  |  추천: {opt.price_change_recommendation}")
+
+    print("\n\u2705 price-elasticity 완료\n")
+
+
+def cmd_funnel(_: argparse.Namespace) -> None:
+    """SaaS 획득 퍼널 전환율 분석 및 병목 진단."""
+    print("\n" + "=" * 68)
+    print(" \U0001f53b SaaS Funnel Analytics: 단계별 전환율 & 병목 진단")
+    print("=" * 68 + "\n")
+
+    events_df = generate_synthetic_saas_funnel_events(n_users=3000, seed=42)
+    funnel_steps = ["Visit", "Signup", "Activation", "Subscription", "Expansion"]
+    counts = event_log_to_funnel_counts(events_df, stage_col="stage", stage_order=funnel_steps)
+
+    engine = FunnelAnalyticsEngine()
+    report = engine.analyze_funnel(counts)
+
+    rows = []
+    for step in report.steps:
+        rows.append(
+            [
+                step.name,
+                f"{step.n_entered:,}",
+                f"{step.step_conversion_rate:.1%}",
+                f"{step.cumulative_conversion_rate:.1%}",
+                f"{step.step_dropoff_count:,}",
+            ]
+        )
+    print("[퍼널 전환율 분석]")
+    print(tabulate(rows, headers=["단계", "진입자", "단계 전환율", "누적 전환율", "이탈 수"], tablefmt="rounded_grid"))
+    print(
+        f"\n[\U0001f6a8 최대 이탈 구간] {report.biggest_dropoff_step}  \u2192  이탈률: {report.biggest_dropoff_pct:.1f}%"
+    )
+    print(f"  전체 퍼널 최종 전환율: {report.overall_conversion_rate:.1%}")
+    print("\n[분석 인사이트]")
+    for ins in report.insights[:4]:
+        print(f"  \u2022 {ins}")
+    print("\n\u2705 funnel 완료\n")
+
+
+def cmd_product(_: argparse.Namespace) -> None:
+    """DAU/MAU 스티키니스, 피처 S-커브, Power User 세분화, Product Health Score."""
+    print("\n" + "=" * 68)
+    print(" \U0001f4f1 Product Analytics: 스티키니스 · S-커브 · Power User · 건강 점수")
+    print("=" * 68 + "\n")
+
+    usage_df, dau_series, wau_series, mau_series, _ = generate_synthetic_product_usage(n_users=2000, n_days=90, seed=42)
+    engine = ProductAnalyticsEngine()
+
+    stickiness = engine.compute_stickiness(dau_series, wau_series, mau_series)
+    print("[DAU/WAU/MAU 스티키니스]")
+    print(f"  DAU  : {stickiness.avg_dau:,.0f}명   WAU: {stickiness.avg_wau:,.0f}명   MAU: {stickiness.avg_mau:,.0f}명")
+    status = "\u2705 우수 (>0.20)" if stickiness.dau_mau_ratio > 0.20 else "\u26a0\ufe0f 개선 필요"
+    print(f"  DAU/MAU 비율 : {stickiness.dau_mau_ratio:.3f}  ({status})")
+
+    health = engine.compute_product_health(
+        dau_mau_ratio=stickiness.dau_mau_ratio,
+        avg_events_per_session=8.5,
+        feature_adoption_rates=[0.45, 0.35, 0.60, 0.22],
+        retention_30d=0.42,
+    )
+    print(f"\n[Product Health Score]  {health.overall_score:.1f} / 100  \u2192  등급: {health.rating}")
+    score_rows = [
+        ["스티키니스", f"{health.stickiness_score:.1f}"],
+        ["세션 깊이", f"{health.depth_score:.1f}"],
+        ["기능 채택 폭", f"{health.breadth_score:.1f}"],
+        ["리텐션", f"{health.retention_score:.1f}"],
+    ]
+    print(tabulate(score_rows, headers=["항목", "점수 (/100)"], tablefmt="rounded_grid"))
+
+    print("\n[Power User 세분화]")
+    segments = engine.segment_power_users(usage_df)
+    seg_rows = [
+        [s.segment_name, f"{s.n_users:,}명", f"{s.pct_of_users:.1f}%", f"{s.avg_sessions_l28:.1f}회"] for s in segments
+    ]
+    print(tabulate(seg_rows, headers=["세그먼트", "사용자 수", "비중", "L28 세션"], tablefmt="rounded_grid"))
+    print("\n\u2705 product 완료\n")
+
+
+def cmd_network_effects(_: argparse.Namespace) -> None:
+    """K-Factor 바이럴 계수, Bass 확산 모델, Metcalfe 네트워크 가치 분석."""
+    print("\n" + "=" * 68)
+    print(" \U0001f310 Network Effects: K-Factor · Bass 확산 · Metcalfe 네트워크 가치")
+    print("=" * 68 + "\n")
+
+    adoption_series = generate_synthetic_adoption_curve(n_periods=48, seed=42)
+    engine = NetworkEffectsEngine()
+
+    k = engine.compute_k_factor(
+        invites_per_user=2.8,
+        invite_acceptance_rate=0.32,
+        invite_conversion_rate=0.45,
+        cycle_time_days=7.0,
+    )
+    print("[K-Factor 바이럴 계수]")
+    krows = [
+        ["K-Factor", f"{k.k_factor:.3f}", "K\u22651 바이럴 성장" if k.k_factor >= 1 else "K<1 선형 성장"],
+        ["초대 수 / 유저", f"{k.invites_per_user:.1f}", ""],
+        ["수락률", f"{k.invite_acceptance_rate:.1%}", ""],
+        ["전환률", f"{k.invite_conversion_rate:.1%}", ""],
+        ["사이클 주기", f"{k.cycle_time_days:.0f}일", ""],
+    ]
+    print(tabulate(krows, headers=["지표", "값", "해석"], tablefmt="rounded_grid"))
+
+    bass = engine.fit_bass_diffusion(adoption_series, market_potential=50000)
+    print(f"\n[Bass 확산 모델]  p(혁신계수)={bass.p_innovation:.5f}  q(모방계수)={bass.q_imitation:.4f}")
+    print(f"  피크 수용 시점: {bass.peak_adoption_period}개월 차  |  R²={bass.r_squared:.3f}")
+
+    net_val = engine.compute_network_value(n_users=12000)
+    print(f"\n[Metcalfe's Law]  네트워크 가치: {net_val.metcalfe_value:,.0f}  (n={net_val.n_users:,}명)")
+    print(
+        f"  Reed's Law (log2): {net_val.reed_value_log:.1f}  |  임계 질량 추정: {net_val.critical_mass_threshold:,}명"
+    )
+    print("\n\u2705 network-effects 완료\n")
+
+
+def cmd_retention_economics(_: argparse.Namespace) -> None:
+    """GRR/NRR 코호트 분해, MRR 워터폴, 이탈 감소 ROI 시뮬레이션."""
+    print("\n" + "=" * 68)
+    print(" \U0001f4b0 Retention Economics: GRR/NRR · MRR 워터폴 · 이탈 감소 ROI")
+    print("=" * 68 + "\n")
+
+    cohort_specs = generate_synthetic_cohort_specs(n_cohorts=4, seed=42)
+    engine = RetentionEconomicsEngine()
+    report = engine.full_report(cohort_specs)
+
+    print("[코호트별 12개월 리텐션 경제학]")
+    coh_rows = []
+    for cm in report.cohort_metrics:
+        coh_rows.append(
+            [
+                cm.cohort_label,
+                f"{cm.cohort_size:,}명",
+                f"{cm.initial_mrr / 1e6:.1f}M",
+                f"{cm.grr_12m:.1%}",
+                f"{cm.nrr_12m:.1%}",
+            ]
+        )
+    print(
+        tabulate(coh_rows, headers=["코호트", "초기 규모", "초기 MRR", "GRR 12M", "NRR 12M"], tablefmt="rounded_grid")
+    )
+
+    wf_list = report.mrr_waterfall
+    print("\n[MRR 워터폴 (최근 6개월 합계)]")
+    tot_new = sum(w.new_mrr for w in wf_list)
+    tot_exp = sum(w.expansion_mrr for w in wf_list)
+    tot_con = sum(w.contraction_mrr for w in wf_list)
+    tot_churn = sum(w.churn_mrr for w in wf_list)
+    tot_net = sum(w.net_new_mrr for w in wf_list)
+    print(
+        f"  신규: +{tot_new / 1e6:.1f}M  확장: +{tot_exp / 1e6:.1f}M  "
+        f"축소: -{tot_con / 1e6:.1f}M  이탈: -{tot_churn / 1e6:.1f}M  "
+        f"순변화: {tot_net / 1e6:+.1f}M"
+    )
+
+    roi = report.churn_roi
+    print("\n[이탈률 감소 ROI]")
+    print(f"  ARR 개선 12M: +{roi.arr_delta / 1e6:.1f}M  LTV/고객: +{roi.ltv_delta_per_customer:,.0f}원")
+    print("\n\u2705 retention-economics 완료\n")
+
+
+def cmd_scenario_planning(_: argparse.Namespace) -> None:
+    """Bear/Base/Bull ARR 시나리오 몬테카를로 및 토네이도 민감도 분석."""
+    print("\n" + "=" * 68)
+    print(" \U0001f4ca Scenario Planning: Bear/Base/Bull ARR & 토네이도 민감도")
+    print("=" * 68 + "\n")
+
+    engine = ScenarioPlanningEngine()
+    report = engine.full_report(
+        starting_arr=2_400_000_000,
+        starting_headcount=25,
+        starting_cash=15_000_000_000,
+    )
+
+    print("[시나리오별 ARR 전망]")
+    proj_rows = []
+    for proj in report.scenarios:
+        proj_rows.append(
+            [
+                proj.scenario.name,
+                f"{proj.year1_arr / 1e8:.1f}억",
+                f"{proj.year2_arr / 1e8:.1f}억",
+                f"{proj.year3_arr / 1e8:.1f}억",
+                f"{proj.year3_arr_cagr:.1%}",
+                f"{proj.months_to_default if proj.months_to_default else '∞'}개월",
+            ]
+        )
+    print(
+        tabulate(
+            proj_rows, headers=["시나리오", "Y1 ARR", "Y2 ARR", "Y3 ARR", "3Y CAGR", "런웨이"], tablefmt="rounded_grid"
+        )
+    )
+
+    print("\n[토네이도 민감도 Top-5]")
+    tor_rows = [
+        [t.driver_name, f"{t.downside_pct:+.1f}%", f"{t.upside_pct:+.1f}%", f"{t.impact_range_pct:.1f}%p"]
+        for t in report.tornado_sensitivities[:5]
+    ]
+    print(tabulate(tor_rows, headers=["드라이버", "하락 영향", "상승 영향", "영향 범위"], tablefmt="rounded_grid"))
+    print("\n\u2705 scenario-planning 완료\n")
 
 
 def main() -> None:
@@ -1696,7 +2409,9 @@ def main() -> None:
     p_query.set_defaults(func=cmd_query)
 
     # 9. Survival Analysis (Lifelines)
-    p_surv = subparsers.add_parser("survival", help="Run Kaplan-Meier retention curves & Cox Proportional Hazards regression")
+    p_surv = subparsers.add_parser(
+        "survival", help="Run Kaplan-Meier retention curves & Cox Proportional Hazards regression"
+    )
     p_surv.set_defaults(func=cmd_survival)
 
     # 10. Gradient Boosting Benchmark (LightGBM & XGBoost)
@@ -1714,7 +2429,9 @@ def main() -> None:
     p_bayes.set_defaults(func=cmd_bayes)
 
     # 13. Numba Monte Carlo Financial Acceleration
-    p_mc = subparsers.add_parser("monte-carlo", help="Run Numba JIT 100k Monte Carlo revenue risk simulation (VaR / CVaR)")
+    p_mc = subparsers.add_parser(
+        "monte-carlo", help="Run Numba JIT 100k Monte Carlo revenue risk simulation (VaR / CVaR)"
+    )
     p_mc.add_argument("--sims", "-s", type=int, default=100000, help="Simulation paths (default: 100,000)")
     p_mc.add_argument("--mrr", "-m", type=float, default=20000000.0, help="Current baseline MRR in KRW")
     p_mc.set_defaults(func=cmd_monte_carlo)
@@ -1740,11 +2457,15 @@ def main() -> None:
     p_drift.set_defaults(func=cmd_drift)
 
     # 19. Customer Behavioral Clustering (K-Means & GMM)
-    p_clust = subparsers.add_parser("cluster", help="Run automated K-Means with Silhouette optimization and GMM clustering")
+    p_clust = subparsers.add_parser(
+        "cluster", help="Run automated K-Means with Silhouette optimization and GMM clustering"
+    )
     p_clust.set_defaults(func=cmd_cluster)
 
     # 20. DuckDB Semantic Metrics Layer & Partitioned Lake
-    p_sem = subparsers.add_parser("semantic", help="Run DuckDB semantic metrics layer (MRR, unit economics, partitioning)")
+    p_sem = subparsers.add_parser(
+        "semantic", help="Run DuckDB semantic metrics layer (MRR, unit economics, partitioning)"
+    )
     p_sem.set_defaults(func=cmd_semantic)
 
     # 21. End-to-End Batch Pipeline Orchestrator
@@ -1779,7 +2500,9 @@ def main() -> None:
     p_fs.set_defaults(func=cmd_feature_store)
 
     # 27. Synthetic Control Method & Interrupted Time Series
-    p_sc = subparsers.add_parser("synth-control", help="Run Synthetic Control Method (SCM) & Interrupted Time Series (ITSA)")
+    p_sc = subparsers.add_parser(
+        "synth-control", help="Run Synthetic Control Method (SCM) & Interrupted Time Series (ITSA)"
+    )
     p_sc.set_defaults(func=cmd_synth_control)
 
     # 28. Executive Analytics Intelligence Brief
@@ -1794,7 +2517,9 @@ def main() -> None:
 
     # 30. High-Volume Telemetry Generator
     p_gen = subparsers.add_parser("generate-events", help="Generate high-volume telemetry & clickstream Parquet events")
-    p_gen.add_argument("--count", "-c", type=int, default=50000, help="Number of event rows to generate (default: 50,000)")
+    p_gen.add_argument(
+        "--count", "-c", type=int, default=50000, help="Number of event rows to generate (default: 50,000)"
+    )
     p_gen.set_defaults(func=cmd_generate_events)
 
     # 31. Instrumental Variables & 2SLS Causal Regression
@@ -1818,28 +2543,82 @@ def main() -> None:
     p_cclv.set_defaults(func=cmd_cohort_clv)
 
     # 36. Bayesian Structural Time Series & Causal Impact
-    p_bsts = subparsers.add_parser("bsts", help="Run BSTS counterfactual causal impact estimation with control covariates")
+    p_bsts = subparsers.add_parser(
+        "bsts", help="Run BSTS counterfactual causal impact estimation with control covariates"
+    )
     p_bsts.set_defaults(func=cmd_bsts)
 
     # 37. Doubly Robust AIPW & Inverse Probability Weighting
-    p_dr = subparsers.add_parser("doubly-robust", help="Run Doubly Robust (AIPW) causal effect estimation and debiasing")
+    p_dr = subparsers.add_parser(
+        "doubly-robust", help="Run Doubly Robust (AIPW) causal effect estimation and debiasing"
+    )
     p_dr.set_defaults(func=cmd_doubly_robust)
 
     # 38. Causal Sensitivity Analysis & Rosenbaum Bounds
-    p_sens = subparsers.add_parser("sensitivity", help="Run Rosenbaum Bounds (Gamma) and Cinelli-Hazlett (OVB) sensitivity")
+    p_sens = subparsers.add_parser(
+        "sensitivity", help="Run Rosenbaum Bounds (Gamma) and Cinelli-Hazlett (OVB) sensitivity"
+    )
     p_sens.set_defaults(func=cmd_sensitivity)
 
     # 39. B2B SaaS Customer Health Scoring & Churn Early Warning
-    p_churn_alert = subparsers.add_parser("churn-alert", help="Run B2B SaaS multi-factor health scoring & churn triage with prescriptive playbooks")
+    p_churn_alert = subparsers.add_parser(
+        "churn-alert", help="Run B2B SaaS multi-factor health scoring & churn triage with prescriptive playbooks"
+    )
     p_churn_alert.set_defaults(func=cmd_churn_alert)
 
     # 40. Multivariate Anomaly Triage (Isolation Forest + LOF + Mahalanobis consensus)
-    p_anom = subparsers.add_parser("anomaly-triage", help="Run consensus multivariate anomaly detection on billing/revenue streams")
+    p_anom = subparsers.add_parser(
+        "anomaly-triage", help="Run consensus multivariate anomaly detection on billing/revenue streams"
+    )
     p_anom.set_defaults(func=cmd_anomaly_triage)
 
     # 41. Bayesian A/B Testing (Beta-Binomial + ROPE + EOL + K-arm Thompson)
-    p_bab = subparsers.add_parser("bayesian-ab", help="Run Bayesian Beta-Binomial A/B test with ROPE, EOL, and multi-arm Thompson allocation")
+    p_bab = subparsers.add_parser(
+        "bayesian-ab", help="Run Bayesian Beta-Binomial A/B test with ROPE, EOL, and multi-arm Thompson allocation"
+    )
     p_bab.set_defaults(func=cmd_bayesian_ab)
+
+    # 42. Market Sizing: TAM / SAM / SOM + HHI + Rogers Diffusion
+    p_mkt = subparsers.add_parser(
+        "market-sizing", help="Quantify TAM/SAM/SOM, competitive HHI, and Rogers diffusion penetration curve"
+    )
+    p_mkt.set_defaults(func=cmd_market_sizing)
+
+    # 43. Price Elasticity & Demand Shock Simulation
+    p_pe = subparsers.add_parser(
+        "price-elasticity", help="Estimate log-log price elasticity and simulate demand shock / revenue optimization"
+    )
+    p_pe.set_defaults(func=cmd_price_elasticity)
+
+    # 44. SaaS Funnel Conversion Analytics
+    p_funnel = subparsers.add_parser(
+        "funnel", help="Analyze step-by-step SaaS acquisition funnel conversion with significance testing"
+    )
+    p_funnel.set_defaults(func=cmd_funnel)
+
+    # 45. Product Analytics: DAU/MAU Stickiness, Feature S-Curve, Power Users
+    p_product = subparsers.add_parser(
+        "product", help="Compute DAU/MAU stickiness, feature adoption S-curves, and Product Health Score"
+    )
+    p_product.set_defaults(func=cmd_product)
+
+    # 46. Network Effects & Viral Growth (K-Factor, Bass Diffusion, Metcalfe)
+    p_net = subparsers.add_parser(
+        "network-effects", help="Estimate K-factor, Bass diffusion, and Metcalfe network value"
+    )
+    p_net.set_defaults(func=cmd_network_effects)
+
+    # 47. Retention Economics: GRR/NRR, MRR Waterfall, Churn ROI
+    p_ret = subparsers.add_parser(
+        "retention-economics", help="Decompose GRR/NRR cohorts, MRR waterfall, and churn reduction ROI"
+    )
+    p_ret.set_defaults(func=cmd_retention_economics)
+
+    # 48. Scenario Planning: Bear/Base/Bull Monte Carlo + Tornado Sensitivity
+    p_scen = subparsers.add_parser(
+        "scenario-planning", help="Run Bear/Base/Bull Monte Carlo ARR scenarios with tornado sensitivity"
+    )
+    p_scen.set_defaults(func=cmd_scenario_planning)
 
     args = parser.parse_args()
     if not args.command:
@@ -1851,6 +2630,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-

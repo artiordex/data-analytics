@@ -1,7 +1,5 @@
 """Unit tests for B2B SaaS Customer Health Scoring & Churn Early Warning Engine."""
 
-import pytest
-import pandas as pd
 from data_analytics.churn_alert import (
     ChurnEarlyWarningEngine,
     HealthTier,

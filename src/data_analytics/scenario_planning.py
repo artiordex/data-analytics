@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: scenario_planning.py
+# 경로: src/data_analytics/scenario_planning.py
+# 목적: 스타트업 시나리오 플래닝 및 재무 시뮬레이션을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Startup Scenario Planning & Financial Simulation Engine.
 
 Strategic financial modeling with:
@@ -12,7 +21,6 @@ Strategic financial modeling with:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -20,38 +28,38 @@ import pandas as pd
 
 @dataclass
 class ScenarioAssumptions:
-    """Input assumptions for a single financial scenario."""
+    """시나리오별 성장률, 이탈률, CAC 등 입력 가정을 정의함."""
 
-    name: str       # "Bear", "Base", "Bull"
-    annual_arr_growth_rate: float   # e.g. 0.80 for 80% YoY growth
-    monthly_churn_rate: float       # e.g. 0.02 for 2%
-    gross_margin_pct: float         # e.g. 0.78 for 78%
-    cac: float                      # avg CAC in KRW
-    nrr: float                      # net revenue retention (e.g. 1.10)
-    headcount_growth_pct: float     # annual HC growth rate
+    name: str  # "Bear", "Base", "Bull"
+    annual_arr_growth_rate: float  # e.g. 0.80 for 80% YoY growth
+    monthly_churn_rate: float  # e.g. 0.02 for 2%
+    gross_margin_pct: float  # e.g. 0.78 for 78%
+    cac: float  # avg CAC in KRW
+    nrr: float  # net revenue retention (e.g. 1.10)
+    headcount_growth_pct: float  # annual HC growth rate
     opex_per_employee_annual: float  # annual opex per employee
 
 
 @dataclass
 class ScenarioProjection:
-    """Projected financial metrics for a scenario over N periods."""
+    """기간 경과에 따른 ARR, 현금 잔고, 런웨이 재무 전망치를 저장함."""
 
     scenario: ScenarioAssumptions
     # Monthly time series
-    monthly_df: pd.DataFrame   # period, arr, mrr, gross_profit, opex, ebitda, runway_months
+    monthly_df: pd.DataFrame  # period, arr, mrr, gross_profit, opex, ebitda, runway_months
     year1_arr: float
     year2_arr: float
     year3_arr: float
     year3_arr_cagr: float
     ebitda_margin_y3: float
-    months_to_default: Optional[int]   # None if infinite runway
+    months_to_default: int | None  # None if infinite runway
     ltv_cac_ratio: float
     magic_number: float
 
 
 @dataclass
 class TornadoSensitivity:
-    """Sensitivity of ARR to ±10% change in each driver."""
+    """주요 비즈니스 동인의 ±10% 변동에 따른 ARR 민감도 순위를 저장함."""
 
     driver_name: str
     base_arr: float
@@ -64,18 +72,18 @@ class TornadoSensitivity:
 
 @dataclass
 class ScenarioPlanningReport:
-    """Complete scenario planning and sensitivity analysis report."""
+    """시나리오별 재무 전망, 토네이도 민감도 및 몬테카를로 불확실성 리포트를 저장함."""
 
     base_arr: float  # Starting ARR
-    scenarios: List[ScenarioProjection]
+    scenarios: list[ScenarioProjection]
     monte_carlo_df: pd.DataFrame  # n_sims x {year1, year2, year3, scenario}
-    tornado_sensitivities: List[TornadoSensitivity]
+    tornado_sensitivities: list[TornadoSensitivity]
     s_and_op_table: pd.DataFrame
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 class ScenarioPlanningEngine:
-    """Startup scenario planning and financial simulation engine."""
+    """결정론적 시나리오 플래닝 및 확률론적 시뮬레이션을 통해 미래 재무 궤적을 평가함."""
 
     def project_scenario(
         self,
@@ -95,7 +103,7 @@ class ScenarioPlanningEngine:
             n_months: Projection horizon (months).
         """
         monthly_growth = (1 + scenario.annual_arr_growth_rate) ** (1 / 12) - 1
-        monthly_nrr_gain = (scenario.nrr ** (1 / 12) - 1)
+        monthly_nrr_gain = scenario.nrr ** (1 / 12) - 1
 
         rows = []
         arr = starting_arr
@@ -123,22 +131,36 @@ class ScenarioPlanningEngine:
             cash += ebitda
             runway_months = cash / max(abs(min(ebitda, 0.0)) + 1.0, 1.0) if ebitda < 0 else 999.0
 
-            rows.append({
-                "period": t,
-                "arr": round(arr, 0),
-                "mrr": round(mrr, 0),
-                "gross_profit": round(gross_profit, 0),
-                "opex": round(opex, 0),
-                "ebitda": round(ebitda, 0),
-                "headcount": round(hc, 1),
-                "cash": round(cash, 0),
-                "runway_months": round(min(runway_months, 999.0), 1),
-            })
+            rows.append(
+                {
+                    "period": t,
+                    "arr": round(arr, 0),
+                    "mrr": round(mrr, 0),
+                    "gross_profit": round(gross_profit, 0),
+                    "opex": round(opex, 0),
+                    "ebitda": round(ebitda, 0),
+                    "headcount": round(hc, 1),
+                    "cash": round(cash, 0),
+                    "runway_months": round(min(runway_months, 999.0), 1),
+                }
+            )
 
         monthly_df = pd.DataFrame(rows)
-        y1 = float(monthly_df[monthly_df["period"] == 12]["arr"].values[0]) if 12 <= n_months else float(monthly_df["arr"].iloc[-1])
-        y2 = float(monthly_df[monthly_df["period"] == 24]["arr"].values[0]) if 24 <= n_months else float(monthly_df["arr"].iloc[-1])
-        y3 = float(monthly_df[monthly_df["period"] == 36]["arr"].values[0]) if 36 <= n_months else float(monthly_df["arr"].iloc[-1])
+        y1 = (
+            float(monthly_df[monthly_df["period"] == 12]["arr"].values[0])
+            if 12 <= n_months
+            else float(monthly_df["arr"].iloc[-1])
+        )
+        y2 = (
+            float(monthly_df[monthly_df["period"] == 24]["arr"].values[0])
+            if 24 <= n_months
+            else float(monthly_df["arr"].iloc[-1])
+        )
+        y3 = (
+            float(monthly_df[monthly_df["period"] == 36]["arr"].values[0])
+            if 36 <= n_months
+            else float(monthly_df["arr"].iloc[-1])
+        )
 
         cagr = (y3 / max(starting_arr, 1.0)) ** (1.0 / 3.0) - 1.0
         ebitda_y3 = float(monthly_df[monthly_df["period"] == min(36, n_months)]["ebitda"].values[0])
@@ -199,13 +221,15 @@ class ScenarioPlanningEngine:
                     y2_arrs.append(arr)
             y3_arrs.append(arr)
 
-        df = pd.DataFrame({
-            "year1_arr": np.round(y1_arrs, 0),
-            "year2_arr": np.round(y2_arrs, 0),
-            "year3_arr": np.round(y3_arrs, 0),
-            "growth_assumption": np.round(growth_samples * 100, 1),
-            "churn_assumption": np.round(churn_samples * 100, 2),
-        })
+        df = pd.DataFrame(
+            {
+                "year1_arr": np.round(y1_arrs, 0),
+                "year2_arr": np.round(y2_arrs, 0),
+                "year3_arr": np.round(y3_arrs, 0),
+                "growth_assumption": np.round(growth_samples * 100, 1),
+                "churn_assumption": np.round(churn_samples * 100, 2),
+            }
+        )
 
         # Label percentile scenarios
         y3 = df["year3_arr"]
@@ -218,10 +242,10 @@ class ScenarioPlanningEngine:
     def compute_tornado_sensitivity(
         self,
         base_arr: float,
-        base_assumptions: Dict[str, float],
-        driver_order: Optional[List[str]] = None,
+        base_assumptions: dict[str, float],
+        driver_order: list[str] | None = None,
         delta_pct: float = 0.10,
-    ) -> List[TornadoSensitivity]:
+    ) -> list[TornadoSensitivity]:
         """Compute ARR sensitivity to ±delta_pct change in each driver.
 
         Simplified: ARR proxy = base_arr * (1 + growth_rate)^3 / (1 + churn_rate*3) * nrr
@@ -244,33 +268,39 @@ class ScenarioPlanningEngine:
             "CAC Efficiency": (cac_efficiency, "cac_efficiency", 1.0, -1.0),
         }
 
-        results: List[TornadoSensitivity] = []
+        results: list[TornadoSensitivity] = []
         for driver_label, (base_v, key, up_dir, dn_dir) in drivers.items():
             up_params = {k: v for k, v in base_assumptions.items()}
             dn_params = {k: v for k, v in base_assumptions.items()}
             up_params[key] = base_v * (1 + delta_pct * up_dir)
             dn_params[key] = base_v * (1 + delta_pct * dn_dir)
             up_arr = arr_proxy(
-                up_params.get("growth_rate", g), up_params.get("churn_rate", c),
-                up_params.get("nrr", nrr), up_params.get("gross_margin", gm),
-                up_params.get("cac_efficiency", cac_efficiency)
+                up_params.get("growth_rate", g),
+                up_params.get("churn_rate", c),
+                up_params.get("nrr", nrr),
+                up_params.get("gross_margin", gm),
+                up_params.get("cac_efficiency", cac_efficiency),
             )
             dn_arr = arr_proxy(
-                dn_params.get("growth_rate", g), dn_params.get("churn_rate", c),
-                dn_params.get("nrr", nrr), dn_params.get("gross_margin", gm),
-                dn_params.get("cac_efficiency", cac_efficiency)
+                dn_params.get("growth_rate", g),
+                dn_params.get("churn_rate", c),
+                dn_params.get("nrr", nrr),
+                dn_params.get("gross_margin", gm),
+                dn_params.get("cac_efficiency", cac_efficiency),
             )
             up_pct = (up_arr - base_val) / base_val * 100
             dn_pct = (dn_arr - base_val) / base_val * 100
-            results.append(TornadoSensitivity(
-                driver_name=driver_label,
-                base_arr=round(base_val, 0),
-                upside_arr=round(up_arr, 0),
-                downside_arr=round(dn_arr, 0),
-                upside_pct=round(up_pct, 2),
-                downside_pct=round(dn_pct, 2),
-                impact_range_pct=round(up_pct - dn_pct, 2),
-            ))
+            results.append(
+                TornadoSensitivity(
+                    driver_name=driver_label,
+                    base_arr=round(base_val, 0),
+                    upside_arr=round(up_arr, 0),
+                    downside_arr=round(dn_arr, 0),
+                    upside_pct=round(up_pct, 2),
+                    downside_pct=round(dn_pct, 2),
+                    impact_range_pct=round(up_pct - dn_pct, 2),
+                )
+            )
 
         return sorted(results, key=lambda r: r.impact_range_pct, reverse=True)
 
@@ -282,18 +312,33 @@ class ScenarioPlanningEngine:
     ) -> ScenarioPlanningReport:
         """Run complete scenario planning report with Bear/Base/Bull."""
         bear_asm = ScenarioAssumptions(
-            name="Bear", annual_arr_growth_rate=0.30, monthly_churn_rate=0.04,
-            gross_margin_pct=0.70, cac=3_000_000, nrr=0.95, headcount_growth_pct=0.10,
+            name="Bear",
+            annual_arr_growth_rate=0.30,
+            monthly_churn_rate=0.04,
+            gross_margin_pct=0.70,
+            cac=3_000_000,
+            nrr=0.95,
+            headcount_growth_pct=0.10,
             opex_per_employee_annual=80_000_000,
         )
         base_asm = ScenarioAssumptions(
-            name="Base", annual_arr_growth_rate=0.80, monthly_churn_rate=0.02,
-            gross_margin_pct=0.78, cac=2_000_000, nrr=1.10, headcount_growth_pct=0.25,
+            name="Base",
+            annual_arr_growth_rate=0.80,
+            monthly_churn_rate=0.02,
+            gross_margin_pct=0.78,
+            cac=2_000_000,
+            nrr=1.10,
+            headcount_growth_pct=0.25,
             opex_per_employee_annual=80_000_000,
         )
         bull_asm = ScenarioAssumptions(
-            name="Bull", annual_arr_growth_rate=1.50, monthly_churn_rate=0.01,
-            gross_margin_pct=0.82, cac=1_500_000, nrr=1.20, headcount_growth_pct=0.40,
+            name="Bull",
+            annual_arr_growth_rate=1.50,
+            monthly_churn_rate=0.01,
+            gross_margin_pct=0.82,
+            cac=1_500_000,
+            nrr=1.20,
+            headcount_growth_pct=0.40,
             opex_per_employee_annual=80_000_000,
         )
 
@@ -306,22 +351,30 @@ class ScenarioPlanningEngine:
         mc_df = self.run_monte_carlo(starting_arr, 0.80, 0.02, n_sims=5000)
 
         # Tornado
-        base_assumptions = {"growth_rate": 0.80, "churn_rate": 0.02, "nrr": 1.10, "gross_margin": 0.78, "cac_efficiency": 0.50}
+        base_assumptions = {
+            "growth_rate": 0.80,
+            "churn_rate": 0.02,
+            "nrr": 1.10,
+            "gross_margin": 0.78,
+            "cac_efficiency": 0.50,
+        }
         tornado = self.compute_tornado_sensitivity(starting_arr, base_assumptions)
 
         # S&OP Table
         sop_rows = []
         for proj in projections:
-            sop_rows.append({
-                "시나리오": proj.scenario.name,
-                "Y1 ARR": f"₩{proj.year1_arr:,.0f}",
-                "Y2 ARR": f"₩{proj.year2_arr:,.0f}",
-                "Y3 ARR": f"₩{proj.year3_arr:,.0f}",
-                "3Y CAGR": f"{proj.year3_arr_cagr:.1f}%",
-                "Y3 EBITDA Margin": f"{proj.ebitda_margin_y3:.1f}%",
-                "LTV/CAC": f"{proj.ltv_cac_ratio:.1f}x",
-                "런웨이 고갈 월": f"M{proj.months_to_default}" if proj.months_to_default else "No Default",
-            })
+            sop_rows.append(
+                {
+                    "시나리오": proj.scenario.name,
+                    "Y1 ARR": f"₩{proj.year1_arr:,.0f}",
+                    "Y2 ARR": f"₩{proj.year2_arr:,.0f}",
+                    "Y3 ARR": f"₩{proj.year3_arr:,.0f}",
+                    "3Y CAGR": f"{proj.year3_arr_cagr:.1f}%",
+                    "Y3 EBITDA Margin": f"{proj.ebitda_margin_y3:.1f}%",
+                    "LTV/CAC": f"{proj.ltv_cac_ratio:.1f}x",
+                    "런웨이 고갈 월": f"M{proj.months_to_default}" if proj.months_to_default else "No Default",
+                }
+            )
         sop_table = pd.DataFrame(sop_rows)
 
         # Insights
@@ -333,8 +386,10 @@ class ScenarioPlanningEngine:
         insights = [
             f"Base 시나리오 3년 ARR CAGR: {projections[1].year3_arr_cagr:.1f}% → Y3 ARR ₩{projections[1].year3_arr:,.0f}.",
             f"Monte Carlo 5,000회 시뮬레이션: P25=₩{mc_p25:,.0f} / P50=₩{mc_median:,.0f} / P75=₩{mc_p75:,.0f}.",
-            f"최대 ARR 영향 드라이버: '{top_driver.driver_name}' (±10% 변동 시 ARR 범위: {top_driver.impact_range_pct:.1f}%p)." if top_driver else "",
-            f"Bear 시나리오 런웨이: {'M{}'.format(projections[0].months_to_default) if projections[0].months_to_default else '∞ (흑자)'}.",
+            f"최대 ARR 영향 드라이버: '{top_driver.driver_name}' (±10% 변동 시 ARR 범위: {top_driver.impact_range_pct:.1f}%p)."
+            if top_driver
+            else "",
+            f"Bear 시나리오 런웨이: {f'M{projections[0].months_to_default}' if projections[0].months_to_default else '∞ (흑자)'}.",
             f"Bull 시나리오 LTV/CAC: {projections[2].ltv_cac_ratio:.1f}x (기준치 3x 이상 = Excellent).",
         ]
         insights = [i for i in insights if i]

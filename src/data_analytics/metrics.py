@@ -1,18 +1,25 @@
+# =============================================================================
+# 파일명: metrics.py
+# 경로: src/data_analytics/metrics.py
+# 목적: 스타트업 핵심 KPI 지표 및 비즈니스 인텔리전스를 산출함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Startup Business Intelligence & KPI Metrics Engine."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
 
-import numpy as np
 import pandas as pd
 
 logger = logging.getLogger("data_analytics.metrics")
 
 
 class MetricsCalculator:
-    """Calculates SaaS and startup business health metrics."""
+    """MRR, Churn Rate, LTV, CAC 등 스타트업 핵심 재무 및 성장 KPI를 계산함."""
 
     @staticmethod
     def calculate_mrr(
@@ -27,11 +34,15 @@ class MetricsCalculator:
         temp[date_col] = pd.to_datetime(temp[date_col])
         temp["period"] = temp[date_col].dt.to_period("M").dt.to_timestamp()
 
-        grouped = temp.groupby("period").agg(
-            mrr=(amount_col, "sum"),
-            paying_users=(user_col, "nunique"),
-            total_transactions=(amount_col, "count"),
-        ).reset_index()
+        grouped = (
+            temp.groupby("period")
+            .agg(
+                mrr=(amount_col, "sum"),
+                paying_users=(user_col, "nunique"),
+                total_transactions=(amount_col, "count"),
+            )
+            .reset_index()
+        )
 
         grouped["arpu"] = (grouped["mrr"] / grouped["paying_users"]).round(2)
         grouped["mrr_growth_pct"] = grouped["mrr"].pct_change() * 100.0
@@ -60,9 +71,8 @@ class MetricsCalculator:
 
         merged = pd.merge(temp, cohorts, on=user_col)
         # Calculate month offset (period difference)
-        merged["cohort_index"] = (
-            (merged["activity_period"].dt.year - merged["cohort"].dt.year) * 12
-            + (merged["activity_period"].dt.month - merged["cohort"].dt.month)
+        merged["cohort_index"] = (merged["activity_period"].dt.year - merged["cohort"].dt.year) * 12 + (
+            merged["activity_period"].dt.month - merged["cohort"].dt.month
         )
 
         cohort_data = merged.groupby(["cohort", "cohort_index"])[user_col].nunique().reset_index()

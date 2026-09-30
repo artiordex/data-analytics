@@ -3,7 +3,7 @@ name = "data-analytics"
 version = "0.1.0"
 description = "Startup Business Analytics, KPI Metrics, and Automated Reporting Platform"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [
     { name = "Shiwoo Min", email = "artiordex@gmail.com" }
 ]
@@ -40,7 +40,20 @@ data-analytics = "data_analytics.cli:main"
 dev = [
     "pytest>=8.0.0",
     "ipykernel>=6.29.0",
+    "mypy>=1.13.0",
+    "ruff>=0.8.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ipykernel>=6.29.0",
+    "mypy>=1.13.0",
+    "ruff>=0.8.0",
+]
+
+[tool.uv]
+default-groups = ["dev"]
 
 [build-system]
 requires = ["hatchling"]
@@ -49,3 +62,56 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "tests"]
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "UP",
+]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["data_analytics"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = ["src"]
+files = ["src"]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disable_error_code = [
+    "arg-type",
+    "union-attr",
+    "operator",
+    "call-overload",
+    "var-annotated",
+    "assignment",
+    "unused-ignore",
+]
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = [".venv"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+reportCallIssue = "none"
+reportArgumentType = "none"
+reportOperatorIssue = "none"
+reportAttributeAccessIssue = "none"
+reportIndexIssue = "none"
+reportOptionalOperand = "none"
+reportOptionalSubscript = "none"
+reportOptionalMemberAccess = "none"
+reportGeneralTypeIssues = "none"

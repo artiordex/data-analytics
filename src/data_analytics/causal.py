@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: causal.py
+# 경로: src/data_analytics/causal.py
+# 목적: 이중차분법(DiD) 및 성향점수매칭(PSM) 기반 인과추론 분석을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Causal Inference & Quasi-Experimental Evaluation Engine.
 
 Implements Difference-in-Differences (DiD) and Propensity Score Matching (PSM)
@@ -8,7 +17,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -21,11 +29,12 @@ logger = logging.getLogger("data_analytics.causal")
 
 @dataclass
 class DiDResult:
+    """이중차분법(Difference-in-Differences) 추정치 및 회귀 분석 통계량을 저장함."""
     treatment_effect_estimate: float  # beta_3 (DiD estimator)
     standard_error: float
     t_stat: float
     p_value: float
-    ci_95: Tuple[float, float]
+    ci_95: tuple[float, float]
     mean_treatment_pre: float
     mean_treatment_post: float
     mean_control_pre: float
@@ -37,6 +46,7 @@ class DiDResult:
 
 @dataclass
 class PSMResult:
+    """성향점수 매칭(PSM) 분석 및 공변량 균형도(SMD) 검증 결과를 저장함."""
     att: float  # Average Treatment Effect on the Treated
     p_value: float
     n_treated_matched: int
@@ -49,7 +59,7 @@ class PSMResult:
 
 
 class CausalInferenceEngine:
-    """Scientific quasi-experimental and counterfactual evaluation toolkit."""
+    """관측 데이터 기반 이중차분법 및 성향점수 매칭으로 처치 효과(ATT)를 편향 없이 추정함."""
 
     @classmethod
     def difference_in_differences(
@@ -58,7 +68,7 @@ class CausalInferenceEngine:
         outcome_col: str,
         treatment_col: str,
         post_col: str,
-        covariate_cols: Optional[List[str]] = None,
+        covariate_cols: list[str] | None = None,
     ) -> DiDResult:
         """Estimates Average Treatment Effect via Difference-in-Differences OLS regression.
 
@@ -69,9 +79,9 @@ class CausalInferenceEngine:
         data["did_interaction"] = data[treatment_col] * data[post_col]
 
         # Calculate sample means
-        y = data[outcome_col].values
-        t_arr = data[treatment_col].values
-        p_arr = data[post_col].values
+        y = data[outcome_col].to_numpy(dtype=float)
+        t_arr = data[treatment_col].to_numpy(dtype=float)
+        p_arr = data[post_col].to_numpy(dtype=float)
 
         treat_pre = float(np.mean(y[(t_arr == 1) & (p_arr == 0)]))
         treat_post = float(np.mean(y[(t_arr == 1) & (p_arr == 1)]))
@@ -91,13 +101,13 @@ class CausalInferenceEngine:
         X.insert(0, "intercept", 1.0)
 
         # OLS Normal Equation: (X'X)^-1 X'y
-        X_mat = X.values
+        X_mat = X.to_numpy(dtype=float)
         try:
             beta = np.linalg.pinv(X_mat.T @ X_mat) @ (X_mat.T @ y)
             residuals = y - X_mat @ beta
             n, k = X_mat.shape
             dof = max(n - k, 1)
-            sigma2 = np.sum(residuals ** 2) / dof
+            sigma2 = np.sum(residuals**2) / dof
             cov_matrix = sigma2 * np.linalg.pinv(X_mat.T @ X_mat)
             # did_interaction is at column index 1
             se_b3 = float(np.sqrt(cov_matrix[1, 1]))
@@ -141,8 +151,8 @@ class CausalInferenceEngine:
         df: pd.DataFrame,
         outcome_col: str,
         treatment_col: str,
-        feature_cols: List[str],
-        caliper: Optional[float] = 0.05,
+        feature_cols: list[str],
+        caliper: float | None = 0.05,
     ) -> PSMResult:
         """Estimates Average Treatment Effect on Treated (ATT) using 1:1 Nearest-Neighbor Propensity Score Matching."""
         clean_df = df.dropna(subset=[outcome_col, treatment_col] + feature_cols).copy()
@@ -183,37 +193,39 @@ class CausalInferenceEngine:
         matched_c = control.iloc[matched_control_indices].reset_index(drop=True)
 
         # 3. Calculate ATT
-        diffs = matched_t[outcome_col].values - matched_c[outcome_col].values
+        diffs = np.asarray(matched_t[outcome_col], dtype=float) - np.asarray(matched_c[outcome_col], dtype=float)
         att = float(np.mean(diffs))
         ttest_res = stats.ttest_1samp(diffs, popmean=0.0)
-        p_val = float(ttest_res.pvalue)
+        p_val = float(np.asarray(getattr(ttest_res, "pvalue", ttest_res[1])).item())
 
         # 4. Check Covariate Balance (Standardized Mean Difference: SMD)
         balance_records = []
         is_balanced = True
 
         for col in feature_cols:
-            t_orig = treated[col].values
-            c_orig = control[col].values
+            t_orig = np.asarray(treated[col], dtype=float)
+            c_orig = np.asarray(control[col], dtype=float)
             smd_pre = (np.mean(t_orig) - np.mean(c_orig)) / np.sqrt((np.var(t_orig) + np.var(c_orig)) / 2.0 + 1e-8)
 
-            t_match = matched_t[col].values
-            c_match = matched_c[col].values
+            t_match = np.asarray(matched_t[col], dtype=float)
+            c_match = np.asarray(matched_c[col], dtype=float)
             smd_post = (np.mean(t_match) - np.mean(c_match)) / np.sqrt((np.var(t_match) + np.var(c_match)) / 2.0 + 1e-8)
 
             if abs(smd_post) > 0.10:
                 is_balanced = False
 
-            balance_records.append({
-                "feature": col,
-                "smd_pre_matching": round(float(smd_pre), 4),
-                "smd_post_matching": round(float(smd_post), 4),
-                "balanced": abs(smd_post) <= 0.10,
-            })
+            balance_records.append(
+                {
+                    "feature": col,
+                    "smd_pre_matching": round(float(smd_pre), 4),
+                    "smd_post_matching": round(float(smd_post), 4),
+                    "balanced": abs(smd_post) <= 0.10,
+                }
+            )
 
         balance_df = pd.DataFrame(balance_records)
-        t_mean = float(np.mean(matched_t[outcome_col]))
-        c_mean = float(np.mean(matched_c[outcome_col]))
+        t_mean = float(np.mean(np.asarray(matched_t[outcome_col], dtype=float)))
+        c_mean = float(np.mean(np.asarray(matched_c[outcome_col], dtype=float)))
 
         summary = (
             f"성향점수 매칭(PSM) ATT는 {att:+,.2f}로 추정되었습니다 "

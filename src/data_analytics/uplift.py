@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: uplift.py
+# 경로: src/data_analytics/uplift.py
+# 목적: 메타러너(S/T/X-Learner) 기반 이질적 처치 효과(HTE) 및 업리프트를 모델링함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Heterogeneous Treatment Effect (HTE) & Uplift Modeling Engine.
 
 Implements S-Learner, T-Learner, and X-Learner meta-learners (Künzel et al. 2019)
@@ -10,12 +19,12 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Literal
 
 import numpy as np
 import pandas as pd
-from lightgbm import LGBMClassifier, LGBMRegressor
-from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
+from lightgbm import LGBMRegressor
+from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 
 logger = logging.getLogger("data_analytics.uplift")
@@ -23,6 +32,7 @@ logger = logging.getLogger("data_analytics.uplift")
 
 @dataclass
 class UpliftDecileSummary:
+    """예측된 업리프트 분위수별 전환율 및 처치군/대조군 인원 요약을 저장함."""
     decile: int
     n_treated: int
     n_control: int
@@ -34,24 +44,25 @@ class UpliftDecileSummary:
 
 @dataclass
 class UpliftEvaluationResult:
+    """Qini 곡선 면적(AUUC) 및 Qini 스코어 등 업리프트 모델 평가 결과를 저장함."""
     meta_learner: str
     sample_size: int
     overall_ate: float
     qini_score: float
     auuc: float
-    decile_table: List[UpliftDecileSummary]
-    segment_counts: Dict[str, int]
+    decile_table: list[UpliftDecileSummary]
+    segment_counts: dict[str, int]
     top_decile_lift: float
 
 
 class UpliftEngine:
-    """Production Uplift Modeling & CATE Meta-Learners."""
+    """S-Learner, T-Learner, X-Learner 메타러너 기법으로 개별 사용자별 조건부 평균 처치 효과(CATE)를 추정함."""
 
     @classmethod
     def fit_s_learner(
         cls,
         df: pd.DataFrame,
-        feature_cols: List[str],
+        feature_cols: list[str],
         treatment_col: str,
         outcome_col: str,
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
@@ -87,7 +98,7 @@ class UpliftEngine:
     def fit_t_learner(
         cls,
         df: pd.DataFrame,
-        feature_cols: List[str],
+        feature_cols: list[str],
         treatment_col: str,
         outcome_col: str,
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
@@ -124,7 +135,7 @@ class UpliftEngine:
     def fit_x_learner(
         cls,
         df: pd.DataFrame,
-        feature_cols: List[str],
+        feature_cols: list[str],
         treatment_col: str,
         outcome_col: str,
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
@@ -207,7 +218,7 @@ class UpliftEngine:
 
         # 10 Decile Analysis
         eval_df["decile"] = pd.qcut(eval_df.index, q=10, labels=range(1, 11))
-        decile_list: List[UpliftDecileSummary] = []
+        decile_list: list[UpliftDecileSummary] = []
 
         cum_treated_conv = 0.0
         cum_control_conv = 0.0
@@ -234,15 +245,17 @@ class UpliftEngine:
             scale = (cum_treated / cum_control) if cum_control > 0 else 1.0
             cum_gain = cum_treated_conv - (cum_control_conv * scale)
 
-            decile_list.append(UpliftDecileSummary(
-                decile=d,
-                n_treated=n_t,
-                n_control=n_c,
-                treated_conv_rate=round(rate_t, 4),
-                control_conv_rate=round(rate_c, 4),
-                uplift=round(uplift_d, 4),
-                cumulative_gain=round(cum_gain, 2),
-            ))
+            decile_list.append(
+                UpliftDecileSummary(
+                    decile=d,
+                    n_treated=n_t,
+                    n_control=n_c,
+                    treated_conv_rate=round(rate_t, 4),
+                    control_conv_rate=round(rate_c, 4),
+                    uplift=round(uplift_d, 4),
+                    cumulative_gain=round(cum_gain, 2),
+                )
+            )
 
         # AUUC (Area Under Uplift Curve) and Qini Score
         # Qini curve coordinates: (n_t / total_t, cum_gain)
@@ -261,8 +274,12 @@ class UpliftEngine:
         #   Else -> Lost Causes
         segment_counts = {
             "Persuadables (적극 타겟팅 추천)": int(np.sum(predicted_cate >= 0.03)),
-            "Sure Things (자연 전환군 / 비용 절감)": int(np.sum((predicted_cate < 0.03) & (predicted_cate >= 0.0) & (eval_df[outcome_col] == 1))),
-            "Lost Causes (반응 무관 비전환군)": int(np.sum((predicted_cate < 0.03) & (predicted_cate >= 0.0) & (eval_df[outcome_col] == 0))),
+            "Sure Things (자연 전환군 / 비용 절감)": int(
+                np.sum((predicted_cate < 0.03) & (predicted_cate >= 0.0) & (eval_df[outcome_col] == 1))
+            ),
+            "Lost Causes (반응 무관 비전환군)": int(
+                np.sum((predicted_cate < 0.03) & (predicted_cate >= 0.0) & (eval_df[outcome_col] == 0))
+            ),
             "Sleeping Dogs (역효과 방지군)": int(np.sum(predicted_cate < 0.0)),
         }
 
@@ -309,11 +326,13 @@ class UpliftEngine:
 
         y = (np.random.random(n_samples) < p_actual).astype(int)
 
-        return pd.DataFrame({
-            "age": np.round(age, 1),
-            "tenure_months": np.round(tenure_months, 1),
-            "recent_logins": recent_logins,
-            "past_spend": np.round(past_spend, 0),
-            "treatment": T,
-            "conversion": y,
-        })
+        return pd.DataFrame(
+            {
+                "age": np.round(age, 1),
+                "tenure_months": np.round(tenure_months, 1),
+                "recent_logins": recent_logins,
+                "past_spend": np.round(past_spend, 0),
+                "treatment": T,
+                "conversion": y,
+            }
+        )

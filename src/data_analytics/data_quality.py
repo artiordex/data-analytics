@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: data_quality.py
+# 경로: src/data_analytics/data_quality.py
+# 목적: 자동화된 데이터 품질 진단 및 계약 단언 스위트를 실행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Automated Data Quality & Contract Assertion Framework.
 
 Implements declarative Great Expectations-style data quality suites over DataFrames
@@ -11,7 +20,7 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -24,16 +33,18 @@ logger = logging.getLogger("data_analytics.data_quality")
 
 @dataclass
 class ExpectationResult:
+    """단일 데이터 품질 단언 규칙(Expectation)의 검증 결과를 저장함."""
     expectation_type: str
     column: str
     success: bool
     observed_value: Any
     expected_value: Any
-    details: Dict[str, Any]
+    details: dict[str, Any]
 
 
 @dataclass
 class QualitySuiteReport:
+    """데이터 품질 단언 스위트 전체 실행 결과 및 통과율 리포트를 저장함."""
     dataset_name: str
     total_records: int
     total_expectations: int
@@ -41,28 +52,30 @@ class QualitySuiteReport:
     failed_expectations: int
     success_rate: float
     suite_passed: bool
-    results: List[ExpectationResult]
+    results: list[ExpectationResult]
 
 
 class DataQualitySuite:
-    """Declarative, extensible data quality test harness for production analytical datasets."""
+    """프로덕션 데이터셋의 결측치, 고유성, 범위, 무결성 제약조건을 자동으로 검증함."""
 
     def __init__(self, dataset_name: str, df: pd.DataFrame) -> None:
         self.dataset_name = dataset_name
         self.df = df
         self.n_rows = len(df)
-        self.results: List[ExpectationResult] = []
+        self.results: list[ExpectationResult] = []
 
     def expect_column_to_exist(self, column: str) -> DataQualitySuite:
         exists = column in self.df.columns
-        self.results.append(ExpectationResult(
-            expectation_type="expect_column_to_exist",
-            column=column,
-            success=exists,
-            observed_value=exists,
-            expected_value=True,
-            details={"exists": exists},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_column_to_exist",
+                column=column,
+                success=exists,
+                observed_value=exists,
+                expected_value=True,
+                details={"exists": exists},
+            )
+        )
         return self
 
     def expect_column_values_to_not_be_null(self, column: str, max_null_pct: float = 0.0) -> DataQualitySuite:
@@ -71,37 +84,41 @@ class DataQualitySuite:
         null_count = int(self.df[column].isna().sum())
         null_pct = (null_count / max(self.n_rows, 1)) * 100.0
         success = null_pct <= max_null_pct
-        self.results.append(ExpectationResult(
-            expectation_type="expect_column_values_to_not_be_null",
-            column=column,
-            success=success,
-            observed_value=f"{null_pct:.2f}% ({null_count} nulls)",
-            expected_value=f"<= {max_null_pct:.2f}%",
-            details={"null_count": null_count, "null_pct": round(null_pct, 3)},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_column_values_to_not_be_null",
+                column=column,
+                success=success,
+                observed_value=f"{null_pct:.2f}% ({null_count} nulls)",
+                expected_value=f"<= {max_null_pct:.2f}%",
+                details={"null_count": null_count, "null_pct": round(null_pct, 3)},
+            )
+        )
         return self
 
     def expect_column_values_to_be_unique(self, column: str) -> DataQualitySuite:
         if column not in self.df.columns:
             return self
         n_unique = int(self.df[column].nunique(dropna=False))
-        is_unique = (n_unique == self.n_rows)
+        is_unique = n_unique == self.n_rows
         duplicates = self.n_rows - n_unique
-        self.results.append(ExpectationResult(
-            expectation_type="expect_column_values_to_be_unique",
-            column=column,
-            success=is_unique,
-            observed_value=f"{duplicates} duplicate values",
-            expected_value="0 duplicates",
-            details={"duplicate_count": duplicates, "unique_count": n_unique},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_column_values_to_be_unique",
+                column=column,
+                success=is_unique,
+                observed_value=f"{duplicates} duplicate values",
+                expected_value="0 duplicates",
+                details={"duplicate_count": duplicates, "unique_count": n_unique},
+            )
+        )
         return self
 
     def expect_column_values_to_be_between(
         self,
         column: str,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
+        min_val: float | None = None,
+        max_val: float | None = None,
     ) -> DataQualitySuite:
         if column not in self.df.columns:
             return self
@@ -115,30 +132,34 @@ class DataQualitySuite:
         if max_val is not None and obs_max > max_val:
             success = False
 
-        self.results.append(ExpectationResult(
-            expectation_type="expect_column_values_to_be_between",
-            column=column,
-            success=success,
-            observed_value=f"[{obs_min:,.2f}, {obs_max:,.2f}]",
-            expected_value=f"[{'-inf' if min_val is None else f'{min_val:,.2f}'}, {'inf' if max_val is None else f'{max_val:,.2f}'}]",
-            details={"observed_min": obs_min, "observed_max": obs_max},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_column_values_to_be_between",
+                column=column,
+                success=success,
+                observed_value=f"[{obs_min:,.2f}, {obs_max:,.2f}]",
+                expected_value=f"[{'-inf' if min_val is None else f'{min_val:,.2f}'}, {'inf' if max_val is None else f'{max_val:,.2f}'}]",
+                details={"observed_min": obs_min, "observed_max": obs_max},
+            )
+        )
         return self
 
-    def expect_column_values_to_be_in_set(self, column: str, allowed_set: Set[Any]) -> DataQualitySuite:
+    def expect_column_values_to_be_in_set(self, column: str, allowed_set: set[Any]) -> DataQualitySuite:
         if column not in self.df.columns:
             return self
         unique_vals = set(self.df[column].dropna().unique())
         unexpected = unique_vals - set(allowed_set)
         success = len(unexpected) == 0
-        self.results.append(ExpectationResult(
-            expectation_type="expect_column_values_to_be_in_set",
-            column=column,
-            success=success,
-            observed_value=f"{len(unexpected)} unexpected categories" if unexpected else "All valid",
-            expected_value=f"Subset of {list(allowed_set)[:5]}...",
-            details={"unexpected_values": list(unexpected)},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_column_values_to_be_in_set",
+                column=column,
+                success=success,
+                observed_value=f"{len(unexpected)} unexpected categories" if unexpected else "All valid",
+                expected_value=f"Subset of {list(allowed_set)[:5]}...",
+                details={"unexpected_values": list(unexpected)},
+            )
+        )
         return self
 
     def expect_benford_law_conformance(self, column: str, p_threshold: float = 0.01) -> DataQualitySuite:
@@ -154,14 +175,16 @@ class DataQualitySuite:
 
         if len(leading_digits) < 100:
             # Insufficient sample
-            self.results.append(ExpectationResult(
-                expectation_type="expect_benford_law_conformance",
-                column=column,
-                success=True,
-                observed_value="Sample too small (< 100 rows)",
-                expected_value="Benford Distribution",
-                details={"skipped": True},
-            ))
+            self.results.append(
+                ExpectationResult(
+                    expectation_type="expect_benford_law_conformance",
+                    column=column,
+                    success=True,
+                    observed_value="Sample too small (< 100 rows)",
+                    expected_value="Benford Distribution",
+                    details={"skipped": True},
+                )
+            )
             return self
 
         observed_counts = np.bincount(leading_digits, minlength=10)[1:10]
@@ -176,23 +199,25 @@ class DataQualitySuite:
         # H0: Follows Benford's Law. If p < threshold, data violates Benford's law (possible fraud/synthetic pattern)
         success = p_val >= p_threshold
 
-        self.results.append(ExpectationResult(
-            expectation_type="expect_benford_law_conformance",
-            column=column,
-            success=success,
-            observed_value=f"Chi2={chi2_stat:.2f} (p={p_val:.4f})",
-            expected_value=f"p >= {p_threshold:.2f} (Benford Fit)",
-            details={"chi2": round(float(chi2_stat), 2), "p_value": round(float(p_val), 5)},
-        ))
+        self.results.append(
+            ExpectationResult(
+                expectation_type="expect_benford_law_conformance",
+                column=column,
+                success=success,
+                observed_value=f"Chi2={chi2_stat:.2f} (p={p_val:.4f})",
+                expected_value=f"p >= {p_threshold:.2f} (Benford Fit)",
+                details={"chi2": round(float(chi2_stat), 2), "p_value": round(float(p_val), 5)},
+            )
+        )
         return self
 
-    def run(self, output_dir: Optional[Path] = None) -> QualitySuiteReport:
+    def run(self, output_dir: Path | None = None) -> QualitySuiteReport:
         """Compiles results, calculates pass rates, and serializes report."""
         total_exp = len(self.results)
         passed = sum(1 for r in self.results if r.success)
         failed = total_exp - passed
         rate = (passed / max(total_exp, 1)) * 100.0
-        suite_passed = (failed == 0)
+        suite_passed = failed == 0
 
         report = QualitySuiteReport(
             dataset_name=self.dataset_name,
@@ -221,15 +246,21 @@ class DataQualitySuite:
             return str(obj)
 
         with open(json_path, "w", encoding="utf-8") as f:
-            json.dump({
-                "dataset_name": report.dataset_name,
-                "total_records": report.total_records,
-                "total_expectations": report.total_expectations,
-                "passed_expectations": report.passed_expectations,
-                "failed_expectations": report.failed_expectations,
-                "success_rate": report.success_rate,
-                "suite_passed": report.suite_passed,
-                "results": [asdict(r) for r in report.results],
-            }, f, indent=2, ensure_ascii=False, default=default_serializer)
+            json.dump(
+                {
+                    "dataset_name": report.dataset_name,
+                    "total_records": report.total_records,
+                    "total_expectations": report.total_expectations,
+                    "passed_expectations": report.passed_expectations,
+                    "failed_expectations": report.failed_expectations,
+                    "success_rate": report.success_rate,
+                    "suite_passed": report.suite_passed,
+                    "results": [asdict(r) for r in report.results],
+                },
+                f,
+                indent=2,
+                ensure_ascii=False,
+                default=default_serializer,
+            )
 
         return report

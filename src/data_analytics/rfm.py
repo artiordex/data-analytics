@@ -1,28 +1,71 @@
+# =============================================================================
+# 파일명: rfm.py
+# 경로: src/data_analytics/rfm.py
+# 목적: RFM(최신성, 빈도, 금액) 기반 고객 세그먼테이션을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """RFM (Recency, Frequency, Monetary) Customer Segmentation Analysis Engine."""
 
 from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Optional
 
-import numpy as np
 import pandas as pd
 
 logger = logging.getLogger("data_analytics.rfm")
 
 
 class RFMAnalyzer:
-    """Computes RFM scores, segments customers, and derives customer lifetime value insights."""
+    """거래 이력을 집계하여 Recency, Frequency, Monetary 점수를 부여하고 고객층을 세분화함."""
 
     SEGMENT_RULES = [
         # (Segment Name, R_condition, F_condition, Description, Recommendation)
-        ("Champions", (4, 5), (4, 5), "최근 결제, 최고 빈도, 최고 결제액의 핵심 고객", "신규 기능 베타 초대, VIP 전담 혜택, 로열티 프로그램"),
-        ("Loyal Customers", (3, 5), (3, 5), "지속적으로 서비스를 활발히 이용하는 충성 고객", "상위 플랜 업셀링(Upsell), 리뷰 및 레퍼런스 요청"),
-        ("Potential Loyalists", (4, 5), (1, 3), "최근 유입되었으나 아직 결제 횟수가 적은 유망 고객", "온보딩 지원, 추가 결제 유도 프로모션"),
-        ("At Risk", (1, 2), (3, 5), "과거 결제 빈도는 높았으나 최근 이용이 중단된 고객", "이탈 방지 리인게이지먼트 이메일, 특별 할인 쿠폰"),
-        ("Cant Lose Them", (1, 2), (4, 5), "과거 매출 기여도가 극히 높았으나 이탈한 핵심 고객", "전담 매니저의 직접 연락, 심층 인터뷰 및 맞춤 재계약 제안"),
-        ("Hibernating", (1, 2), (1, 2), "이용 빈도가 낮고 오랫동안 활동이 없는 휴면 고객", "브랜드 재각인 뉴스레터, 가벼운 재방문 유도"),
+        (
+            "Champions",
+            (4, 5),
+            (4, 5),
+            "최근 결제, 최고 빈도, 최고 결제액의 핵심 고객",
+            "신규 기능 베타 초대, VIP 전담 혜택, 로열티 프로그램",
+        ),
+        (
+            "Loyal Customers",
+            (3, 5),
+            (3, 5),
+            "지속적으로 서비스를 활발히 이용하는 충성 고객",
+            "상위 플랜 업셀링(Upsell), 리뷰 및 레퍼런스 요청",
+        ),
+        (
+            "Potential Loyalists",
+            (4, 5),
+            (1, 3),
+            "최근 유입되었으나 아직 결제 횟수가 적은 유망 고객",
+            "온보딩 지원, 추가 결제 유도 프로모션",
+        ),
+        (
+            "At Risk",
+            (1, 2),
+            (3, 5),
+            "과거 결제 빈도는 높았으나 최근 이용이 중단된 고객",
+            "이탈 방지 리인게이지먼트 이메일, 특별 할인 쿠폰",
+        ),
+        (
+            "Cant Lose Them",
+            (1, 2),
+            (4, 5),
+            "과거 매출 기여도가 극히 높았으나 이탈한 핵심 고객",
+            "전담 매니저의 직접 연락, 심층 인터뷰 및 맞춤 재계약 제안",
+        ),
+        (
+            "Hibernating",
+            (1, 2),
+            (1, 2),
+            "이용 빈도가 낮고 오랫동안 활동이 없는 휴면 고객",
+            "브랜드 재각인 뉴스레터, 가벼운 재방문 유도",
+        ),
         ("Promising", (3, 4), (1, 2), "비교적 최근 가입한 일반 사용자", "핵심 가치 제안 및 사용 가이드 제공"),
         ("Needs Attention", (2, 3), (2, 3), "평균적인 활동성을 보이는 일반 고객", "한정 혜택을 통한 활동성 증대 유도"),
     ]
@@ -34,7 +77,7 @@ class RFMAnalyzer:
         user_col: str = "user_id",
         date_col: str = "transaction_date",
         amount_col: str = "amount",
-        reference_date: Optional[datetime] = None,
+        reference_date: datetime | None = None,
     ) -> pd.DataFrame:
         """Compute Recency (days), Frequency (orders), and Monetary (spend) per customer."""
         temp = df.copy()
@@ -47,13 +90,17 @@ class RFMAnalyzer:
             ref_dt = pd.to_datetime(reference_date)
 
         # 1. Aggregate per user
-        rfm = temp.groupby(user_col).agg(
-            recency=(date_col, lambda x: (ref_dt - x.max()).days),
-            frequency=(date_col, "count"),
-            monetary=(amount_col, "sum"),
-            first_transaction=(date_col, "min"),
-            last_transaction=(date_col, "max"),
-        ).reset_index()
+        rfm = (
+            temp.groupby(user_col)
+            .agg(
+                recency=(date_col, lambda x: (ref_dt - x.max()).days),
+                frequency=(date_col, "count"),
+                monetary=(amount_col, "sum"),
+                first_transaction=(date_col, "min"),
+                last_transaction=(date_col, "max"),
+            )
+            .reset_index()
+        )
 
         # Calculate customer tenure (days since first purchase)
         rfm["tenure_days"] = (ref_dt - rfm["first_transaction"]).dt.days
@@ -95,14 +142,18 @@ class RFMAnalyzer:
         total_customers = len(rfm_df)
         total_revenue = rfm_df["monetary"].sum()
 
-        summary = rfm_df.groupby("segment").agg(
-            customer_count=("user_id", "count"),
-            avg_recency_days=("recency", "mean"),
-            avg_frequency=("frequency", "mean"),
-            avg_monetary=("monetary", "mean"),
-            total_revenue=("monetary", "sum"),
-            avg_aov=("avg_order_value", "mean"),
-        ).reset_index()
+        summary = (
+            rfm_df.groupby("segment")
+            .agg(
+                customer_count=("user_id", "count"),
+                avg_recency_days=("recency", "mean"),
+                avg_frequency=("frequency", "mean"),
+                avg_monetary=("monetary", "mean"),
+                total_revenue=("monetary", "sum"),
+                avg_aov=("avg_order_value", "mean"),
+            )
+            .reset_index()
+        )
 
         summary["customer_pct"] = ((summary["customer_count"] / total_customers) * 100.0).round(1)
         summary["revenue_pct"] = ((summary["total_revenue"] / total_revenue) * 100.0).round(1)

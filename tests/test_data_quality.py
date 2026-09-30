@@ -5,18 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-import pytest
 
 from data_analytics.data_quality import DataQualitySuite
 
 
 def test_data_quality_suite_assertions(tmp_path: Path) -> None:
-    df = pd.DataFrame({
-        "order_id": ["ORD_001", "ORD_002", "ORD_003"],
-        "user_id": ["USR_01", "USR_02", "USR_03"],
-        "amount": [15000.0, 39000.0, 99000.0],
-        "status": ["PAID", "PAID", "REFUNDED"],
-    })
+    df = pd.DataFrame(
+        {
+            "order_id": ["ORD_001", "ORD_002", "ORD_003"],
+            "user_id": ["USR_01", "USR_02", "USR_03"],
+            "amount": [15000.0, 39000.0, 99000.0],
+            "status": ["PAID", "PAID", "REFUNDED"],
+        }
+    )
 
     suite = (
         DataQualitySuite("orders", df)
@@ -43,11 +44,13 @@ def test_data_quality_suite_assertions(tmp_path: Path) -> None:
 
 def test_data_quality_detects_violations(tmp_path: Path) -> None:
     # Introduce violations: duplicate order_id, out of range amount, unexpected status
-    df = pd.DataFrame({
-        "order_id": ["ORD_001", "ORD_001"],  # Duplicate!
-        "amount": [-500.0, 50000.0],          # Negative amount!
-        "status": ["PAID", "FRAUDULENT"],     # Invalid status!
-    })
+    df = pd.DataFrame(
+        {
+            "order_id": ["ORD_001", "ORD_001"],  # Duplicate!
+            "amount": [-500.0, 50000.0],  # Negative amount!
+            "status": ["PAID", "FRAUDULENT"],  # Invalid status!
+        }
+    )
 
     suite = (
         DataQualitySuite("dirty_orders", df)

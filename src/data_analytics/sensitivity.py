@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: sensitivity.py
+# 경로: src/data_analytics/sensitivity.py
+# 목적: 로젠바움 경계 및 누락 변수 편향에 대한 인과 민감도를 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Causal Sensitivity Analysis & Omitted Variable Bias Engine.
 
 Implements:
@@ -11,8 +20,8 @@ must be to explain away observed treatment effects.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -24,6 +33,7 @@ logger = logging.getLogger("data_analytics.sensitivity")
 
 @dataclass
 class RosenbaumRow:
+    """단일 감도 배수(Gamma)에서의 검정 통계량 및 상한 p-value를 저장함."""
     gamma: float
     p_upper: float
     p_lower: float
@@ -33,7 +43,7 @@ class RosenbaumRow:
 
 @dataclass
 class RosenbaumResult:
-    """Rosenbaum bounds sensitivity analysis on paired treatment differences."""
+    """로젠바움 윌콕슨 부호순위 경계 분석 및 임계 감도 지수 결과를 저장함."""
 
     wilcoxon_stat: float
     n_pairs: int
@@ -44,7 +54,7 @@ class RosenbaumResult:
 
 @dataclass
 class CinelliHazlettResult:
-    """Cinelli-Hazlett (2020) linear regression omitted variable bias sensitivity."""
+    """Cinelli-Hazlett 누락 변수 편향(OVB) 민감도 지표 및 강건성 점수를 저장함."""
 
     treatment_coef: float
     treatment_se: float
@@ -53,20 +63,20 @@ class CinelliHazlettResult:
     partial_r2_treatment: float
     robustness_value_rv: float
     robustness_value_rv_alpha: float
-    benchmark_covariates: Dict[str, float]
+    benchmark_covariates: dict[str, float]
 
 
 @dataclass
 class CausalSensitivityResult:
-    """Comprehensive causal sensitivity and robustness assessment."""
+    """관측 연구 인과 추론 결과의 은닉 편향 저항성 종합 평가를 저장함."""
 
     rosenbaum: RosenbaumResult
     cinelli_hazlett: CinelliHazlettResult
-    insights: List[str]
+    insights: list[str]
 
 
 class CausalSensitivityEngine:
-    """Enterprise econometric sensitivity analysis for observational studies."""
+    """미관측 교란 변수가 존재할 때 인과 결론이 뒤집힐 수 있는 민감도 임계값을 산출함."""
 
     @classmethod
     def generate_synthetic_study(
@@ -87,13 +97,7 @@ class CausalSensitivityEngine:
         latent_motivation = rng.normal(0, 1.0, size=n_samples)
 
         # Treatment probability depends on both observed covariates and latent motivation
-        logit = (
-            0.03 * tenure_months
-            + 0.04 * past_activity
-            - 0.3 * support_tickets
-            + 0.5 * latent_motivation
-            - 1.5
-        )
+        logit = 0.03 * tenure_months + 0.04 * past_activity - 0.3 * support_tickets + 0.5 * latent_motivation - 1.5
         prob = 1.0 / (1.0 + np.exp(-logit))
         treatment = (rng.uniform(0, 1, size=n_samples) < prob).astype(int)
 
@@ -108,20 +112,22 @@ class CausalSensitivityEngine:
             + rng.normal(0, 6.0, size=n_samples)
         )
 
-        return pd.DataFrame({
-            "user_id": user_ids,
-            "treatment": treatment,
-            "revenue": np.round(revenue, 2),
-            "tenure_months": tenure_months,
-            "past_activity": np.round(past_activity, 2),
-            "support_tickets": support_tickets,
-        })
+        return pd.DataFrame(
+            {
+                "user_id": user_ids,
+                "treatment": treatment,
+                "revenue": np.round(revenue, 2),
+                "tenure_months": tenure_months,
+                "past_activity": np.round(past_activity, 2),
+                "support_tickets": support_tickets,
+            }
+        )
 
     @classmethod
     def rosenbaum_bounds(
         cls,
         paired_differences: Sequence[float],
-        gamma_values: Optional[Sequence[float]] = None,
+        gamma_values: Sequence[float] | None = None,
         alpha: float = 0.05,
     ) -> RosenbaumResult:
         """Calculates Rosenbaum's Wilcoxon signed-rank bounds for unobserved selection bias.
@@ -140,17 +146,20 @@ class CausalSensitivityEngine:
         ranks = stats.rankdata(abs_diffs)
         t_stat = float(np.sum(ranks[diffs > 0]))
 
-        if gamma_values is None:
-            gamma_values = np.round(np.arange(1.0, 3.6, 0.25), 2)
+        gammas: Sequence[float] = (
+            [float(x) for x in np.round(np.arange(1.0, 3.6, 0.25), 2)]
+            if gamma_values is None
+            else gamma_values
+        )
 
         rows = []
-        for g in gamma_values:
+        for g in gammas:
             g = float(g)
             p_plus = g / (1.0 + g)
             p_minus = 1.0 / (1.0 + g)
 
             e_t_plus = float(np.sum(ranks * p_plus))
-            var_t = float(np.sum((ranks ** 2) * p_plus * (1.0 - p_plus)))
+            var_t = float(np.sum((ranks**2) * p_plus * (1.0 - p_plus)))
             se_t = np.sqrt(max(1e-9, var_t))
 
             # Upper bound on p-value (worst case against positive treatment effect)
@@ -162,13 +171,15 @@ class CausalSensitivityEngine:
             z_lower = (t_stat - e_t_minus - 0.5) / se_t
             p_lower = float(1.0 - stats.norm.cdf(z_lower))
 
-            rows.append({
-                "gamma": g,
-                "z_upper": round(z_upper, 3),
-                "p_upper": p_upper,
-                "p_lower": p_lower,
-                "is_significant": p_upper < alpha,
-            })
+            rows.append(
+                {
+                    "gamma": g,
+                    "z_upper": round(z_upper, 3),
+                    "p_upper": p_upper,
+                    "p_lower": p_lower,
+                    "is_significant": p_upper < alpha,
+                }
+            )
 
         bounds_df = pd.DataFrame(rows)
 
@@ -176,7 +187,7 @@ class CausalSensitivityEngine:
         def p_upper_at_g(g_val: float) -> float:
             p_hi = g_val / (1.0 + g_val)
             e_val = np.sum(ranks * p_hi)
-            var_val = np.sum((ranks ** 2) * p_hi * (1.0 - p_hi))
+            var_val = np.sum((ranks**2) * p_hi * (1.0 - p_hi))
             z_val = (t_stat - e_val - 0.5) / np.sqrt(max(1e-9, var_val))
             return float(1.0 - stats.norm.cdf(z_val)) - alpha
 
@@ -195,7 +206,7 @@ class CausalSensitivityEngine:
         gamma_star = round(gamma_star, 2)
 
         if gamma_star >= 2.5:
-            rating = f"Highly Robust (Γ* = {gamma_star} >= 2.5: An unobserved confounder must increase treatment odds by >{int((gamma_star-1)*100)}% to overturn result)"
+            rating = f"Highly Robust (Γ* = {gamma_star} >= 2.5: An unobserved confounder must increase treatment odds by >{int((gamma_star - 1) * 100)}% to overturn result)"
         elif gamma_star >= 1.5:
             rating = f"Moderately Robust (Γ* = {gamma_star}: Stable against moderate unobserved confounding)"
         else:
@@ -235,7 +246,7 @@ class CausalSensitivityEngine:
         df_error = n - p_total
 
         # Covariance matrix of coefficients
-        sigma2 = np.sum(resid ** 2) / max(1, df_error)
+        sigma2 = np.sum(resid**2) / max(1, df_error)
         x_design = np.column_stack([np.ones(n), xd])
         xtx_inv = np.linalg.pinv(x_design.T @ x_design)
         se_all = np.sqrt(np.diagonal(xtx_inv) * sigma2)
@@ -245,25 +256,25 @@ class CausalSensitivityEngine:
         t_stat = tau_hat / max(1e-9, tau_se)
 
         # Partial R2 of treatment: t^2 / (t^2 + df)
-        partial_r2_d = (t_stat ** 2) / ((t_stat ** 2) + df_error)
+        partial_r2_d = (t_stat**2) / ((t_stat**2) + df_error)
 
         # Critical t-value for alpha
         t_crit = float(stats.t.ppf(1.0 - alpha / 2.0, df=df_error))
 
         # Robustness Value (RV): strength needed to bring estimate to 0
         f_0 = abs(t_stat) / np.sqrt(df_error)
-        rv_0 = (np.sqrt(f_0 ** 4 + 4.0 * (f_0 ** 2)) - (f_0 ** 2)) / 2.0
+        rv_0 = (np.sqrt(f_0**4 + 4.0 * (f_0**2)) - (f_0**2)) / 2.0
 
         # Robustness Value at alpha (RV_alpha): strength needed to bring estimate to critical t
         f_alpha = max(0.0, (abs(t_stat) - t_crit) / np.sqrt(df_error))
-        rv_alpha = (np.sqrt(f_alpha ** 4 + 4.0 * (f_alpha ** 2)) - (f_alpha ** 2)) / 2.0
+        rv_alpha = (np.sqrt(f_alpha**4 + 4.0 * (f_alpha**2)) - (f_alpha**2)) / 2.0
 
         # Benchmark observed covariates: partial R2 of each covariate with outcome
-        benchmark_r2s: Dict[str, float] = {}
+        benchmark_r2s: dict[str, float] = {}
         for idx, col in enumerate(covariate_cols):
             coef_idx = idx + 2
             t_cov = full_reg.coef_[idx + 1] / max(1e-9, se_all[coef_idx])
-            pr2_cov = (t_cov ** 2) / ((t_cov ** 2) + df_error)
+            pr2_cov = (t_cov**2) / ((t_cov**2) + df_error)
             benchmark_r2s[col] = round(float(pr2_cov * 100), 2)
 
         return CinelliHazlettResult(
@@ -283,7 +294,7 @@ class CausalSensitivityEngine:
         df: pd.DataFrame,
         treatment_col: str = "treatment",
         outcome_col: str = "revenue",
-        covariate_cols: Optional[Sequence[str]] = None,
+        covariate_cols: Sequence[str] | None = None,
     ) -> CausalSensitivityResult:
         """Runs full joint Rosenbaum Bounds and Cinelli-Hazlett sensitivity evaluation."""
         if covariate_cols is None:
@@ -299,6 +310,7 @@ class CausalSensitivityEngine:
 
         # 2. Form paired differences via nearest-neighbor propensity matching for Rosenbaum test
         from sklearn.neighbors import NearestNeighbors
+
         w = df[treatment_col].values.astype(int)
         x = df[list(covariate_cols)].values.astype(float)
         y = df[outcome_col].values.astype(float)
@@ -317,8 +329,7 @@ class CausalSensitivityEngine:
         # 3. Formulate Strategic Insights
         insights = []
         insights.append(
-            f"Rosenbaum critical threshold Γ* = {rb_res.gamma_star_threshold:.2f}. "
-            f"{rb_res.robustness_rating}."
+            f"Rosenbaum critical threshold Γ* = {rb_res.gamma_star_threshold:.2f}. {rb_res.robustness_rating}."
         )
         insights.append(
             f"Cinelli-Hazlett Robustness Value RV = {ch_res.robustness_value_rv:.1f}% "

@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: price_elasticity.py
+# 경로: src/data_analytics/price_elasticity.py
+# 목적: 가격 탄력성 추정 및 수요 충격 시뮬레이션을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Price Elasticity & Demand Shock Simulation Engine.
 
 Multi-dimensional own-price and cross-price elasticity estimation via:
@@ -11,7 +20,6 @@ Multi-dimensional own-price and cross-price elasticity estimation via:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -21,7 +29,7 @@ from sklearn.linear_model import HuberRegressor
 
 @dataclass
 class ElasticityEstimate:
-    """Single elasticity coefficient with uncertainty."""
+    """단일 상품/세그먼트의 가격 탄력성 계수 및 통계적 유의도를 저장함."""
 
     segment: str  # "overall" or plan-tier name
     own_price_elasticity: float  # dln(Q)/dln(P)
@@ -36,7 +44,7 @@ class ElasticityEstimate:
 
 @dataclass
 class CrossElasticityEstimate:
-    """Cross-price elasticity between two products/segments."""
+    """두 상품 간 교차 가격 탄력성 및 대체재/보완재 판정 결과를 저장함."""
 
     product_a: str
     product_b: str
@@ -46,7 +54,7 @@ class CrossElasticityEstimate:
 
 @dataclass
 class DemandShockSimulation:
-    """Simulated demand trajectory after a price change."""
+    """가격 변동 시나리오에 따른 수요 및 매출 변화 시뮬레이션 결과를 저장함."""
 
     initial_price: float
     new_price: float
@@ -62,7 +70,7 @@ class DemandShockSimulation:
 
 @dataclass
 class RevenueOptimizationResult:
-    """Optimal price under estimated demand curve."""
+    """추정된 수요 곡선 하에서 매출을 극대화하는 최적 가격을 저장함."""
 
     optimal_price: float
     optimal_quantity: float
@@ -76,18 +84,18 @@ class RevenueOptimizationResult:
 
 @dataclass
 class PriceElasticityResult:
-    """Comprehensive price elasticity analysis output."""
+    """가격 탄력성 회귀, 교차 탄력성 및 최적화 종합 결과를 저장함."""
 
     overall: ElasticityEstimate
-    by_segment: List[ElasticityEstimate]
-    cross_elasticities: List[CrossElasticityEstimate]
+    by_segment: list[ElasticityEstimate]
+    cross_elasticities: list[CrossElasticityEstimate]
     revenue_optimization: RevenueOptimizationResult
     demand_shock: DemandShockSimulation
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 class PriceElasticityEngine:
-    """Price elasticity estimation and demand simulation engine."""
+    """로그-로그 회귀 모형을 통해 가격 민감도를 추정하고 최적 수익 가격을 도출함."""
 
     def __init__(self, random_state: int = 42):
         self.random_state = random_state
@@ -111,10 +119,15 @@ class PriceElasticityEngine:
 
         if n < 4:
             return ElasticityEstimate(
-                segment=segment_name, own_price_elasticity=float("nan"),
-                se=float("nan"), t_stat=float("nan"), p_value=float("nan"),
-                r_squared=float("nan"), n_obs=n, is_elastic=False,
-                interpretation="Insufficient data"
+                segment=segment_name,
+                own_price_elasticity=float("nan"),
+                se=float("nan"),
+                t_stat=float("nan"),
+                p_value=float("nan"),
+                r_squared=float("nan"),
+                n_obs=n,
+                is_elastic=False,
+                interpretation="Insufficient data",
             )
 
         if use_robust:
@@ -133,7 +146,7 @@ class PriceElasticityEngine:
             # OLS via numpy lstsq
             X = np.column_stack([np.ones(n), ln_p])
             coeffs, residuals, rank, sv = np.linalg.lstsq(X, ln_q, rcond=None)
-            alpha, elasticity = coeffs[0], coeffs[1]
+            _, elasticity = coeffs[0], coeffs[1]
             ln_q_hat = X @ coeffs
             ss_res = np.sum((ln_q - ln_q_hat) ** 2)
             ss_tot = np.sum((ln_q - ln_q.mean()) ** 2)
@@ -153,7 +166,7 @@ class PriceElasticityEngine:
         elif elasticity >= 0:
             interp = f"Giffen/Veblen good (ε={elasticity:.2f}): demand rises with price."
         else:
-            interp = f"Unit elastic (ε≈-1)."
+            interp = "Unit elastic (ε≈-1)."
 
         return ElasticityEstimate(
             segment=segment_name,
@@ -206,7 +219,9 @@ class PriceElasticityEngine:
             else:
                 # Geometric decay toward long-run equilibrium
                 qty = long_run_qty + (qty - long_run_qty) * (1 - adjustment_speed)
-                rows.append({"period": t, "price": new_price, "quantity": round(qty, 2), "revenue": round(new_price * qty, 2)})
+                rows.append(
+                    {"period": t, "price": new_price, "quantity": round(qty, 2), "revenue": round(new_price * qty, 2)}
+                )
 
         traj = pd.DataFrame(rows)
         final_qty = float(traj["quantity"].iloc[-1])
@@ -230,7 +245,7 @@ class PriceElasticityEngine:
         current_price: float,
         current_quantity: float,
         elasticity: float,
-        price_bounds: Optional[Tuple[float, float]] = None,
+        price_bounds: tuple[float, float] | None = None,
     ) -> RevenueOptimizationResult:
         """Find revenue-maximizing price under constant elasticity demand.
 
@@ -258,9 +273,9 @@ class PriceElasticityEngine:
         uplift = (opt_revenue - base_revenue) / base_revenue * 100
 
         if opt_price > current_price * 1.02:
-            rec = f"가격을 ₩{opt_price:,.0f}으로 {(opt_price/current_price-1)*100:.1f}% 인상 권고."
+            rec = f"가격을 ₩{opt_price:,.0f}으로 {(opt_price / current_price - 1) * 100:.1f}% 인상 권고."
         elif opt_price < current_price * 0.98:
-            rec = f"가격을 ₩{opt_price:,.0f}으로 {(1-opt_price/current_price)*100:.1f}% 인하 → 수요 탄력성 활용 권고."
+            rec = f"가격을 ₩{opt_price:,.0f}으로 {(1 - opt_price / current_price) * 100:.1f}% 인하 → 수요 탄력성 활용 권고."
         else:
             rec = f"현재 가격 ₩{current_price:,.0f}이 수익 최적점에 근접함."
 
@@ -275,7 +290,9 @@ class PriceElasticityEngine:
             price_change_recommendation=rec,
         )
 
-    def full_analysis(self, df: pd.DataFrame, price_col: str, quantity_col: str, segment_col: Optional[str] = None) -> PriceElasticityResult:
+    def full_analysis(
+        self, df: pd.DataFrame, price_col: str, quantity_col: str, segment_col: str | None = None
+    ) -> PriceElasticityResult:
         """Run full price elasticity analysis pipeline.
 
         Args:
@@ -291,7 +308,7 @@ class PriceElasticityEngine:
         overall = self.estimate_log_log_elasticity(prices, quantities, "overall", use_robust=True)
 
         # Per-segment elasticity
-        by_segment: List[ElasticityEstimate] = []
+        by_segment: list[ElasticityEstimate] = []
         if segment_col and segment_col in df.columns:
             for seg, grp in df.groupby(segment_col):
                 seg_est = self.estimate_log_log_elasticity(
@@ -303,7 +320,7 @@ class PriceElasticityEngine:
                 by_segment.append(seg_est)
 
         # Cross-price elasticity placeholder (requires multi-product data)
-        cross_elasticities: List[CrossElasticityEstimate] = []
+        cross_elasticities: list[CrossElasticityEstimate] = []
 
         # Demand shock: +10% price increase
         avg_price = float(np.median(prices[prices > 0]))
@@ -329,7 +346,7 @@ class PriceElasticityEngine:
             f"전체 가격 탄력성: ε = {e:.3f} — {'탄력적 (|ε|>1): 가격 인하 시 수익 증가 가능' if abs(e) > 1 else '비탄력적 (|ε|<1): 가격 인상이 수익에 유리'}.",
             f"+10% 가격 인상 시 수량 즉각 변화: {shock.immediate_volume_change_pct:+.1f}%, 12개월 정착 후: {shock.steady_state_volume_change_pct:+.1f}%.",
             f"수익 영향 (가격 인상 시): {shock.revenue_impact_pct:+.1f}%.",
-            f"수익 최적 가격점: ₩{rev_opt.optimal_price:,.0f} (현재 대비 {(rev_opt.optimal_price/avg_price-1)*100:+.1f}%), 예상 수익 증분: {rev_opt.revenue_uplift_pct:+.1f}%.",
+            f"수익 최적 가격점: ₩{rev_opt.optimal_price:,.0f} (현재 대비 {(rev_opt.optimal_price / avg_price - 1) * 100:+.1f}%), 예상 수익 증분: {rev_opt.revenue_uplift_pct:+.1f}%.",
             rev_opt.price_change_recommendation,
         ]
 
@@ -373,13 +390,15 @@ def generate_saas_pricing_dataset(
         quantity = max(1.0, quantity)
         revenue = price * quantity
 
-        rows.append({
-            "period": i,
-            "segment": seg,
-            "price": round(price, 2),
-            "quantity": round(quantity, 1),
-            "revenue": round(revenue, 2),
-            "true_elasticity": seg_e,
-        })
+        rows.append(
+            {
+                "period": i,
+                "segment": seg,
+                "price": round(price, 2),
+                "quantity": round(quantity, 1),
+                "revenue": round(revenue, 2),
+                "true_elasticity": seg_e,
+            }
+        )
 
     return pd.DataFrame(rows)

@@ -1,11 +1,8 @@
 """Unit tests for Scenario Planning & Financial Simulation Engine."""
 
-import pytest
-import numpy as np
-import pandas as pd
 from data_analytics.scenario_planning import (
-    ScenarioPlanningEngine,
     ScenarioAssumptions,
+    ScenarioPlanningEngine,
 )
 
 
@@ -26,13 +23,23 @@ def test_projection_arr_growth():
     """Bull scenario should produce higher Y3 ARR than Bear."""
     engine = ScenarioPlanningEngine()
     bear = ScenarioAssumptions(
-        name="Bear", annual_arr_growth_rate=0.20, monthly_churn_rate=0.04,
-        gross_margin_pct=0.70, cac=4_000_000, nrr=0.95, headcount_growth_pct=0.05,
+        name="Bear",
+        annual_arr_growth_rate=0.20,
+        monthly_churn_rate=0.04,
+        gross_margin_pct=0.70,
+        cac=4_000_000,
+        nrr=0.95,
+        headcount_growth_pct=0.05,
         opex_per_employee_annual=80_000_000,
     )
     bull = ScenarioAssumptions(
-        name="Bull", annual_arr_growth_rate=1.50, monthly_churn_rate=0.005,
-        gross_margin_pct=0.82, cac=1_000_000, nrr=1.25, headcount_growth_pct=0.40,
+        name="Bull",
+        annual_arr_growth_rate=1.50,
+        monthly_churn_rate=0.005,
+        gross_margin_pct=0.82,
+        cac=1_000_000,
+        nrr=1.25,
+        headcount_growth_pct=0.40,
         opex_per_employee_annual=80_000_000,
     )
     proj_bear = engine.project_scenario(bear, starting_arr=1_000_000, starting_headcount=20, starting_cash=5_000_000)

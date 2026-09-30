@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from data_analytics.exporter import DataExporter
 from data_analytics.pipeline import BatchAnalyticsPipeline
@@ -99,7 +98,9 @@ def test_auto_arima_forecast() -> None:
         series_vals.append(0.6 * series_vals[-1] + np.random.normal(0, 1))
     s = pd.Series(series_vals)
 
-    res = TimeSeriesEconometricsEngine.fit_auto_arima(s, forecast_steps=5, p_range=(0, 2), d_range=(0, 1), q_range=(0, 2))
+    res = TimeSeriesEconometricsEngine.fit_auto_arima(
+        s, forecast_steps=5, p_range=(0, 2), d_range=(0, 1), q_range=(0, 2)
+    )
     assert len(res.forecast_points) == 5
     assert len(res.forecast_ci_lower) == 5
     assert len(res.forecast_ci_upper) == 5
@@ -108,11 +109,13 @@ def test_auto_arima_forecast() -> None:
 
 
 def test_data_exporter(tmp_path: Path) -> None:
-    test_df = pd.DataFrame({
-        "id": [1, 2, 3],
-        "name": ["Alpha", "Beta", "Gamma"],
-        "metric": [10.5, 20.2, 30.1],
-    })
+    test_df = pd.DataFrame(
+        {
+            "id": [1, 2, 3],
+            "name": ["Alpha", "Beta", "Gamma"],
+            "metric": [10.5, 20.2, 30.1],
+        }
+    )
 
     # Test export all formats
     export_dict = DataExporter.export_all_formats(test_df, "test_dataset", output_dir=tmp_path)
@@ -140,7 +143,7 @@ def test_batch_analytics_pipeline(tmp_path: Path) -> None:
     assert len(report.steps) == 6
     assert (tmp_path / "pipeline_manifest.json").exists()
 
-    with open(tmp_path / "pipeline_manifest.json", "r", encoding="utf-8") as f:
+    with open(tmp_path / "pipeline_manifest.json", encoding="utf-8") as f:
         manifest = json.load(f)
     assert manifest["success"] is True
     assert "summary" in manifest

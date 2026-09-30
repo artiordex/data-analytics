@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: ts_econometrics.py
+# 경로: src/data_analytics/ts_econometrics.py
+# 목적: ADF/KPSS 정상성 검정 및 그랜저 인과성 시계열 계량 분석을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Advanced Time-Series Econometrics & Granger Causality Engine.
 
 Implements stationarity testing (ADF & KPSS), Granger Causality analysis,
@@ -9,7 +18,6 @@ from __future__ import annotations
 import logging
 import warnings
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -21,6 +29,7 @@ logger = logging.getLogger("data_analytics.ts_econometrics")
 
 @dataclass
 class StationarityTestResult:
+    """ADF 및 KPSS 단위근 검정 통계량과 정상성 판정 결과를 저장함."""
     series_name: str
     adf_statistic: float
     adf_p_value: float
@@ -33,10 +42,11 @@ class StationarityTestResult:
 
 @dataclass
 class GrangerCausalityResult:
+    """시차별 F-검정 기반 그랜저 인과관계 분석 결과를 저장함."""
     cause_var: str
     effect_var: str
     max_lags: int
-    lag_p_values: Dict[int, float]  # lag -> p-value
+    lag_p_values: dict[int, float]  # lag -> p-value
     is_causal: bool  # min p-value < 0.05
     optimal_lag: int
     summary_text: str
@@ -44,18 +54,19 @@ class GrangerCausalityResult:
 
 @dataclass
 class AutoARIMAResult:
-    best_order: Tuple[int, int, int]
+    """AIC/BIC 정보 기준에 기반한 최적 ARIMA 차수 및 적합 결과를 저장함."""
+    best_order: tuple[int, int, int]
     aic: float
     bic: float
-    forecast_points: List[float]
-    forecast_ci_lower: List[float]
-    forecast_ci_upper: List[float]
+    forecast_points: list[float]
+    forecast_ci_lower: list[float]
+    forecast_ci_upper: list[float]
     residual_mean: float
     residual_std: float
 
 
 class TimeSeriesEconometricsEngine:
-    """Rigorous econometric time-series testing and predictive modeling."""
+    """시계열의 정상성 검정, 선행-후행 인과성 검정 및 자동 시계열 예측을 수행함."""
 
     @classmethod
     def test_stationarity(
@@ -124,14 +135,14 @@ class TimeSeriesEconometricsEngine:
             # grangercausalitytests expects [Y, X]
             res = grangercausalitytests(df[["effect", "cause"]], maxlag=max_lags)
 
-        lag_pvals: Dict[int, float] = {}
+        lag_pvals: dict[int, float] = {}
         for lag, tests in res.items():
             # Extract F-test p-value (params_ftest)
             f_p = float(tests[0]["params_ftest"][1])
             lag_pvals[lag] = round(f_p, 4)
 
         min_p = min(lag_pvals.values())
-        optimal_lag = min(lag_pvals, key=lag_pvals.get)
+        optimal_lag = min(lag_pvals, key=lambda k: lag_pvals[k])
         is_causal = min_p < 0.05
 
         if is_causal:
@@ -160,9 +171,9 @@ class TimeSeriesEconometricsEngine:
         cls,
         series: pd.Series,
         forecast_steps: int = 3,
-        p_range: Tuple[int, int] = (0, 2),
-        d_range: Tuple[int, int] = (0, 1),
-        q_range: Tuple[int, int] = (0, 2),
+        p_range: tuple[int, int] = (0, 2),
+        d_range: tuple[int, int] = (0, 1),
+        q_range: tuple[int, int] = (0, 2),
     ) -> AutoARIMAResult:
         """Grid-searches over ARIMA(p, d, q) orders to find minimum AIC/BIC model."""
         clean = series.dropna().values.astype(float)

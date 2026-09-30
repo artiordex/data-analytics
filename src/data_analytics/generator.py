@@ -1,9 +1,19 @@
+# =============================================================================
+# 파일명: generator.py
+# 경로: src/data_analytics/generator.py
+# 목적: 실무형 스타트업 비즈니스 합성 데이터셋을 생성함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Dataset generator for realistic startup business metrics."""
 
 from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
 
@@ -31,12 +41,14 @@ def generate_datasets() -> None:
         signup_dt = start_date + timedelta(days=signup_offset)
         channel = random.choices(channels, weights=channel_weights)[0]
         init_plan = random.choices(initial_plans, weights=plan_weights)[0]
-        user_rows.append({
-            "user_id": f"USR_{uid:05d}",
-            "signup_date": signup_dt.strftime("%Y-%m-%d"),
-            "channel": channel,
-            "initial_plan": init_plan,
-        })
+        user_rows.append(
+            {
+                "user_id": f"USR_{uid:05d}",
+                "signup_date": signup_dt.strftime("%Y-%m-%d"),
+                "channel": channel,
+                "initial_plan": init_plan,
+            }
+        )
 
     users_df = pd.DataFrame(user_rows).sort_values("signup_date").reset_index(drop=True)
     users_csv = SAMPLES_DATA_DIR / "user_signups.csv"
@@ -72,14 +84,16 @@ def generate_datasets() -> None:
                 current_plan = "Pro"
 
             amount = plan_prices[current_plan]
-            tx_rows.append({
-                "transaction_id": f"TX_{tx_id}",
-                "user_id": uid,
-                "transaction_date": sim_dt.strftime("%Y-%m-%d"),
-                "plan": current_plan,
-                "amount": amount,
-                "status": "PAID",
-            })
+            tx_rows.append(
+                {
+                    "transaction_id": f"TX_{tx_id}",
+                    "user_id": uid,
+                    "transaction_date": sim_dt.strftime("%Y-%m-%d"),
+                    "plan": current_plan,
+                    "amount": amount,
+                    "status": "PAID",
+                }
+            )
             tx_id += 1
             sim_dt += timedelta(days=30)
 
@@ -104,10 +118,12 @@ def generate_datasets() -> None:
     for stage_name, drop_rate in funnel_stages:
         stage_users = int(base_visitors * drop_rate)
         for u in range(stage_users):
-            funnel_rows.append({
-                "stage": stage_name,
-                "user_id": f"VIS_{u:06d}",
-            })
+            funnel_rows.append(
+                {
+                    "stage": stage_name,
+                    "user_id": f"VIS_{u:06d}",
+                }
+            )
 
     funnel_df = pd.DataFrame(funnel_rows)
     funnel_csv = SAMPLES_DATA_DIR / "funnel_events.csv"
@@ -119,7 +135,7 @@ def generate_datasets() -> None:
 
 def generate_high_volume_event_stream(
     n_events: int = 50000,
-    output_path: Optional[Path] = None,
+    output_path: Path | None = None,
     random_state: int = 42,
 ) -> Path:
     """Generates realistic high-frequency telemetry & clickstream event logs in columnar Parquet."""
@@ -135,7 +151,15 @@ def generate_high_volume_event_stream(
     user_ids = [f"USR_{np.random.randint(1, n_users):05d}" for _ in range(n_events)]
     session_ids = [f"SES_{np.random.randint(1, n_sessions):06d}" for _ in range(n_events)]
 
-    event_types = ["page_view", "search", "view_item", "add_to_cart", "checkout_start", "payment_success", "payment_failed"]
+    event_types = [
+        "page_view",
+        "search",
+        "view_item",
+        "add_to_cart",
+        "checkout_start",
+        "payment_success",
+        "payment_failed",
+    ]
     event_weights = [0.45, 0.20, 0.18, 0.08, 0.04, 0.04, 0.01]
     chosen_events = np.random.choice(event_types, size=n_events, p=event_weights)
 
@@ -150,16 +174,22 @@ def generate_high_volume_event_stream(
     seconds = np.random.randint(0, 90 * 24 * 3600, size=n_events)
     timestamps = base_time + pd.to_timedelta(seconds, unit="s")
 
-    df = pd.DataFrame({
-        "event_id": [f"EVT_{i:08d}" for i in range(1, n_events + 1)],
-        "timestamp": timestamps,
-        "user_id": user_ids,
-        "session_id": session_ids,
-        "event_type": chosen_events,
-        "device": chosen_devices,
-        "latency_ms": latencies,
-        "status_code": status_codes,
-    }).sort_values("timestamp").reset_index(drop=True)
+    df = (
+        pd.DataFrame(
+            {
+                "event_id": [f"EVT_{i:08d}" for i in range(1, n_events + 1)],
+                "timestamp": timestamps,
+                "user_id": user_ids,
+                "session_id": session_ids,
+                "event_type": chosen_events,
+                "device": chosen_devices,
+                "latency_ms": latencies,
+                "status_code": status_codes,
+            }
+        )
+        .sort_values("timestamp")
+        .reset_index(drop=True)
+    )
 
     df.to_parquet(out_file, index=False, compression="snappy")
     return out_file

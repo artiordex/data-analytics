@@ -1,15 +1,22 @@
+# =============================================================================
+# 파일명: config.py
+# 경로: src/data_analytics/config.py
+# 목적: 데이터 분석 환경 설정 및 한글 폰트 적용을 관리함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Configuration and Korean Font Setup for Data Analytics."""
 
 from __future__ import annotations
 
 import logging
 import os
-import shutil
 from pathlib import Path
-from typing import Optional
 
-import matplotlib.pyplot as plt
 import matplotlib.font_manager as fm
+import matplotlib.pyplot as plt
 import seaborn as sns
 from dotenv import load_dotenv
 
@@ -66,7 +73,7 @@ def setup_korean_font() -> str:
             except Exception:
                 pass
 
-    chosen_font: Optional[str] = None
+    chosen_font: str | None = None
     for cand in candidates:
         if cand in available_fonts:
             chosen_font = cand

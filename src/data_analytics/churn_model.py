@@ -1,16 +1,30 @@
+# =============================================================================
+# 파일명: churn_model.py
+# 경로: src/data_analytics/churn_model.py
+# 목적: 고객 이탈 위험도 예측 모델링 및 리스크 요인을 분석함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Customer Churn Risk Predictive Modeling Engine."""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
-from typing import Any, NamedTuple
+from datetime import timedelta
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import (
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
@@ -18,6 +32,7 @@ logger = logging.getLogger("data_analytics.churn_model")
 
 
 class ChurnModelEvaluation(NamedTuple):
+    """이탈 예측 모델의 분류 평가지표(ROC-AUC, F1, 혼동행렬)를 저장함."""
     roc_auc: float
     precision: float
     recall: float
@@ -28,13 +43,13 @@ class ChurnModelEvaluation(NamedTuple):
 
 
 class ChurnPredictor:
-    """Predicts customer churn probability and identifies key churn-inducing behavioral drivers."""
+    """로지스틱 회귀 및 랜덤 포레스트 기반으로 고객 이탈 확률을 예측함."""
 
     @classmethod
     def prepare_features(
         cls,
         tx_df: pd.DataFrame,
-        users_df: Optional[pd.DataFrame] = None,
+        users_df: pd.DataFrame | None = None,
         date_col: str = "transaction_date",
         user_col: str = "user_id",
         amount_col: str = "amount",
@@ -46,13 +61,17 @@ class ChurnPredictor:
         reference_dt = df[date_col].max() + timedelta(days=1)
 
         # 1. User aggregations
-        grouped = df.groupby(user_col).agg(
-            total_spend=(amount_col, "sum"),
-            transaction_count=(amount_col, "count"),
-            avg_ticket_size=(amount_col, "mean"),
-            last_payment_date=(date_col, "max"),
-            first_payment_date=(date_col, "min"),
-        ).reset_index()
+        grouped = (
+            df.groupby(user_col)
+            .agg(
+                total_spend=(amount_col, "sum"),
+                transaction_count=(amount_col, "count"),
+                avg_ticket_size=(amount_col, "mean"),
+                last_payment_date=(date_col, "max"),
+                first_payment_date=(date_col, "min"),
+            )
+            .reset_index()
+        )
 
         grouped["days_since_last_payment"] = (reference_dt - grouped["last_payment_date"]).dt.days
         grouped["tenure_days"] = (reference_dt - grouped["first_payment_date"]).dt.days
@@ -92,7 +111,9 @@ class ChurnPredictor:
         if "initial_plan" in df.columns:
             df = pd.get_dummies(df, columns=["initial_plan"], drop_first=True)
 
-        feature_cols = [c for c in df.columns if c in feature_cols or c.startswith("channel_") or c.startswith("initial_plan_")]
+        feature_cols = [
+            c for c in df.columns if c in feature_cols or c.startswith("channel_") or c.startswith("initial_plan_")
+        ]
 
         X = df[feature_cols].fillna(0)
         y = df["is_churned"]

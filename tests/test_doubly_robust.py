@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
-import pytest
-
 from data_analytics.doubly_robust import (
     DoublyRobustEngine,
     DoublyRobustResult,

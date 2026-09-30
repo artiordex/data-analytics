@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: feature_store.py
+# 경로: src/data_analytics/feature_store.py
+# 목적: ASOF 결합 기반 시점 정합성(Point-in-Time) 피처 스토어를 관리함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Point-in-Time Correct Feature Store Engine with ASOF Joins.
 
 Eliminates label leakage and target snooping in offline machine learning and historical analytics
@@ -11,7 +20,6 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
 
 import duckdb
 import numpy as np
@@ -24,20 +32,21 @@ logger = logging.getLogger("data_analytics.feature_store")
 
 @dataclass
 class FeatureViewMeta:
+    """피처 뷰의 메타데이터 및 등록 정보를 저장함."""
     name: str
     entity_key: str
     timestamp_col: str
-    feature_cols: List[str]
+    feature_cols: list[str]
     description: str
 
 
 class FeatureStoreEngine:
-    """Lightweight in-process Feature Store for point-in-time correct training dataset extraction."""
+    """관측 시점 이전의 최신 피처 스냅샷만을 결합하는 ASOF 조인 기반 시점 정합성 피처 스토어를 제공함."""
 
-    def __init__(self, storage_dir: Optional[Path] = None) -> None:
+    def __init__(self, storage_dir: Path | None = None) -> None:
         self.storage_dir = storage_dir or (PROCESSED_DATA_DIR / "feature_store")
         self.storage_dir.mkdir(parents=True, exist_ok=True)
-        self.registry: Dict[str, FeatureViewMeta] = {}
+        self.registry: dict[str, FeatureViewMeta] = {}
         self.con = duckdb.connect(":memory:")
 
     def register_feature_view(
@@ -46,7 +55,7 @@ class FeatureStoreEngine:
         df: pd.DataFrame,
         entity_key: str,
         timestamp_col: str,
-        feature_cols: List[str],
+        feature_cols: list[str],
         description: str = "",
     ) -> FeatureViewMeta:
         """Registers and persists a feature view into columnar Parquet format."""
@@ -76,7 +85,7 @@ class FeatureStoreEngine:
         observations: pd.DataFrame,
         observation_entity_key: str,
         observation_timestamp_col: str,
-        feature_view_names: List[str],
+        feature_view_names: list[str],
     ) -> pd.DataFrame:
         """Executes point-in-time correct ASOF JOINs to guarantee zero future data leakage.
 
@@ -100,7 +109,7 @@ class FeatureStoreEngine:
             sql = f"""
             SELECT
                 t.*,
-                {', '.join([f'f.{col} AS {view_name}__{col}' for col in meta.feature_cols])}
+                {", ".join([f"f.{col} AS {view_name}__{col}" for col in meta.feature_cols])}
             FROM {current_table} t
             ASOF LEFT JOIN {view_name} f
                 ON t.{observation_entity_key} = f.{meta.entity_key}
@@ -113,7 +122,7 @@ class FeatureStoreEngine:
         return result_df
 
     @classmethod
-    def generate_sample_feature_streams(cls) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    def generate_sample_feature_streams(cls) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """Generates realistic entity events and asynchronous feature snapshots."""
         np.random.seed(42)
         n_users = 200
@@ -124,26 +133,30 @@ class FeatureStoreEngine:
             base_date = datetime(2025, 1, 1)
             for day in range(0, 90, 7):  # weekly snapshots
                 ts = base_date + timedelta(days=int(day))
-                engagement_records.append({
-                    "user_id": f"USR_{uid:04d}",
-                    "feature_ts": ts,
-                    "weekly_active_days": int(np.random.randint(1, 8)),
-                    "app_minutes": round(float(np.random.gamma(30, 2)), 1),
-                })
+                engagement_records.append(
+                    {
+                        "user_id": f"USR_{uid:04d}",
+                        "feature_ts": ts,
+                        "weekly_active_days": int(np.random.randint(1, 8)),
+                        "app_minutes": round(float(np.random.gamma(30, 2)), 1),
+                    }
+                )
         df_engagement = pd.DataFrame(engagement_records)
 
         # 2. Feature Stream 2: Monthly Credit & Financial Risk Profile
         financial_records = []
         for uid in range(1, n_users + 1):
             base_date = datetime(2025, 1, 1)
-            for month in range(0, 4):  # monthly snapshots
+            for month in range(4):  # monthly snapshots
                 ts = base_date + timedelta(days=int(month * 30))
-                financial_records.append({
-                    "user_id": f"USR_{uid:04d}",
-                    "financial_ts": ts,
-                    "credit_score": int(np.random.normal(720, 40)),
-                    "debt_to_income": round(float(np.random.uniform(0.1, 0.45)), 3),
-                })
+                financial_records.append(
+                    {
+                        "user_id": f"USR_{uid:04d}",
+                        "financial_ts": ts,
+                        "credit_score": int(np.random.normal(720, 40)),
+                        "debt_to_income": round(float(np.random.uniform(0.1, 0.45)), 3),
+                    }
+                )
         df_financial = pd.DataFrame(financial_records)
 
         # 3. Observation Table: Purchase/Conversion events at arbitrary times
@@ -155,12 +168,14 @@ class FeatureStoreEngine:
                 event_hour = int(np.random.randint(0, 24))
                 event_ts = datetime(2025, 1, 1) + timedelta(days=event_day, hours=event_hour)
                 converted = int(np.random.random() < 0.25)
-                obs_records.append({
-                    "event_id": f"EVT_{len(obs_records)+1:05d}",
-                    "user_id": f"USR_{uid:04d}",
-                    "event_ts": event_ts,
-                    "target_conversion": converted,
-                })
+                obs_records.append(
+                    {
+                        "event_id": f"EVT_{len(obs_records) + 1:05d}",
+                        "user_id": f"USR_{uid:04d}",
+                        "event_ts": event_ts,
+                        "target_conversion": converted,
+                    }
+                )
         df_obs = pd.DataFrame(obs_records).sort_values("event_ts").reset_index(drop=True)
 
         return df_engagement, df_financial, df_obs

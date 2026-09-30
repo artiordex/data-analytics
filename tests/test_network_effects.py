@@ -1,7 +1,7 @@
 """Unit tests for Network Effects & Viral Growth Analytics Engine."""
 
 import pytest
-import numpy as np
+
 from data_analytics.network_effects import (
     NetworkEffectsEngine,
     generate_synthetic_adoption_curve,

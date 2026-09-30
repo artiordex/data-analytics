@@ -16,25 +16,29 @@ from data_analytics.visualizer import Visualizer
 
 @pytest.fixture
 def sample_transactions() -> pd.DataFrame:
-    return pd.DataFrame([
-        {"user_id": "U1", "transaction_date": "2025-01-10", "amount": 29000},
-        {"user_id": "U2", "transaction_date": "2025-01-15", "amount": 99000},
-        {"user_id": "U1", "transaction_date": "2025-02-10", "amount": 29000},
-        {"user_id": "U2", "transaction_date": "2025-02-15", "amount": 99000},
-        {"user_id": "U3", "transaction_date": "2025-02-20", "amount": 29000},
-    ])
+    return pd.DataFrame(
+        [
+            {"user_id": "U1", "transaction_date": "2025-01-10", "amount": 29000},
+            {"user_id": "U2", "transaction_date": "2025-01-15", "amount": 99000},
+            {"user_id": "U1", "transaction_date": "2025-02-10", "amount": 29000},
+            {"user_id": "U2", "transaction_date": "2025-02-15", "amount": 99000},
+            {"user_id": "U3", "transaction_date": "2025-02-20", "amount": 29000},
+        ]
+    )
 
 
 @pytest.fixture
 def sample_funnel() -> pd.DataFrame:
-    return pd.DataFrame([
-        {"user_id": "U1", "stage": "1. 방문"},
-        {"user_id": "U2", "stage": "1. 방문"},
-        {"user_id": "U3", "stage": "1. 방문"},
-        {"user_id": "U1", "stage": "2. 가입"},
-        {"user_id": "U2", "stage": "2. 가입"},
-        {"user_id": "U1", "stage": "3. 유료"},
-    ])
+    return pd.DataFrame(
+        [
+            {"user_id": "U1", "stage": "1. 방문"},
+            {"user_id": "U2", "stage": "1. 방문"},
+            {"user_id": "U3", "stage": "1. 방문"},
+            {"user_id": "U1", "stage": "2. 가입"},
+            {"user_id": "U2", "stage": "2. 가입"},
+            {"user_id": "U1", "stage": "3. 유료"},
+        ]
+    )
 
 
 def test_calculate_mrr(sample_transactions: pd.DataFrame) -> None:
@@ -129,4 +133,3 @@ def test_high_volume_event_generator(tmp_path: Path) -> None:
     assert "session_id" in df.columns
     assert "device" in df.columns
     assert "event_type" in df.columns
-

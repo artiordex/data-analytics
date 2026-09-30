@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: competing_risks.py
+# 경로: src/data_analytics/competing_risks.py
+# 목적: 다중 원인 고객 이탈에 대한 경합 위험 생존 분석을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Competing Risks Survival Engine for Multi-Cause Churn & Failure Modes.
 
 Implements Cumulative Incidence Function (CIF) via the Aalen-Johansen estimator
@@ -11,8 +20,8 @@ fraud suspension) as independent right-censoring.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -30,47 +39,47 @@ DEFAULT_EVENT_NAMES = {
 
 @dataclass
 class CauseSummary:
-    """Summary of cumulative incidence for a specific competing failure cause."""
+    """개별 경쟁 위험 원인별 발생 건수 및 최종 누적 발현율(CIF)을 저장함."""
 
     cause_id: int
     cause_name: str
     total_events: int
     percentage: float
-    cif_milestones: Dict[int, float]
-    naive_km_milestones: Dict[int, float]
-    bias_gap_pct: Dict[int, float]  # (Naive KM - True CIF) in percentage points
+    cif_milestones: dict[int, float]
+    naive_km_milestones: dict[int, float]
+    bias_gap_pct: dict[int, float]  # (Naive KM - True CIF) in percentage points
 
 
 @dataclass
 class CauseHazardRatio:
-    """Cause-Specific Cox Proportional Hazards regression result for an event type."""
+    """원인특이적 Cox 비례위험 모형의 위험비(Hazard Ratio) 및 신뢰구간을 저장함."""
 
     cause_id: int
     cause_name: str
     concordance_index: float
-    coefficients: Dict[str, float]
-    hazard_ratios: Dict[str, float]  # exp(coef)
-    p_values: Dict[str, float]
-    ci_95: Dict[str, Tuple[float, float]]
+    coefficients: dict[str, float]
+    hazard_ratios: dict[str, float]  # exp(coef)
+    p_values: dict[str, float]
+    ci_95: dict[str, tuple[float, float]]
     summary_df: pd.DataFrame
 
 
 @dataclass
 class CompetingRisksResult:
-    """Comprehensive multi-state competing risks diagnostic result."""
+    """Aalen-Johansen 누적 발현 함수 및 다원인 이탈 분석 종합 결과를 저장함."""
 
     total_subjects: int
     censored_count: int
     censored_pct: float
-    causes: Dict[int, CauseSummary]
+    causes: dict[int, CauseSummary]
     cif_timeline_df: pd.DataFrame
-    cause_specific_hazards: Dict[int, CauseHazardRatio]
+    cause_specific_hazards: dict[int, CauseHazardRatio]
     milestone_comparison_df: pd.DataFrame
-    insights: List[str]
+    insights: list[str]
 
 
 class CompetingRisksEngine:
-    """Enterprise multi-state survival analysis engine for SaaS & FinTech."""
+    """다양한 이탈 원인이 상호 경쟁하는 환경에서 Aalen-Johansen 기법으로 비모수적 발현율을 계산함."""
 
     @classmethod
     def generate_saas_churn_dataset(
@@ -108,12 +117,7 @@ class CompetingRisksEngine:
         vol_risk = np.clip(vol_risk, 0.0005, 0.05)
 
         # Involuntary payment failure risk: driven heavily by card retries and low team seats
-        inv_risk = (
-            0.001
-            + 0.0040 * card_retries
-            + 0.0003 * (mrr > 100).astype(float)
-            - 0.00015 * np.log1p(team_seats)
-        )
+        inv_risk = 0.001 + 0.0040 * card_retries + 0.0003 * (mrr > 100).astype(float) - 0.00015 * np.log1p(team_seats)
         inv_risk = np.clip(inv_risk, 0.0002, 0.04)
 
         # Suspension risk: rare, small baseline + high API/ticket anomaly
@@ -153,18 +157,20 @@ class CompetingRisksEngine:
         durations = [max(1.0, d) for d in durations]
         event_names = [DEFAULT_EVENT_NAMES[e] for e in events]
 
-        return pd.DataFrame({
-            "user_id": user_ids,
-            "duration_days": durations,
-            "event_code": events,
-            "event_label": event_names,
-            "mrr": mrr,
-            "team_seats": team_seats,
-            "weekly_sessions": weekly_sessions,
-            "support_tickets": support_tickets,
-            "card_retries": card_retries,
-            "has_discount": has_discount,
-        })
+        return pd.DataFrame(
+            {
+                "user_id": user_ids,
+                "duration_days": durations,
+                "event_code": events,
+                "event_label": event_names,
+                "mrr": mrr,
+                "team_seats": team_seats,
+                "weekly_sessions": weekly_sessions,
+                "support_tickets": support_tickets,
+                "card_retries": card_retries,
+                "has_discount": has_discount,
+            }
+        )
 
     @classmethod
     def fit(
@@ -172,16 +178,16 @@ class CompetingRisksEngine:
         df: pd.DataFrame,
         duration_col: str = "duration_days",
         event_col: str = "event_code",
-        event_names: Optional[Dict[int, str]] = None,
-        covariates: Optional[Sequence[str]] = None,
+        event_names: dict[int, str] | None = None,
+        covariates: Sequence[str] | None = None,
         milestones: Sequence[int] = (30, 60, 90, 180, 365),
     ) -> CompetingRisksResult:
         """Fits multi-cause Aalen-Johansen CIF and Cause-Specific Cox Regressions."""
         data = df.copy()
         names = {**DEFAULT_EVENT_NAMES, **(event_names or {})}
 
-        durations = data[duration_col].values
-        events = data[event_col].values
+        durations = data[duration_col].to_numpy(dtype=float)
+        events = data[event_col].to_numpy(dtype=int)
         n_total = len(data)
 
         unique_events = sorted([e for e in np.unique(events) if e != 0])
@@ -189,9 +195,9 @@ class CompetingRisksEngine:
         censored_pct = round((censored_count / n_total) * 100, 2)
 
         # 1. Fit Aalen-Johansen CIF for each competing event cause
-        aj_fitters: Dict[int, AalenJohansenFitter] = {}
-        km_fitters: Dict[int, KaplanMeierFitter] = {}
-        cause_summaries: Dict[int, CauseSummary] = {}
+        aj_fitters: dict[int, AalenJohansenFitter] = {}
+        km_fitters: dict[int, KaplanMeierFitter] = {}
+        cause_summaries: dict[int, CauseSummary] = {}
 
         # Collect union of event times for master CIF timeline
         all_event_times = sorted(np.unique(np.concatenate(([0.0], durations))))
@@ -205,6 +211,7 @@ class CompetingRisksEngine:
             # Aalen-Johansen CIF
             aj = AalenJohansenFitter(calculate_variance=True)
             import warnings
+
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=Warning, module="lifelines")
                 aj.fit(durations, events, event_of_interest=cause_id)
@@ -219,9 +226,9 @@ class CompetingRisksEngine:
             cif_series = aj.cumulative_density_.iloc[:, 0]
             naive_km_series = 1.0 - km.survival_function_.iloc[:, 0]
 
-            cif_ms: Dict[int, float] = {}
-            naive_ms: Dict[int, float] = {}
-            bias_ms: Dict[int, float] = {}
+            cif_ms: dict[int, float] = {}
+            naive_ms: dict[int, float] = {}
+            bias_ms: dict[int, float] = {}
 
             for m in milestones:
                 cif_val = cls._query_step_function(cif_series, float(m))
@@ -249,7 +256,7 @@ class CompetingRisksEngine:
         timeline_df["cif_total_all_causes"] = timeline_df[cif_cols].sum(axis=1)
 
         # 2. Fit Cause-Specific Cox Proportional Hazards for each event
-        cox_results: Dict[int, CauseHazardRatio] = {}
+        cox_results: dict[int, CauseHazardRatio] = {}
         if covariates is not None and len(covariates) > 0:
             for cause_id in unique_events:
                 c_name = names.get(cause_id, f"Cause {cause_id}")
@@ -300,14 +307,16 @@ class CompetingRisksEngine:
         comparison_rows = []
         for cause_id, cs in cause_summaries.items():
             for m in milestones:
-                comparison_rows.append({
-                    "cause_id": cause_id,
-                    "cause_name": cs.cause_name,
-                    "milestone_days": int(m),
-                    "true_cif_pct": cs.cif_milestones[int(m)],
-                    "naive_km_pct": cs.naive_km_milestones[int(m)],
-                    "bias_overestimate_pct": cs.bias_gap_pct[int(m)],
-                })
+                comparison_rows.append(
+                    {
+                        "cause_id": cause_id,
+                        "cause_name": cs.cause_name,
+                        "milestone_days": int(m),
+                        "true_cif_pct": cs.cif_milestones[int(m)],
+                        "naive_km_pct": cs.naive_km_milestones[int(m)],
+                        "bias_overestimate_pct": cs.bias_gap_pct[int(m)],
+                    }
+                )
         milestone_df = pd.DataFrame(comparison_rows)
 
         # 4. Generate Strategic Insights
@@ -343,10 +352,10 @@ class CompetingRisksEngine:
         cls,
         n_total: int,
         censored_pct: float,
-        cause_summaries: Dict[int, CauseSummary],
-        cox_results: Dict[int, CauseHazardRatio],
+        cause_summaries: dict[int, CauseSummary],
+        cox_results: dict[int, CauseHazardRatio],
         milestones: Sequence[int],
-    ) -> List[str]:
+    ) -> list[str]:
         insights = []
         insights.append(
             f"Analyzed {n_total:,} subscriber journeys across {len(cause_summaries)} distinct competing failure causes; "
@@ -378,14 +387,16 @@ class CompetingRisksEngine:
                 p = chr_res.p_values.get(cov, 1.0)
                 if p < 0.05:
                     if hr < 0.85:
-                        top_protective.append(f"{cov} (HR {hr:.2f}, -{(1 - hr)*100:.0f}%)")
+                        top_protective.append(f"{cov} (HR {hr:.2f}, -{(1 - hr) * 100:.0f}%)")
                     elif hr > 1.15:
-                        top_risk.append(f"{cov} (HR {hr:.2f}, +{(hr - 1)*100:.0f}%)")
+                        top_risk.append(f"{cov} (HR {hr:.2f}, +{(hr - 1) * 100:.0f}%)")
 
             cause_name = chr_res.cause_name
             if top_risk:
                 insights.append(f"Primary risk drivers for '{cause_name}': {', '.join(top_risk[:2])}.")
             if top_protective:
-                insights.append(f"Primary retention drivers protecting against '{cause_name}': {', '.join(top_protective[:2])}.")
+                insights.append(
+                    f"Primary retention drivers protecting against '{cause_name}': {', '.join(top_protective[:2])}."
+                )
 
         return insights

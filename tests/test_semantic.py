@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import pandas as pd
-import pytest
-
 from data_analytics.semantic_layer import SemanticMetricsEngine
 
 

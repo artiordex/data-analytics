@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: semantic_layer.py
+# 경로: src/data_analytics/semantic_layer.py
+# 목적: DuckDB 기반 인메모리 시맨틱 메트릭스 레이어를 제공함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """DuckDB In-Memory Semantic Metrics Layer & Partitioned Data Lake Engine.
 
 Implements centralized business logic metrics (MRR Decomposition, Cohort Retention,
@@ -9,7 +18,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
 
 import duckdb
 import pandas as pd
@@ -21,6 +29,7 @@ logger = logging.getLogger("data_analytics.semantic")
 
 @dataclass
 class UnitEconomicsResult:
+    """시맨틱 레이어에서 집계된 코호트 유닛 이코노믹스 지표를 저장함."""
     total_revenue: float
     total_customers: int
     arpu: float
@@ -31,17 +40,18 @@ class UnitEconomicsResult:
 
 
 class SemanticMetricsEngine:
-    """dbt-style semantic metrics layer executing over local Parquet lakes."""
+    """DuckDB 인메모리 엔진을 활용하여 파티셔닝된 데이터 레이크에 일관된 비즈니스 로직을 적용함."""
 
     @classmethod
     def query_mrr_decomposition(
         cls,
-        parquet_path: Optional[Union[str, Path]] = None,
+        parquet_path: str | Path | None = None,
     ) -> pd.DataFrame:
         """Decomposes Monthly Recurring Revenue into New, Expansion, and Churned MRR via DuckDB window SQL."""
         p = Path(parquet_path) if parquet_path else (SAMPLES_DATA_DIR / "transactions.parquet")
         if not p.exists():
             from data_analytics.generator import generate_datasets
+
             generate_datasets()
 
         query = f"""
@@ -97,13 +107,14 @@ class SemanticMetricsEngine:
     @classmethod
     def calculate_unit_economics(
         cls,
-        tx_parquet: Optional[Union[str, Path]] = None,
+        tx_parquet: str | Path | None = None,
         marketing_spend_monthly_est: float = 15000000.0,  # 15M KRW / month
     ) -> UnitEconomicsResult:
         """Calculates SaaS unit economics (CAC, LTV/CAC, Payback period) via DuckDB OLAP."""
         p = Path(tx_parquet) if tx_parquet else (SAMPLES_DATA_DIR / "transactions.parquet")
         if not p.exists():
             from data_analytics.generator import generate_datasets
+
             generate_datasets()
 
         query = f"""
@@ -152,8 +163,8 @@ class SemanticMetricsEngine:
     @classmethod
     def partition_parquet_dataset(
         cls,
-        source_parquet: Optional[Union[str, Path]] = None,
-        target_dir: Optional[Union[str, Path]] = None,
+        source_parquet: str | Path | None = None,
+        target_dir: str | Path | None = None,
     ) -> Path:
         """Partitions monolithic Parquet dataset into Hive-partitioned directory structure."""
         src = Path(source_parquet) if source_parquet else (SAMPLES_DATA_DIR / "transactions.parquet")

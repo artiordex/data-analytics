@@ -16,11 +16,13 @@ from data_analytics.rfm import RFMAnalyzer
 @pytest.fixture
 def mock_transactions() -> pd.DataFrame:
     # 30 transactions across 6 users with varying recency and frequency
-    return pd.DataFrame([
-        {"user_id": f"U{i}", "transaction_date": f"2025-{m:02d}-15", "amount": 29000 if i % 2 == 0 else 99000}
-        for i in range(1, 7)
-        for m in range(1, 6)
-    ])
+    return pd.DataFrame(
+        [
+            {"user_id": f"U{i}", "transaction_date": f"2025-{m:02d}-15", "amount": 29000 if i % 2 == 0 else 99000}
+            for i in range(1, 7)
+            for m in range(1, 6)
+        ]
+    )
 
 
 def test_rfm_analyzer(mock_transactions: pd.DataFrame) -> None:
@@ -58,16 +60,18 @@ def test_churn_predictor_training() -> None:
     np.random.seed(42)
     # Generate mock user features with binary target
     n = 100
-    df = pd.DataFrame({
-        "user_id": [f"U_{i}" for i in range(n)],
-        "total_spend": np.random.uniform(20000, 500000, n),
-        "transaction_count": np.random.randint(1, 20, n),
-        "avg_ticket_size": np.random.uniform(20000, 100000, n),
-        "tenure_days": np.random.randint(30, 400, n),
-        "days_since_last_payment": np.random.randint(5, 120, n),
-        "payment_frequency_ratio": np.random.uniform(0.01, 0.5, n),
-        "is_churned": np.random.choice([0, 1], size=n, p=[0.7, 0.3]),
-    })
+    df = pd.DataFrame(
+        {
+            "user_id": [f"U_{i}" for i in range(n)],
+            "total_spend": np.random.uniform(20000, 500000, n),
+            "transaction_count": np.random.randint(1, 20, n),
+            "avg_ticket_size": np.random.uniform(20000, 100000, n),
+            "tenure_days": np.random.randint(30, 400, n),
+            "days_since_last_payment": np.random.randint(5, 120, n),
+            "payment_frequency_ratio": np.random.uniform(0.01, 0.5, n),
+            "is_churned": np.random.choice([0, 1], size=n, p=[0.7, 0.3]),
+        }
+    )
 
     results, eval_res = ChurnPredictor.train_and_predict(df)
     assert len(results) == n
@@ -80,10 +84,12 @@ def test_churn_predictor_training() -> None:
 def test_time_series_forecaster() -> None:
     # 12 months linear increasing trend
     periods = pd.date_range("2025-01-01", periods=12, freq="MS")
-    df = pd.DataFrame({
-        "period": periods,
-        "mrr": [1000000 + i * 200000 for i in range(12)],
-    })
+    df = pd.DataFrame(
+        {
+            "period": periods,
+            "mrr": [1000000 + i * 200000 for i in range(12)],
+        }
+    )
 
     decomp = TimeSeriesForecaster.decompose_series(df, period=3)
     assert "trend" in decomp.columns
@@ -96,11 +102,13 @@ def test_time_series_forecaster() -> None:
 
 def test_data_profiler() -> None:
     np.random.seed(42)
-    df = pd.DataFrame({
-        "revenue": np.random.exponential(scale=50000, size=50),
-        "orders": np.random.poisson(lam=5, size=50),
-        "category": np.random.choice(["A", "B", "C"], size=50),
-    })
+    df = pd.DataFrame(
+        {
+            "revenue": np.random.exponential(scale=50000, size=50),
+            "orders": np.random.poisson(lam=5, size=50),
+            "category": np.random.choice(["A", "B", "C"], size=50),
+        }
+    )
 
     report = DataProfiler.profile_dataset(df)
     assert len(report.numeric_summary) == 2

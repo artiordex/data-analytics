@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: anomaly_triage.py
+# 경로: src/data_analytics/anomaly_triage.py
+# 목적: 다변량 이상치 탐지 및 합의 앙상블 기반 분류를 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Multivariate Anomaly Triage Engine.
 
 Consensus ensemble of Isolation Forest, Local Outlier Factor (LOF), and Mahalanobis
@@ -8,7 +17,7 @@ explainable outlier scoring in SaaS billing streams.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -19,7 +28,7 @@ from sklearn.preprocessing import RobustScaler
 
 @dataclass
 class AnomalyRecord:
-    """Single flagged anomaly with per-detector votes and explainability."""
+    """단일 이상 거래 및 탐지기별 판정 세부 정보를 저장함."""
 
     index: int
     iso_score: float
@@ -28,13 +37,13 @@ class AnomalyRecord:
     consensus_score: float  # 0.0–1.0; higher = more anomalous
     is_anomaly: bool
     confidence: str  # "HIGH", "MEDIUM", "LOW"
-    top_drivers: List[str] = field(default_factory=list)  # feature names driving anomaly
-    raw: Optional[Dict[str, Any]] = None
+    top_drivers: list[str] = field(default_factory=list)  # feature names driving anomaly
+    raw: dict[str, Any] | None = None
 
 
 @dataclass
 class AnomalyTriageResult:
-    """Full anomaly triage outcome for a dataset."""
+    """다변량 이상치 앙상블 분류 및 우선순위 트리아지 종합 결과를 저장함."""
 
     n_total: int
     n_anomalies: int
@@ -42,14 +51,14 @@ class AnomalyTriageResult:
     # Full scored dataframe (original columns + _iso_score, _lof_score, _mahal_score, _consensus, _is_anomaly)
     scored_df: pd.DataFrame
     # Top-ranked anomalies sorted by consensus score
-    top_anomalies: List[AnomalyRecord]
+    top_anomalies: list[AnomalyRecord]
     # Summary stats per detector
     detector_agreement_pct: float
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 class MultivariateAnomalyEngine:
-    """Consensus Isolation Forest + LOF + Mahalanobis Distance anomaly triage engine."""
+    """Isolation Forest, LOF, 마할라노비스 거리 3종 앙상블을 통해 고위험 이상치를 다각도로 분류함."""
 
     def __init__(
         self,
@@ -95,10 +104,10 @@ class MultivariateAnomalyEngine:
     @staticmethod
     def _top_feature_drivers(
         X_scaled: np.ndarray,
-        feature_names: List[str],
+        feature_names: list[str],
         idx: int,
         top_k: int = 3,
-    ) -> List[str]:
+    ) -> list[str]:
         """Return top-k feature names with highest absolute z-score for a given row."""
         row = X_scaled[idx]
         z = np.abs(row)
@@ -108,7 +117,7 @@ class MultivariateAnomalyEngine:
     def fit_predict(
         self,
         df: pd.DataFrame,
-        feature_cols: Optional[List[str]] = None,
+        feature_cols: list[str] | None = None,
         top_n: int = 20,
     ) -> AnomalyTriageResult:
         """Fit ensemble detectors on df and return AnomalyTriageResult.
@@ -168,7 +177,7 @@ class MultivariateAnomalyEngine:
         scored_df["_is_anomaly"] = is_anomaly
 
         # Build top anomaly records
-        top_anomalies: List[AnomalyRecord] = []
+        top_anomalies: list[AnomalyRecord] = []
         anomaly_indices = np.where(is_anomaly)[0]
         anomaly_indices_sorted = anomaly_indices[np.argsort(consensus[anomaly_indices])[::-1]]
         for i in anomaly_indices_sorted[:top_n]:
@@ -181,20 +190,22 @@ class MultivariateAnomalyEngine:
                 confidence = "LOW"
             top_drivers = self._top_feature_drivers(X_scaled, feature_cols, i)
             raw_row = {col: df.iloc[i][col] for col in df.columns}
-            top_anomalies.append(AnomalyRecord(
-                index=int(df.index[i]) if not isinstance(df.index, pd.RangeIndex) else i,
-                iso_score=float(iso_scores[i]),
-                lof_score=float(lof_scores[i]),
-                mahal_score=float(mahal_scores[i]),
-                consensus_score=float(consensus[i]),
-                is_anomaly=True,
-                confidence=confidence,
-                top_drivers=top_drivers,
-                raw=raw_row,
-            ))
+            top_anomalies.append(
+                AnomalyRecord(
+                    index=int(df.index.values[i]) if not isinstance(df.index, pd.RangeIndex) else i,
+                    iso_score=float(iso_scores[i]),
+                    lof_score=float(lof_scores[i]),
+                    mahal_score=float(mahal_scores[i]),
+                    consensus_score=float(consensus[i]),
+                    is_anomaly=True,
+                    confidence=confidence,
+                    top_drivers=top_drivers,
+                    raw=raw_row,
+                )
+            )
 
         # Generate insights
-        insights: List[str] = []
+        insights: list[str] = []
         if n_anomalies > 0:
             anomaly_rate = n_anomalies / n_total * 100
             insights.append(
@@ -206,7 +217,7 @@ class MultivariateAnomalyEngine:
                 insights.append(
                     f"3개 탐지기 전체 일치(HIGH Confidence) 이상치: {len(high_conf)}건 — 즉각 사기/오류 수동 리뷰 우선순위 대상."
                 )
-            all_drivers: Dict[str, int] = {}
+            all_drivers: dict[str, int] = {}
             for a in top_anomalies:
                 for d in a.top_drivers:
                     all_drivers[d] = all_drivers.get(d, 0) + 1

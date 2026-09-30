@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: doubly_robust.py
+# 경로: src/data_analytics/doubly_robust.py
+# 목적: AIPW 기반 이중 강건(Doubly Robust) 인과추론 및 선택 편향을 보정함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Doubly Robust Causal Estimation & Inverse Probability Weighting (AIPW / IPTW) Engine.
 
 Implements Augmented Inverse Probability Weighting (AIPW), Inverse Probability
@@ -11,8 +20,8 @@ the causal treatment effect estimate remains asymptotically unbiased and efficie
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -24,38 +33,38 @@ logger = logging.getLogger("data_analytics.doubly_robust")
 
 @dataclass
 class EstimatorComparison:
-    """Benchmark comparing multiple causal estimators against naive difference."""
+    """단순 평균, 회귀 보정, 역확률 가중, 이중 강건 추정치 간의 편향 비교를 저장함."""
 
     naive_difference: float
     naive_p_value: float
     iptw_estimate: float
-    iptw_ci_95: Tuple[float, float]
+    iptw_ci_95: tuple[float, float]
     regression_adjustment_estimate: float
-    regression_ci_95: Tuple[float, float]
+    regression_ci_95: tuple[float, float]
     aipw_doubly_robust_estimate: float
     aipw_se: float
-    aipw_ci_95: Tuple[float, float]
+    aipw_ci_95: tuple[float, float]
     aipw_p_value: float
     confounding_bias_gap: float  # Naive - AIPW
 
 
 @dataclass
 class DoublyRobustResult:
-    """Complete doubly robust causal inference and common support result."""
+    """AIPW(Augmented IPW) 기반 인과 처치 효과 및 표준오차 추정 결과를 저장함."""
 
     total_samples: int
     treated_count: int
     control_count: int
-    covariates: List[str]
+    covariates: list[str]
     comparison: EstimatorComparison
     propensity_overlap_df: pd.DataFrame
     is_statistically_significant: bool
     summary_text: str
-    insights: List[str]
+    insights: list[str]
 
 
 class DoublyRobustEngine:
-    """Enterprise doubly robust causal inference engine for observational product studies."""
+    """성향점수 모형과 결과 예측 모형 중 하나만 올바르게 설정되어도 일치성을 보장하는 이중 강건 인과추론을 수행함."""
 
     @classmethod
     def generate_confounded_saas_experiment(
@@ -86,26 +95,24 @@ class DoublyRobustEngine:
 
         # Outcome generation: baseline + true ATE + confounding effects + noise
         baseline_revenue = (
-            50.0
-            + 0.55 * prior_spend
-            + 1.8 * tenure_months
-            + 4.2 * weekly_active_days
-            - 2.5 * support_tickets
+            50.0 + 0.55 * prior_spend + 1.8 * tenure_months + 4.2 * weekly_active_days - 2.5 * support_tickets
         )
         noise = rng.normal(0, 8.0, size=n_samples)
 
         # Observed revenue: receives treatment lift if treated
         revenue = baseline_revenue + true_ate * treatment + noise
 
-        return pd.DataFrame({
-            "user_id": user_ids,
-            "treatment": treatment,
-            "subsequent_ltv": np.round(revenue, 2),
-            "prior_spend": np.round(prior_spend, 2),
-            "tenure_months": tenure_months,
-            "weekly_active_days": weekly_active_days,
-            "support_tickets": support_tickets,
-        })
+        return pd.DataFrame(
+            {
+                "user_id": user_ids,
+                "treatment": treatment,
+                "subsequent_ltv": np.round(revenue, 2),
+                "prior_spend": np.round(prior_spend, 2),
+                "tenure_months": tenure_months,
+                "weekly_active_days": weekly_active_days,
+                "support_tickets": support_tickets,
+            }
+        )
 
     @classmethod
     def fit(
@@ -113,8 +120,8 @@ class DoublyRobustEngine:
         df: pd.DataFrame,
         treatment_col: str = "treatment",
         outcome_col: str = "subsequent_ltv",
-        covariate_cols: Optional[Sequence[str]] = None,
-        clip_bounds: Tuple[float, float] = (0.02, 0.98),
+        covariate_cols: Sequence[str] | None = None,
+        clip_bounds: tuple[float, float] = (0.02, 0.98),
     ) -> DoublyRobustResult:
         """Computes AIPW Doubly Robust effect, IPTW, and Regression Adjustment."""
         data = df.copy()
@@ -135,7 +142,8 @@ class DoublyRobustEngine:
         y1_mean = float(np.mean(y[w == 1]))
         y0_mean = float(np.mean(y[w == 0]))
         naive_diff = y1_mean - y0_mean
-        t_stat, naive_p = stats.ttest_ind(y[w == 1], y[w == 0], equal_var=False)
+        tt_res = stats.ttest_ind(y[w == 1], y[w == 0], equal_var=False)
+        naive_p = float(np.asarray(tt_res.pvalue).item())
 
         # 2. Propensity Score Model e(X) = P(W = 1 | X)
         ps_model = LogisticRegression(max_iter=500)
@@ -146,15 +154,23 @@ class DoublyRobustEngine:
         # Propensity score common support diagnostics
         treated_ps = e_hat[w == 1]
         control_ps = e_hat[w == 0]
-        overlap_df = pd.DataFrame({
-            "Group": ["Treated (W=1)", "Control (W=0)"],
-            "Count": [treated_count, control_count],
-            "Min_PS": [round(float(np.min(treated_ps)), 4), round(float(np.min(control_ps)), 4)],
-            "Q25_PS": [round(float(np.percentile(treated_ps, 25)), 4), round(float(np.percentile(control_ps, 25)), 4)],
-            "Median_PS": [round(float(np.median(treated_ps)), 4), round(float(np.median(control_ps)), 4)],
-            "Q75_PS": [round(float(np.percentile(treated_ps, 75)), 4), round(float(np.percentile(control_ps, 75)), 4)],
-            "Max_PS": [round(float(np.max(treated_ps)), 4), round(float(np.max(control_ps)), 4)],
-        })
+        overlap_df = pd.DataFrame(
+            {
+                "Group": ["Treated (W=1)", "Control (W=0)"],
+                "Count": [treated_count, control_count],
+                "Min_PS": [round(float(np.min(treated_ps)), 4), round(float(np.min(control_ps)), 4)],
+                "Q25_PS": [
+                    round(float(np.percentile(treated_ps, 25)), 4),
+                    round(float(np.percentile(control_ps, 25)), 4),
+                ],
+                "Median_PS": [round(float(np.median(treated_ps)), 4), round(float(np.median(control_ps)), 4)],
+                "Q75_PS": [
+                    round(float(np.percentile(treated_ps, 75)), 4),
+                    round(float(np.percentile(control_ps, 75)), 4),
+                ],
+                "Max_PS": [round(float(np.max(treated_ps)), 4), round(float(np.max(control_ps)), 4)],
+            }
+        )
 
         # 3. Inverse Probability of Treatment Weighting (IPTW / Horvitz-Thompson)
         iptw_weights_1 = w / e_hat
@@ -181,11 +197,7 @@ class DoublyRobustEngine:
         g_comp_ci = (round(g_comp_tau - 1.96 * g_comp_se, 2), round(g_comp_tau + 1.96 * g_comp_se, 2))
 
         # 5. Augmented Inverse Probability Weighting (AIPW - Doubly Robust)
-        gamma = (
-            (mu1_hat - mu0_hat)
-            + (w * (y - mu1_hat) / e_hat)
-            - ((1.0 - w) * (y - mu0_hat) / (1.0 - e_hat))
-        )
+        gamma = (mu1_hat - mu0_hat) + (w * (y - mu1_hat) / e_hat) - ((1.0 - w) * (y - mu0_hat) / (1.0 - e_hat))
         aipw_tau = float(np.mean(gamma))
         aipw_se = float(np.std(gamma) / np.sqrt(n_total))
         aipw_ci = (round(aipw_tau - 1.96 * aipw_se, 2), round(aipw_tau + 1.96 * aipw_se, 2))
@@ -238,7 +250,7 @@ class DoublyRobustEngine:
         n_total: int,
         n_treated: int,
         n_control: int,
-    ) -> List[str]:
+    ) -> list[str]:
         insights = []
         insights.append(
             f"Analyzed {n_total:,} observational users ({n_treated:,} treated, {n_control:,} control) across propensity and outcome models."
@@ -262,7 +274,7 @@ class DoublyRobustEngine:
             )
 
         insights.append(
-            f"Double robustness holds: Consistency guaranteed even if either the propensity logit or the ridge outcome model is misspecified."
+            "Double robustness holds: Consistency guaranteed even if either the propensity logit or the ridge outcome model is misspecified."
         )
 
         return insights

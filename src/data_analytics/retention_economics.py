@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: retention_economics.py
+# 경로: src/data_analytics/retention_economics.py
+# 목적: 코호트 리텐션(GRR/NRR) 및 고객 가치 경제성을 모델링함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Retention Economics & Customer Value Modeling Engine.
 
 Deep-dive into the economic impact of customer retention:
@@ -12,7 +21,6 @@ Deep-dive into the economic impact of customer retention:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -20,22 +28,22 @@ import pandas as pd
 
 @dataclass
 class RetentionCohortMetrics:
-    """Retention and revenue metrics for a single cohort."""
+    """개별 코호트의 기간별 순 매출 유지율(NRR) 및 총 매출 유지율(GRR)을 저장함."""
 
     cohort_label: str
     cohort_size: int
     initial_mrr: float
     # By period: (period, surviving_customers, surviving_mrr, grr, nrr)
     period_data: pd.DataFrame
-    grr_12m: float   # Gross Revenue Retention at 12 months
-    nrr_12m: float   # Net Revenue Retention at 12 months (includes expansion)
+    grr_12m: float  # Gross Revenue Retention at 12 months
+    nrr_12m: float  # Net Revenue Retention at 12 months (includes expansion)
     avg_monthly_churn_rate: float
-    ltv_per_customer: float   # Churn-adjusted LTV
+    ltv_per_customer: float  # Churn-adjusted LTV
 
 
 @dataclass
 class MRRWaterfallResult:
-    """MRR waterfall decomposition for a single period."""
+    """신규, 확장, 다운그레이드, 이탈로 분해된 MRR 워터폴 결과를 저장함."""
 
     period: str
     starting_mrr: float
@@ -50,35 +58,35 @@ class MRRWaterfallResult:
 
 @dataclass
 class ChurnROISimulation:
-    """ROI impact of improving churn rate by N basis points."""
+    """이탈률 개선 시 발생하는 연간 반복 매출(ARR) 증가 효과를 저장함."""
 
     baseline_monthly_churn_pct: float
     improved_monthly_churn_pct: float
     improvement_bps: float
     baseline_arr: float
     n_months: int
-    arr_delta: float          # ARR gained from churn improvement
-    arr_delta_pct: float      # % uplift in ARR
+    arr_delta: float  # ARR gained from churn improvement
+    arr_delta_pct: float  # % uplift in ARR
     ltv_delta_per_customer: float
-    payback_months: Optional[float]  # months to recover CSM investment
+    payback_months: float | None  # months to recover CSM investment
     csm_investment: float
 
 
 @dataclass
 class RetentionEconomicsReport:
-    """Comprehensive retention economics analysis."""
+    """리텐션 코호트, MRR 워터폴 회계 및 이탈 방지 투자 회수율 종합 리포트를 저장함."""
 
-    cohort_metrics: List[RetentionCohortMetrics]
-    mrr_waterfall: List[MRRWaterfallResult]
+    cohort_metrics: list[RetentionCohortMetrics]
+    mrr_waterfall: list[MRRWaterfallResult]
     churn_roi: ChurnROISimulation
     portfolio_nrr: float
     portfolio_grr: float
     expansion_cagr: float
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 class RetentionEconomicsEngine:
-    """Retention economics, LTV, MRR waterfall, and churn ROI engine."""
+    """B2B SaaS 기업의 순매출 유지율과 이탈 방지 활동의 재무적 가치를 모델링함."""
 
     def compute_cohort_retention(
         self,
@@ -106,13 +114,15 @@ class RetentionEconomicsEngine:
 
         for t in range(n_months + 1):
             if t == 0:
-                rows.append({
-                    "period": t,
-                    "surviving_customers": round(surviving),
-                    "surviving_mrr": round(mrr, 2),
-                    "grr": 1.0,
-                    "nrr": 1.0,
-                })
+                rows.append(
+                    {
+                        "period": t,
+                        "surviving_customers": round(surviving),
+                        "surviving_mrr": round(mrr, 2),
+                        "grr": 1.0,
+                        "nrr": 1.0,
+                    }
+                )
                 continue
             # Churn
             churned = surviving * monthly_churn_rate
@@ -126,14 +136,16 @@ class RetentionEconomicsEngine:
                 arpu = mrr / surviving
 
             grr = mrr_after_churn / initial_mrr  # gross: no expansion
-            nrr = mrr / initial_mrr               # net: includes expansion
-            rows.append({
-                "period": t,
-                "surviving_customers": round(surviving),
-                "surviving_mrr": round(mrr, 2),
-                "grr": round(grr, 4),
-                "nrr": round(nrr, 4),
-            })
+            nrr = mrr / initial_mrr  # net: includes expansion
+            rows.append(
+                {
+                    "period": t,
+                    "surviving_customers": round(surviving),
+                    "surviving_mrr": round(mrr, 2),
+                    "grr": round(grr, 4),
+                    "nrr": round(nrr, 4),
+                }
+            )
 
         df = pd.DataFrame(rows)
         grr_12m = float(df[df["period"] == min(12, n_months)]["grr"].values[0])
@@ -155,13 +167,13 @@ class RetentionEconomicsEngine:
 
     def build_mrr_waterfall(
         self,
-        periods: List[str],
-        new_mrr: List[float],
-        expansion_mrr: List[float],
-        contraction_mrr: List[float],
-        churn_mrr: List[float],
+        periods: list[str],
+        new_mrr: list[float],
+        expansion_mrr: list[float],
+        contraction_mrr: list[float],
+        churn_mrr: list[float],
         starting_mrr: float = 0.0,
-    ) -> List[MRRWaterfallResult]:
+    ) -> list[MRRWaterfallResult]:
         """Build MRR waterfall from component vectors.
 
         Args:
@@ -172,7 +184,7 @@ class RetentionEconomicsEngine:
             churn_mrr: Churned MRR (positive numbers).
             starting_mrr: MRR at start of first period.
         """
-        waterfall: List[MRRWaterfallResult] = []
+        waterfall: list[MRRWaterfallResult] = []
         current = starting_mrr
         for i, period in enumerate(periods):
             n = new_mrr[i]
@@ -182,17 +194,19 @@ class RetentionEconomicsEngine:
             ending = current + n + e - c - ch
             net_new = n + e - c - ch
             growth = (ending - current) / max(current, 1.0) * 100
-            waterfall.append(MRRWaterfallResult(
-                period=period,
-                starting_mrr=round(current, 2),
-                new_mrr=round(n, 2),
-                expansion_mrr=round(e, 2),
-                contraction_mrr=round(c, 2),
-                churn_mrr=round(ch, 2),
-                ending_mrr=round(ending, 2),
-                net_new_mrr=round(net_new, 2),
-                growth_rate_pct=round(growth, 2),
-            ))
+            waterfall.append(
+                MRRWaterfallResult(
+                    period=period,
+                    starting_mrr=round(current, 2),
+                    new_mrr=round(n, 2),
+                    expansion_mrr=round(e, 2),
+                    contraction_mrr=round(c, 2),
+                    churn_mrr=round(ch, 2),
+                    ending_mrr=round(ending, 2),
+                    net_new_mrr=round(net_new, 2),
+                    growth_rate_pct=round(growth, 2),
+                )
+            )
             current = ending
         return waterfall
 
@@ -225,8 +239,8 @@ class RetentionEconomicsEngine:
         mrr_base = baseline_mrr
         mrr_improved = baseline_mrr
         for _ in range(n_months):
-            mrr_base *= (1 - baseline_rate)
-            mrr_improved *= (1 - improved_rate)
+            mrr_base *= 1 - baseline_rate
+            mrr_improved *= 1 - improved_rate
 
         arr_base_end = mrr_base * 12
         arr_improved_end = mrr_improved * 12
@@ -239,7 +253,7 @@ class RetentionEconomicsEngine:
         ltv_delta = ltv_improved - avg_ltv
 
         # Payback: months until cumulative ARR delta ≥ CSM investment
-        monthly_delta = (mrr_improved - mrr_base)  # approximate
+        monthly_delta = mrr_improved - mrr_base  # approximate
         if monthly_delta > 0:
             payback = csm_investment / (monthly_delta * 12)
         else:
@@ -260,14 +274,14 @@ class RetentionEconomicsEngine:
 
     def full_report(
         self,
-        cohort_specs: List[Dict],  # [{label, customers, mrr, churn_rate, expansion_rate}]
-        waterfall_data: Optional[Dict] = None,
+        cohort_specs: list[dict],  # [{label, customers, mrr, churn_rate, expansion_rate}]
+        waterfall_data: dict | None = None,
         churn_improvement_bps: float = 50.0,
         baseline_arr: float = 5_000_000.0,
         avg_customers: int = 500,
     ) -> RetentionEconomicsReport:
         """Run full retention economics analysis."""
-        cohort_metrics: List[RetentionCohortMetrics] = []
+        cohort_metrics: list[RetentionCohortMetrics] = []
         for spec in cohort_specs:
             cm = self.compute_cohort_retention(
                 cohort_label=spec.get("label", "unknown"),
@@ -285,7 +299,6 @@ class RetentionEconomicsEngine:
             # Synthetic 6-month waterfall
             months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
             base = baseline_arr / 12
-            import random
             rng_obj = np.random.default_rng(42)
             mrr_waterfall = self.build_mrr_waterfall(
                 periods=months,
@@ -320,7 +333,9 @@ class RetentionEconomicsEngine:
             f"포트폴리오 평균 NRR (12M): {portfolio_nrr:.1f}% (Negative Churn: 100% 이상 목표).",
             f"이탈률 {churn_improvement_bps:.0f}bps 개선 시 12개월 ARR 증분: ₩{churn_roi.arr_delta:+,.0f} ({churn_roi.arr_delta_pct:+.1f}%).",
             f"고객 1인당 LTV 개선분: ₩{churn_roi.ltv_delta_per_customer:+,.0f}.",
-            f"CSM 투자 ₩{churn_roi.csm_investment:,.0f}의 ARR 회수 기간: {churn_roi.payback_months:.1f}개월." if churn_roi.payback_months else "CSM 투자 회수 불가 (이탈률 개선 효과 불충분).",
+            f"CSM 투자 ₩{churn_roi.csm_investment:,.0f}의 ARR 회수 기간: {churn_roi.payback_months:.1f}개월."
+            if churn_roi.payback_months
+            else "CSM 투자 회수 불가 (이탈률 개선 효과 불충분).",
         ]
 
         return RetentionEconomicsReport(
@@ -334,10 +349,13 @@ class RetentionEconomicsEngine:
         )
 
 
-def generate_synthetic_cohort_specs(n_cohorts: int = 4, seed: int = 42) -> List[Dict]:
+def generate_synthetic_cohort_specs(n_cohorts: int = 4, seed: int = 42) -> list[dict]:
     """Generate diverse SaaS cohort parameter specs for simulation."""
     rng = np.random.default_rng(seed)
-    labels = [f"Q{i//3+1}{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i%12]}" for i in range(n_cohorts)]
+    labels = [
+        f"Q{i // 3 + 1}{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i % 12]}"
+        for i in range(n_cohorts)
+    ]
     return [
         {
             "label": labels[i],
@@ -351,4 +369,3 @@ def generate_synthetic_cohort_specs(n_cohorts: int = 4, seed: int = 42) -> List[
 
 
 # Python type hint fix
-from typing import List  # noqa: E402

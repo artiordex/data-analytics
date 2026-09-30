@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: bayesian_ab.py
+# 경로: src/data_analytics/bayesian_ab.py
+# 목적: 베타-이항 분포 기반 베이지안 A/B 테스트 및 사후 손실을 평가함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Bayesian A/B Testing Engine.
 
 Full Bayesian Beta-Binomial and Normal-Normal conjugate A/B testing with:
@@ -11,9 +20,7 @@ Full Bayesian Beta-Binomial and Normal-Normal conjugate A/B testing with:
 
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy import stats
@@ -21,7 +28,7 @@ from scipy import stats
 
 @dataclass
 class BayesianVariantResult:
-    """Per-variant posterior statistics."""
+    """베이지안 A/B 테스트 개별 변형군의 사후 분포 및 위험도 지표를 저장함."""
 
     name: str
     n_obs: int
@@ -31,30 +38,30 @@ class BayesianVariantResult:
     posterior_beta: float
     posterior_mean: float
     posterior_std: float
-    credible_interval_95: Tuple[float, float]
+    credible_interval_95: tuple[float, float]
     prob_best: float
     expected_loss: float
 
 
 @dataclass
 class BayesianABResult:
-    """Full Bayesian A/B test evaluation outcome."""
+    """베타-이항 모델 기반 A/B 테스트 사후 평가 및 의사결정 결론을 저장함."""
 
-    variants: List[BayesianVariantResult]
-    winner: Optional[str]
+    variants: list[BayesianVariantResult]
+    winner: str | None
     rope_conclusion: str  # "CONTROL_PREFERRED", "TREATMENT_PREFERRED", "INCONCLUSIVE", "ROPE"
     prob_treatment_better: float
     relative_uplift_pct: float
-    relative_uplift_ci_95: Tuple[float, float]
+    relative_uplift_ci_95: tuple[float, float]
     expected_loss_control: float
     expected_loss_treatment: float
     recommended_action: str
-    insights: List[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
 
 
 @dataclass
 class BayesianMDEResult:
-    """Minimum Detectable Effect via prior predictive simulation."""
+    """사전 분포 및 표본 크기에 따른 최소 탐지 가능 효과(MDE) 계산 결과를 저장함."""
 
     baseline_rate: float
     mde_absolute: float
@@ -67,19 +74,19 @@ class BayesianMDEResult:
 
 @dataclass
 class MultiArmBayesianResult:
-    """K-arm Bayesian comparison result."""
+    """다중 암(K-Arm) 베이지안 A/B/n 테스트 및 승자 판정 결과를 저장함."""
 
     n_arms: int
-    arm_names: List[str]
-    prob_best: Dict[str, float]
-    expected_losses: Dict[str, float]
-    winner: Optional[str]
-    thompson_allocation: Dict[str, float]  # Recommended traffic split
-    insights: List[str] = field(default_factory=list)
+    arm_names: list[str]
+    prob_best: dict[str, float]
+    expected_losses: dict[str, float]
+    winner: str | None
+    thompson_allocation: dict[str, float]  # Recommended traffic split
+    insights: list[str] = field(default_factory=list)
 
 
 class BayesianABEngine:
-    """Bayesian Beta-Binomial A/B testing with conjugate priors."""
+    """베타-이항 켤레 사후분포, 실질적 동등 구간(ROPE), 기대 손실(EOL) 기반 베이지안 실험 평가를 수행함."""
 
     def __init__(
         self,
@@ -103,23 +110,19 @@ class BayesianABEngine:
         self.n_mc_samples = n_mc_samples
         self.rng = np.random.default_rng(random_state)
 
-    def _posterior_params(
-        self, n_obs: int, n_successes: int
-    ) -> Tuple[float, float]:
+    def _posterior_params(self, n_obs: int, n_successes: int) -> tuple[float, float]:
         """Beta posterior parameters given observations."""
         alpha_post = self.prior_alpha + n_successes
         beta_post = self.prior_beta + (n_obs - n_successes)
         return alpha_post, beta_post
 
-    def _credible_interval(
-        self, alpha: float, beta: float, ci: float = 0.95
-    ) -> Tuple[float, float]:
+    def _credible_interval(self, alpha: float, beta: float, ci: float = 0.95) -> tuple[float, float]:
         """Return equal-tailed credible interval for Beta(alpha, beta)."""
         lo = (1 - ci) / 2
         hi = 1 - lo
         return (
-            stats.beta.ppf(lo, alpha, beta),
-            stats.beta.ppf(hi, alpha, beta),
+            float(stats.beta.ppf(lo, alpha, beta)),
+            float(stats.beta.ppf(hi, alpha, beta)),
         )
 
     def evaluate(
@@ -128,7 +131,7 @@ class BayesianABEngine:
         control_successes: int,
         treatment_n: int,
         treatment_successes: int,
-        variant_names: Tuple[str, str] = ("Control", "Treatment"),
+        variant_names: tuple[str, str] = ("Control", "Treatment"),
     ) -> BayesianABResult:
         """Run Bayesian Beta-Binomial A/B test.
 
@@ -177,20 +180,18 @@ class BayesianABEngine:
                 conversion_rate=round(cr, 6),
                 posterior_alpha=round(a, 2),
                 posterior_beta=round(b, 2),
-                posterior_mean=round(stats.beta.mean(a, b), 6),
-                posterior_std=round(stats.beta.std(a, b), 6),
+                posterior_mean=round(float(stats.beta.mean(a, b)), 6),
+                posterior_std=round(float(stats.beta.std(a, b)), 6),
                 credible_interval_95=(round(ci[0], 6), round(ci[1], 6)),
                 prob_best=round(prob_best, 4),
                 expected_loss=round(exp_loss, 6),
             )
 
         ctrl_result = _variant_result(
-            variant_names[0], control_n, control_successes, ctrl_a, ctrl_b,
-            1.0 - prob_trt_better, loss_ctrl
+            variant_names[0], control_n, control_successes, ctrl_a, ctrl_b, 1.0 - prob_trt_better, loss_ctrl
         )
         trt_result = _variant_result(
-            variant_names[1], treatment_n, treatment_successes, trt_a, trt_b,
-            prob_trt_better, loss_trt
+            variant_names[1], treatment_n, treatment_successes, trt_a, trt_b, prob_trt_better, loss_trt
         )
 
         # Conclusion
@@ -205,7 +206,7 @@ class BayesianABEngine:
         elif prob_trt_better <= 0.05:
             rope_conclusion = "CONTROL_PREFERRED"
             winner = variant_names[0]
-            action = f"Keep Control: P(Control Better)={1-prob_trt_better:.1%}, EOL={loss_ctrl:.4f}."
+            action = f"Keep Control: P(Control Better)={1 - prob_trt_better:.1%}, EOL={loss_ctrl:.4f}."
         else:
             rope_conclusion = "INCONCLUSIVE"
             winner = None
@@ -215,10 +216,10 @@ class BayesianABEngine:
         ctrl_cr = control_successes / max(control_n, 1)
         trt_cr = treatment_successes / max(treatment_n, 1)
         insights = [
-            f"Control 전환율: {ctrl_cr*100:.2f}% → Treatment 전환율: {trt_cr*100:.2f}% (절대 차이: {(trt_cr-ctrl_cr)*100:+.2f}pp).",
+            f"Control 전환율: {ctrl_cr * 100:.2f}% → Treatment 전환율: {trt_cr * 100:.2f}% (절대 차이: {(trt_cr - ctrl_cr) * 100:+.2f}pp).",
             f"Treatment가 Control을 초과할 사후 확률 P(θ_B > θ_A) = {prob_trt_better:.1%}.",
             f"기대 손실(Expected Loss): Control={loss_ctrl:.4f}, Treatment={loss_trt:.4f}.",
-            f"ROPE 내 확률 (|Δ| < {self.rope_half_width*100:.2f}pp): {in_rope:.1%}.",
+            f"ROPE 내 확률 (|Δ| < {self.rope_half_width * 100:.2f}pp): {in_rope:.1%}.",
             f"상대적 업리프트 95% CI: [{uplift_ci[0]:+.1f}%, {uplift_ci[1]:+.1f}%].",
         ]
 
@@ -284,7 +285,7 @@ class BayesianABEngine:
 
     def multi_arm_compare(
         self,
-        arm_data: Dict[str, Tuple[int, int]],  # name -> (n_obs, n_successes)
+        arm_data: dict[str, tuple[int, int]],  # name -> (n_obs, n_successes)
     ) -> MultiArmBayesianResult:
         """K-arm Bayesian comparison using Monte Carlo draws.
 

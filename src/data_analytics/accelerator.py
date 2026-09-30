@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: accelerator.py
+# 경로: src/data_analytics/accelerator.py
+# 목적: Numba JIT 기반 몬테카를로 시뮬레이션 및 정량적 리스크 분석을 가속함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """High-Speed Monte Carlo Simulation & Quantitative Risk Accelerator using Numba JIT.
 
 Accelerates stochastic customer financial path simulations and Value-at-Risk (VaR / CVaR)
@@ -9,7 +18,6 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
 
 import numba
 import numpy as np
@@ -19,6 +27,7 @@ logger = logging.getLogger("data_analytics.accelerator")
 
 @dataclass
 class MonteCarloRiskResult:
+    """Numba 기반 몬테카를로 VaR 및 CVaR 리스크 추정 결과를 저장함."""
     n_simulations: int
     horizon_months: int
     mean_projected_arr: float
@@ -27,13 +36,14 @@ class MonteCarloRiskResult:
     var_95: float  # Value at Risk 95% (Downside shortfall vs Mean)
     var_99: float  # Value at Risk 99%
     cvar_95: float  # Conditional Value at Risk (Expected Shortfall in worst 5%)
-    percentiles: Dict[str, float]
+    percentiles: dict[str, float]
     execution_time_ms: float
     risk_summary: str
 
 
 @dataclass
 class MonteCarloCLVResult:
+    """Numba 가속화 고객 생애 가치(CLV) 시뮬레이션 결과를 저장함."""
     n_simulations: int
     horizon_months: int
     mean_clv: float
@@ -69,8 +79,7 @@ def _simulate_arr_core(
 
             # Stochastic monthly new acquisition / expansion growth shock
             growth = growth_mean + np.random.normal(0.0, growth_vol)
-            if growth < -0.50:
-                growth = -0.50
+            growth = max(growth, -0.50)
 
             # Evolve MRR
             mrr = mrr * (1.0 - churn) * (1.0 + growth)
@@ -117,7 +126,7 @@ def _simulate_clv_core(
 
 
 class NumbaMonteCarloEngine:
-    """High-speed quantitative risk modeling and stochastic financial projections."""
+    """Numba JIT 컴파일을 활용하여 대규모 몬테카를로 시뮬레이션 및 포트폴리오 리스크 연산을 가속함."""
 
     _warmed_up = False
 

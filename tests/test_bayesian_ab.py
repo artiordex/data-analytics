@@ -1,7 +1,7 @@
 """Unit tests for Bayesian A/B Testing Engine."""
 
 import pytest
-import numpy as np
+
 from data_analytics.bayesian_ab import (
     BayesianABEngine,
     BayesianABResult,
@@ -14,8 +14,10 @@ def test_obvious_winner_treatment():
     engine = BayesianABEngine(prior_alpha=1.0, prior_beta=1.0, n_mc_samples=50_000, random_state=0)
     # Control: 100/1000 = 10%, Treatment: 180/1000 = 18% — very strong lift
     result = engine.evaluate(
-        control_n=1000, control_successes=100,
-        treatment_n=1000, treatment_successes=180,
+        control_n=1000,
+        control_successes=100,
+        treatment_n=1000,
+        treatment_successes=180,
     )
     assert isinstance(result, BayesianABResult)
     assert result.prob_treatment_better > 0.99
@@ -29,8 +31,10 @@ def test_obvious_control_better():
     """Control significantly better than treatment."""
     engine = BayesianABEngine(n_mc_samples=50_000, random_state=1)
     result = engine.evaluate(
-        control_n=1000, control_successes=200,
-        treatment_n=1000, treatment_successes=120,
+        control_n=1000,
+        control_successes=200,
+        treatment_n=1000,
+        treatment_successes=120,
     )
     assert result.prob_treatment_better < 0.01
     assert result.winner == "Control"
@@ -41,8 +45,10 @@ def test_inconclusive_equal_rates():
     """Similar conversion rates should yield inconclusive result."""
     engine = BayesianABEngine(n_mc_samples=50_000, random_state=2)
     result = engine.evaluate(
-        control_n=200, control_successes=20,
-        treatment_n=200, treatment_successes=22,
+        control_n=200,
+        control_successes=20,
+        treatment_n=200,
+        treatment_successes=22,
     )
     assert result.rope_conclusion in ("INCONCLUSIVE", "ROPE", "TREATMENT_PREFERRED")
     assert 0.0 <= result.prob_treatment_better <= 1.0
@@ -55,14 +61,17 @@ def test_inconclusive_equal_rates():
 def test_rope_detection():
     """Nearly identical rates should fall into ROPE."""
     engine = BayesianABEngine(
-        prior_alpha=1.0, prior_beta=1.0,
+        prior_alpha=1.0,
+        prior_beta=1.0,
         rope_half_width=0.01,  # ±1pp ROPE
         n_mc_samples=50_000,
         random_state=3,
     )
     result = engine.evaluate(
-        control_n=5000, control_successes=500,   # 10.00%
-        treatment_n=5000, treatment_successes=502,  # 10.04% — within 1pp
+        control_n=5000,
+        control_successes=500,  # 10.00%
+        treatment_n=5000,
+        treatment_successes=502,  # 10.04% — within 1pp
     )
     assert result.rope_conclusion == "ROPE"
     assert result.winner is None

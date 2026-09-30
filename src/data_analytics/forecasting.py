@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: forecasting.py
+# 경로: src/data_analytics/forecasting.py
+# 목적: 시계열 분해 및 매출 예측 모델링을 수행함
+# 작성자: 개발팀
+# 작성일: 2026-09-30
+# 수정일: 2026-09-30
+# =============================================================================
+
 """Time-Series Decomposition and Revenue Forecasting Engine."""
 
 from __future__ import annotations
@@ -14,6 +23,7 @@ logger = logging.getLogger("data_analytics.forecasting")
 
 
 class ForecastResult(NamedTuple):
+    """지수평활 기반 시계열 예측치, 상/하한 신뢰구간 및 추세 방향을 저장함."""
     historical_series: pd.DataFrame
     forecast_series: pd.DataFrame
     mape: float  # Mean Absolute Percentage Error
@@ -22,7 +32,7 @@ class ForecastResult(NamedTuple):
 
 
 class TimeSeriesForecaster:
-    """Decomposes time series and forecasts revenue/user metrics using Exponential Smoothing."""
+    """Holt-Winters 지수평활 및 가법 분해를 적용하여 매출 및 수요 지표를 예측함."""
 
     @classmethod
     def decompose_series(
@@ -43,12 +53,14 @@ class TimeSeriesForecaster:
 
         res = seasonal_decompose(temp[value_col], model="additive", period=period)
 
-        decomp_df = pd.DataFrame({
-            "observed": res.observed,
-            "trend": res.trend,
-            "seasonal": res.seasonal,
-            "residual": res.resid,
-        }).reset_index()
+        decomp_df = pd.DataFrame(
+            {
+                "observed": res.observed,
+                "trend": res.trend,
+                "seasonal": res.seasonal,
+                "residual": res.resid,
+            }
+        ).reset_index()
 
         return decomp_df
 
@@ -86,7 +98,7 @@ class TimeSeriesForecaster:
 
         # In-sample error metrics
         errors = (series - fitted_values).dropna()
-        rmse = float(np.sqrt(np.mean(errors ** 2)))
+        rmse = float(np.sqrt(np.mean(errors**2)))
         mape = float(np.mean(np.abs(errors / series.replace(0, np.nan)).dropna()) * 100.0)
 
         # Future period dates
@@ -94,12 +106,14 @@ class TimeSeriesForecaster:
         future_dates = [last_dt + pd.DateOffset(months=i) for i in range(1, periods_ahead + 1)]
 
         # 95% Confidence Bounds (+/- 1.96 * RMSE)
-        forecast_df = pd.DataFrame({
-            "period": future_dates,
-            "forecast_value": np.round(predictions.values, 2),
-            "lower_bound": np.round(np.maximum(0, predictions.values - (1.96 * rmse)), 2),
-            "upper_bound": np.round(predictions.values + (1.96 * rmse), 2),
-        })
+        forecast_df = pd.DataFrame(
+            {
+                "period": future_dates,
+                "forecast_value": np.round(predictions.to_numpy(dtype=float), 2),
+                "lower_bound": np.round(np.maximum(0, predictions.to_numpy(dtype=float) - (1.96 * rmse)), 2),
+                "upper_bound": np.round(predictions.to_numpy(dtype=float) + (1.96 * rmse), 2),
+            }
+        )
 
         hist_df = temp[[date_col, value_col]].copy()
         hist_df["fitted_value"] = np.round(fitted_values, 2)
