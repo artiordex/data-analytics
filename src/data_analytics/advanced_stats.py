@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Advanced Statistical Hypothesis Testing & Behavioral Analytics Engine using Pingouin.
+"""Pingouin 기반 고급 통계 가설 검정 및 행동 분석 엔진
 
-Provides Bayesian hypothesis testing (Bayes Factor BF10), Two-Way Factorial ANOVA
-with interaction effects, Post-Hoc multiple testing corrections (FDR / Bonferroni),
-and Partial Correlation controlling for confounding variables.
+베이지안 가설 검정(Bayes Factor BF10), 상호작용 효과를 포함한 이원 요인 분산분석, 다중 비교 사후 검정(FDR/Bonferroni), 교란 변수를 통제한 부분 상관분석을 제공함
 """
 
 from __future__ import annotations
@@ -29,21 +27,21 @@ logger = logging.getLogger("data_analytics.advanced_stats")
 
 @dataclass
 class BayesianTestResult:
-    """베이지안 T-검정 및 베이즈 요인(BF10) 분석 결과를 저장함."""
+    """베이지안 T-검정 및 베이즈 요인(BF10) 분석 결과를 저장함"""
     t_stat: float
     degrees_of_freedom: float
     p_value: float
-    bf10: float  # Bayes Factor for H1 vs H0
+    bf10: float  # 대립가설(H1) 대 귀무가설(H0)의 베이즈 요인
     cohen_d: float
     power: float
     ci_95: tuple[float, float]
     evidence_interpretation: str
-    is_significant: bool  # p < 0.05
+    is_significant: bool  # p값 < 0.05
 
 
 @dataclass
 class TwoWayAnovaResult:
-    """이원 분산분석(Two-Way ANOVA) 주효과 및 상호작용 효과 검정 결과를 저장함."""
+    """이원 분산분석(Two-Way ANOVA) 주효과 및 상호작용 효과 검정 결과를 저장함"""
     anova_table: pd.DataFrame
     main_effect_a_significant: bool
     main_effect_b_significant: bool
@@ -53,7 +51,7 @@ class TwoWayAnovaResult:
 
 @dataclass
 class PartialCorrResult:
-    """교란 변수를 통제한 편상관 계수 분석 결과를 저장함."""
+    """교란 변수를 통제한 편상관 계수 분석 결과를 저장함"""
     x_var: str
     y_var: str
     covariates: list[str]
@@ -65,11 +63,11 @@ class PartialCorrResult:
 
 
 class AdvancedStatisticalAnalyzer:
-    """Pingouin 라이브러리를 활용하여 고급 통계 가설 검정 및 다변량 행동 분석을 수행함."""
+    """Pingouin 라이브러리를 활용하여 고급 통계 가설 검정 및 다변량 행동 분석을 수행함"""
 
     @staticmethod
     def interpret_bayes_factor(bf10: float) -> str:
-        """Translates numerical Bayes Factor (BF10) into standard Jeffreys / Lee & Wagenmakers evidence categories."""
+        """수치형 Bayes Factor(BF10)를 Jeffreys 및 Lee·Wagenmakers 증거 범주로 변환함"""
         if bf10 > 100.0:
             return f"대립가설(H1: 효과 존재)에 대한 결정적인 증거 (BF10={bf10:.2f} > 100)"
         elif bf10 > 30.0:
@@ -99,7 +97,7 @@ class AdvancedStatisticalAnalyzer:
         alternative: Literal["two-sided", "greater", "less"] = "two-sided",
         paired: bool = False,
     ) -> BayesianTestResult:
-        """Performs Bayesian Welch's t-test with JZS Bayes Factor (BF10) and effect size."""
+        """JZS Bayes Factor(BF10)와 효과 크기를 이용해 베이지안 Welch t 검정을 수행함"""
         a = np.asarray(sample_a, dtype=float)
         b = np.asarray(sample_b, dtype=float)
         a = a[~np.isnan(a)]
@@ -138,7 +136,7 @@ class AdvancedStatisticalAnalyzer:
         factor_a: str,
         factor_b: str,
     ) -> TwoWayAnovaResult:
-        """Decomposes metric variance across two categorical factors and evaluates interaction effects."""
+        """두 범주형 요인에 따른 지표 분산을 분해하고 상호작용 효과를 평가함"""
         clean_df = df.dropna(subset=[dv, factor_a, factor_b]).copy()
         anova_df = pg.anova(data=clean_df, dv=dv, between=[factor_a, factor_b], detailed=True)
 
@@ -197,7 +195,7 @@ class AdvancedStatisticalAnalyzer:
         between: str,
         padjust: Literal["bonf", "fdr_bh", "holm"] = "fdr_bh",
     ) -> pd.DataFrame:
-        """Pairwise post-hoc tests with Benjamini-Hochberg FDR or Bonferroni adjustments."""
+        """Benjamini-Hochberg FDR 또는 Bonferroni 보정을 적용한 쌍별 사후 검정"""
         clean_df = df.dropna(subset=[dv, between])
         pairwise = pg.pairwise_tests(data=clean_df, dv=dv, between=between, padjust=padjust)
         return pairwise
@@ -210,7 +208,7 @@ class AdvancedStatisticalAnalyzer:
         y: str,
         covariates: str | list[str],
     ) -> PartialCorrResult:
-        """Calculates Pearson partial correlation between x and y, controlling for confounding variables."""
+        """교란 변수를 통제한 x와 y의 Pearson 부분 상관계수를 계산함"""
         covars = [covariates] if isinstance(covariates, str) else covariates
         clean_df = df.dropna(subset=[x, y] + covars).copy()
 

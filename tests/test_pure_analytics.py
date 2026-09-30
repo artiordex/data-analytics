@@ -1,4 +1,4 @@
-"""Unit tests for pure data analytics, statistical inference, and machine learning models."""
+"""순수 데이터 분석, 통계적 추론, 머신러닝 모형 테스트"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from data_analytics.rfm import RFMAnalyzer
 
 @pytest.fixture
 def mock_transactions() -> pd.DataFrame:
-    # 30 transactions across 6 users with varying recency and frequency
+    # 최근성과 구매 빈도가 다른 사용자 6명의 거래 30건
     return pd.DataFrame(
         [
             {"user_id": f"U{i}", "transaction_date": f"2025-{m:02d}-15", "amount": 29000 if i % 2 == 0 else 99000}
@@ -41,8 +41,8 @@ def test_rfm_analyzer(mock_transactions: pd.DataFrame) -> None:
 
 
 def test_ab_testing_proportions() -> None:
-    # A: 5000 visits, 250 conv (5.0%)
-    # B: 5000 visits, 320 conv (6.4%)
+    # A: 방문 5,000회, 전환 250건(5.0%)
+    # B: 방문 5,000회, 전환 320건(6.4%)
     res = ABTestingEngine.test_proportions(count_a=250, nobs_a=5000, count_b=320, nobs_b=5000)
     assert res.is_significant is True
     assert res.relative_lift_pct == 28.0
@@ -58,7 +58,7 @@ def test_ab_sample_size_calculator() -> None:
 
 def test_churn_predictor_training() -> None:
     np.random.seed(42)
-    # Generate mock user features with binary target
+    # 이진 대상 변수가 있는 사용자 특성 데이터 생성
     n = 100
     df = pd.DataFrame(
         {
@@ -82,7 +82,7 @@ def test_churn_predictor_training() -> None:
 
 
 def test_time_series_forecaster() -> None:
-    # 12 months linear increasing trend
+    # 12개월 동안 선형 증가 추세
     periods = pd.date_range("2025-01-01", periods=12, freq="MS")
     df = pd.DataFrame(
         {

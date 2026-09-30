@@ -1,4 +1,4 @@
-"""Unit tests for Data Quality & Contract Assertion Suite."""
+"""데이터 품질 및 계약 검증 모음 테스트"""
 
 from __future__ import annotations
 
@@ -43,12 +43,12 @@ def test_data_quality_suite_assertions(tmp_path: Path) -> None:
 
 
 def test_data_quality_detects_violations(tmp_path: Path) -> None:
-    # Introduce violations: duplicate order_id, out of range amount, unexpected status
+    # 위반 데이터 추가: order_id 중복, 범위 초과 금액, 예기치 않은 상태값
     df = pd.DataFrame(
         {
-            "order_id": ["ORD_001", "ORD_001"],  # Duplicate!
-            "amount": [-500.0, 50000.0],  # Negative amount!
-            "status": ["PAID", "FRAUDULENT"],  # Invalid status!
+            "order_id": ["ORD_001", "ORD_001"],  # 중복!
+            "amount": [-500.0, 50000.0],  # 음수 금액!
+            "status": ["PAID", "FRAUDULENT"],  # 잘못된 상태값!
         }
     )
 

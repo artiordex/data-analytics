@@ -1,4 +1,4 @@
-"""Unit tests for Retention Economics Engine."""
+"""리텐션 경제성 분석 엔진 테스트"""
 
 import numpy as np
 import pytest
@@ -10,32 +10,32 @@ from data_analytics.retention_economics import (
 
 
 def test_cohort_retention_grr_monotone():
-    """GRR should be ≤ 100% and monotonically non-increasing."""
+    """GRR이 100% 이하이고 단조 비증가하는지 확인함"""
     engine = RetentionEconomicsEngine()
     result = engine.compute_cohort_retention(
         cohort_label="Q1",
         initial_customers=100,
         initial_mrr=100_000.0,
         monthly_churn_rate=0.02,
-        monthly_expansion_rate=0.0,  # no expansion → GRR = NRR
+        monthly_expansion_rate=0.0,  # 매출 확장이 없으면 GRR = NRR
         n_months=24,
     )
     assert result.grr_12m <= 100.0
-    assert result.nrr_12m <= 100.0  # no expansion, so NRR ≤ GRR
+    assert result.nrr_12m <= 100.0  # 매출 확장이 없으므로 NRR ≤ GRR
     grr_values = result.period_data["grr"].values
     diffs = np.diff(grr_values)
-    assert np.all(diffs <= 0.0001)  # non-increasing (allow float noise)
+    assert np.all(diffs <= 0.0001)  # 부동소수점 오차를 허용하며 증가하지 않아야 함
 
 
 def test_cohort_nrr_above_100_with_expansion():
-    """With strong expansion, NRR should exceed 100% (negative net churn)."""
+    """확장 매출이 충분하면 순매출 유지율(NRR)이 100%를 넘는지 확인함(순이탈률 음수)"""
     engine = RetentionEconomicsEngine()
     result = engine.compute_cohort_retention(
         cohort_label="Enterprise",
         initial_customers=50,
         initial_mrr=500_000.0,
-        monthly_churn_rate=0.005,  # very low churn
-        monthly_expansion_rate=0.03,  # 3% expansion per month
+        monthly_churn_rate=0.005,  # 매우 낮은 이탈률
+        monthly_expansion_rate=0.03,  # 월 3% 매출 확장
         n_months=12,
     )
     assert result.nrr_12m > 100.0, "Strong expansion should yield NRR > 100%"
@@ -43,7 +43,7 @@ def test_cohort_nrr_above_100_with_expansion():
 
 
 def test_mrr_waterfall_accounting():
-    """MRR waterfall should balance: ending = starting + new + expansion - contraction - churn."""
+    """MRR 워터폴의 기말 값이 기초 + 신규 + 확장 - 축소 - 이탈과 일치하는지 확인함"""
     engine = RetentionEconomicsEngine()
     waterfall = engine.build_mrr_waterfall(
         periods=["Jan", "Feb", "Mar"],
@@ -60,11 +60,11 @@ def test_mrr_waterfall_accounting():
 
 
 def test_churn_roi_positive_arr_delta():
-    """Churn improvement should yield positive ARR delta."""
+    """이탈률 개선으로 ARR이 증가하는지 확인함"""
     engine = RetentionEconomicsEngine()
     result = engine.simulate_churn_roi(
         baseline_monthly_churn_pct=2.0,
-        improvement_bps=50,  # 0.50pp improvement
+        improvement_bps=50,  # 0.50%p 개선
         baseline_arr=5_000_000.0,
         avg_customers=500,
         avg_ltv=50_000.0,
@@ -78,7 +78,7 @@ def test_churn_roi_positive_arr_delta():
 
 
 def test_full_report_runs():
-    """Full report should run end-to-end with valid output."""
+    """전체 보고서가 유효한 결과로 끝까지 생성되는지 확인함"""
     specs = generate_synthetic_cohort_specs(n_cohorts=3, seed=99)
     engine = RetentionEconomicsEngine()
     report = engine.full_report(
@@ -87,7 +87,7 @@ def test_full_report_runs():
         avg_customers=200,
     )
     assert len(report.cohort_metrics) == 3
-    assert len(report.mrr_waterfall) == 6  # 6 months synthetic waterfall
+    assert len(report.mrr_waterfall) == 6  # 가상 6개월 증감표
     assert report.portfolio_grr > 0.0
     assert report.portfolio_nrr > 0.0
     assert len(report.insights) >= 5
@@ -95,7 +95,7 @@ def test_full_report_runs():
 
 
 def test_synthetic_cohort_specs():
-    """Synthetic specs should have valid positive values."""
+    """합성 모수가 양수인 유효한 값인지 확인함"""
     specs = generate_synthetic_cohort_specs(n_cohorts=4)
     assert len(specs) == 4
     for s in specs:

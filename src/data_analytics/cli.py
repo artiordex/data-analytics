@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Command Line Interface for Data Analytics Platform (Pure Analytics & Modeling)."""
+"""데이터 분석 플랫폼의 명령줄 인터페이스(분석 및 모델링 기능)"""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def ensure_samples() -> tuple[Path, Path, Path]:
 
 
 def cmd_demo(_: argparse.Namespace) -> None:
-    """Run end-to-end KPI analytics, cohort calculation, and reporting."""
+    """KPI 분석, 코호트 계산, 보고서 작성을 처음부터 끝까지 수행함"""
     print("\n==================================================================")
     print(" 🚀 Startup Business Analytics & KPI Reporting Pipeline (Demo)")
     print("==================================================================\n")
@@ -183,7 +183,7 @@ def cmd_demo(_: argparse.Namespace) -> None:
 
 
 def cmd_rfm(args: argparse.Namespace) -> None:
-    """Perform RFM customer segmentation and strategic recommendations."""
+    """RFM 고객 세분화와 전략적 권고를 수행함"""
     tx_file = Path(args.file) if args.file else SAMPLES_DATA_DIR / "transactions.csv"
     if not tx_file.exists():
         ensure_samples()
@@ -231,13 +231,13 @@ def cmd_rfm(args: argparse.Namespace) -> None:
 
 
 def cmd_ab_test(args: argparse.Namespace) -> None:
-    """Perform statistical A/B hypothesis testing."""
+    """통계적 A/B 가설 검정을 수행함"""
     print("\n==================================================================")
     print(" 🧪 Statistical A/B Testing & Hypothesis Testing Engine")
     print("==================================================================\n")
 
     if args.type == "proportion":
-        # Conversion rate test
+        # 전환율 검정
         res = ABTestingEngine.test_proportions(
             count_a=args.conv_a,
             nobs_a=args.size_a,
@@ -266,7 +266,7 @@ def cmd_ab_test(args: argparse.Namespace) -> None:
 
 
 def cmd_churn(args: argparse.Namespace) -> None:
-    """Run machine learning customer churn predictive modeling."""
+    """머신러닝 기반 고객 이탈 예측을 수행함"""
     tx_file, users_file, _ = ensure_samples()
     loader = DataLoader()
     tx_df = loader.read_csv(tx_file)
@@ -314,7 +314,7 @@ def cmd_churn(args: argparse.Namespace) -> None:
 
 
 def cmd_forecast(args: argparse.Namespace) -> None:
-    """Run time-series decomposition and revenue forecasting."""
+    """시계열을 분해하고 매출을 예측함"""
     tx_file, _, _ = ensure_samples()
     loader = DataLoader()
     tx_df = loader.read_csv(tx_file)
@@ -346,7 +346,7 @@ def cmd_forecast(args: argparse.Namespace) -> None:
 
 
 def cmd_profile(args: argparse.Namespace) -> None:
-    """Run deep statistical distribution profiling and anomaly detection."""
+    """통계 분포를 상세 분석하고 이상을 탐지함"""
     p = Path(args.file)
     if not p.exists():
         print(f"File not found: {p}")
@@ -377,7 +377,7 @@ def cmd_profile(args: argparse.Namespace) -> None:
 
 
 def cmd_stats(args: argparse.Namespace) -> None:
-    """Inspect dataset schema and health."""
+    """데이터셋의 스키마와 건전성을 확인함"""
     p = Path(args.file)
     if not p.exists():
         print(f"File not found: {p}")
@@ -396,7 +396,7 @@ def cmd_stats(args: argparse.Namespace) -> None:
 
 
 def cmd_query(args: argparse.Namespace) -> None:
-    """Execute DuckDB SQL query."""
+    """DuckDB SQL 질의를 실행함"""
     loader = DataLoader()
     df = loader.query_duckdb(args.sql)
     print(f"\n[DuckDB SQL Result: {len(df):,} rows returned]\n")
@@ -405,7 +405,7 @@ def cmd_query(args: argparse.Namespace) -> None:
 
 
 def cmd_survival(_: argparse.Namespace) -> None:
-    """Run Kaplan-Meier survival curves, cohort log-rank tests, and Cox Proportional Hazards regression."""
+    """Kaplan-Meier 생존 곡선, 코호트 로그순위 검정, Cox 비례위험 회귀분석을 수행함"""
     print("\n==================================================================")
     print(" ⏳ Customer Survival Analysis & Hazard Regression (Lifelines)")
     print("==================================================================\n")
@@ -458,7 +458,7 @@ def cmd_survival(_: argparse.Namespace) -> None:
 
 
 def cmd_boost(_: argparse.Namespace) -> None:
-    """Benchmark LightGBM vs XGBoost for churn classification and CLV prediction."""
+    """이탈 분류와 CLV 예측에서 LightGBM과 XGBoost 성능을 비교함"""
     print("\n==================================================================")
     print(" ⚡ Gradient Boosting Analytics: LightGBM vs XGBoost")
     print("==================================================================\n")
@@ -487,7 +487,7 @@ def cmd_boost(_: argparse.Namespace) -> None:
 
 
 def cmd_tune(args: argparse.Namespace) -> None:
-    """Run Optuna Bayesian hyperparameter optimization."""
+    """Optuna 베이지안 하이퍼파라미터 최적화를 수행함"""
     print("\n==================================================================")
     print(f" 🎯 Optuna Bayesian Hyperparameter Tuning ({args.algorithm.upper()})")
     print("==================================================================\n")
@@ -508,7 +508,7 @@ def cmd_tune(args: argparse.Namespace) -> None:
 
 
 def cmd_bayes(_: argparse.Namespace) -> None:
-    """Run Bayesian hypothesis testing, Two-Way ANOVA, and partial correlation."""
+    """베이지안 가설 검정, 이원 분산분석, 부분 상관분석을 수행함"""
     print("\n==================================================================")
     print(" 🔬 Scientific Behavioral Statistics & Bayesian Testing (Pingouin)")
     print("==================================================================\n")
@@ -546,7 +546,7 @@ def cmd_bayes(_: argparse.Namespace) -> None:
 
 
 def cmd_monte_carlo(args: argparse.Namespace) -> None:
-    """Run Numba JIT accelerated Monte Carlo revenue simulation and VaR risk calculation."""
+    """Numba JIT로 몬테카를로 매출 모의실험과 VaR 위험 계산을 가속함"""
     print("\n==================================================================")
     print(" ⚡ Numba JIT Monte Carlo Financial Acceleration & Risk Engine")
     print("==================================================================\n")
@@ -580,7 +580,7 @@ def cmd_monte_carlo(args: argparse.Namespace) -> None:
 
 
 def cmd_validate(_: argparse.Namespace) -> None:
-    """Validate sample datasets against Pandera data contracts."""
+    """샘플 데이터셋을 Pandera 데이터 계약으로 검증함"""
     print("\n==================================================================")
     print(" 🛡️  Pandera Data Contracts Validation")
     print("==================================================================\n")
@@ -600,7 +600,7 @@ def cmd_validate(_: argparse.Namespace) -> None:
 
 
 def cmd_causal(_: argparse.Namespace) -> None:
-    """Run Difference-in-Differences and Propensity Score Matching causal inference."""
+    """이중차분법과 성향점수 매칭으로 인과 추론을 수행함"""
     print("\n==================================================================")
     print(" ⚖️  Causal Inference & Quasi-Experimental Evaluation")
     print("==================================================================\n")
@@ -609,7 +609,7 @@ def cmd_causal(_: argparse.Namespace) -> None:
     merged = pd.merge(tx, users, on="user_id", how="inner")
     merged["transaction_date"] = pd.to_datetime(merged["transaction_date"])
 
-    # 1. DiD: Evaluate impact of 2025-07-01 feature release on Pro/Enterprise vs Starter
+    # 이중차분: 2025-07-01 기능 출시가 Pro/Enterprise에 미친 영향을 Starter와 비교
     cutoff = pd.Timestamp("2025-07-01")
     merged["post"] = (merged["transaction_date"] >= cutoff).astype(int)
     merged["treat"] = merged["initial_plan"].isin(["Pro", "Enterprise"]).astype(int)
@@ -644,7 +644,7 @@ def cmd_causal(_: argparse.Namespace) -> None:
 
 
 def cmd_btyd(_: argparse.Namespace) -> None:
-    """Run Buy 'Til You Die (BG/NBD & Gamma-Gamma) customer lifetime value modeling."""
+    """Buy 'Til You Die(BG/NBD 및 Gamma-Gamma) 기반 고객 생애 가치 모형을 실행함"""
     print("\n==================================================================")
     print(" 📈 BTYD Econometric CLV Engine (BG/NBD & Gamma-Gamma)")
     print("==================================================================\n")
@@ -684,14 +684,14 @@ def cmd_btyd(_: argparse.Namespace) -> None:
 
 
 def cmd_attribution(_args: argparse.Namespace) -> None:
-    """Run Markov Chain Multi-Touch Marketing Attribution with Removal Effects."""
+    """마르코프 체인 다중 접점 마케팅 기여도와 제거 효과를 계산함"""
     print("\n==================================================================")
     print(" 🎯 Multi-Touch Attribution: Markov Chain vs Heuristic Models")
     print("==================================================================\n")
     funnel = DataLoader.load_sample_funnel()
     users = DataLoader.load_sample_users()
 
-    # Generate synthetic journey paths from funnel stages and user channels
+    # 퍼널 단계와 사용자 채널로 가상 여정 경로 생성
     u_map = dict(zip(users["user_id"], users["channel"]))
     grouped = funnel.groupby("user_id")["stage"].apply(list).reset_index()
 
@@ -700,7 +700,7 @@ def cmd_attribution(_args: argparse.Namespace) -> None:
         uid = row["user_id"]
         stages = row["stage"]
         ch = u_map.get(uid, "직접 유입(Direct)")
-        # Synthesize multi-touch sequence
+        # 다중 접점 순서 생성
         is_paid = any("5. 유료 구독" in s for s in stages)
         if len(stages) >= 4:
             path = ["SEO 검색", ch, "기술 블로그(Content)"] if ch != "SEO 검색" else ["지인 추천(Referral)", ch]
@@ -724,14 +724,14 @@ def cmd_attribution(_args: argparse.Namespace) -> None:
 
 
 def cmd_drift(_: argparse.Namespace) -> None:
-    """Run Population Stability Index (PSI) and Kolmogorov-Smirnov drift detection."""
+    """PSI와 Kolmogorov-Smirnov 검정으로 데이터 분포 변화를 탐지함"""
     print("\n==================================================================")
     print(" 🚨 Automated Data Drift & Distribution Stability Monitor")
     print("==================================================================\n")
     tx = DataLoader.load_sample_transactions()
     tx["transaction_date"] = pd.to_datetime(tx["transaction_date"])
 
-    # Reference: 2025 transactions vs Current: 2026 transactions
+    # 기준: 2025년 거래, 비교: 2026년 거래
     ref_df = tx[tx["transaction_date"].dt.year == 2025].copy()
     cur_df = tx[tx["transaction_date"].dt.year == 2026].copy()
 
@@ -757,7 +757,7 @@ def cmd_drift(_: argparse.Namespace) -> None:
 
 
 def cmd_cluster(_: argparse.Namespace) -> None:
-    """Run automated K-Means with Silhouette optimization and GMM customer clustering."""
+    """실루엣 최적화를 포함한 K-Means 및 GMM 고객 군집화를 수행함"""
     print("\n==================================================================")
     print(" 👥 Unsupervised Customer Behavioral Clustering (K-Means & GMM)")
     print("==================================================================\n")
@@ -780,7 +780,7 @@ def cmd_cluster(_: argparse.Namespace) -> None:
 
 
 def cmd_semantic(_: argparse.Namespace) -> None:
-    """Run DuckDB semantic metrics layer (MRR Decomposition, Unit Economics, Partitioning)."""
+    """DuckDB 의미 지표 계층에서 MRR 분해, 단위 경제성, 파티셔닝을 수행함"""
     print("\n==================================================================")
     print(" 🏛️  DuckDB Semantic Metrics Layer & Partitioned Lake Engine")
     print("==================================================================\n")
@@ -810,7 +810,7 @@ def cmd_semantic(_: argparse.Namespace) -> None:
 
 
 def cmd_pipeline(_: argparse.Namespace) -> None:
-    """Run full automated batch data analytics pipeline."""
+    """자동화된 배치 데이터 분석 파이프라인을 실행함"""
     print("\n==================================================================")
     print(" 🚀 End-to-End Automated Batch Analytics Pipeline")
     print("==================================================================\n")
@@ -830,11 +830,11 @@ def cmd_pipeline(_: argparse.Namespace) -> None:
 
 
 def cmd_sequential(_: argparse.Namespace) -> None:
-    """Run mSPRT sequential testing and Thompson Sampling MAB simulation."""
+    """mSPRT 순차 검정과 Thompson Sampling 다중 슬롯머신 모의실험을 수행함"""
     print("\n==================================================================")
     print(" 🎲 Sequential Experimentation & Multi-Armed Bandit (MAB)")
     print("==================================================================\n")
-    # 1. mSPRT simulation
+    # mSPRT 시뮬레이션
     np.random.seed(42)
     c_stream = np.random.binomial(1, 0.05, 4000)
     t_stream = np.random.binomial(1, 0.072, 4000)
@@ -875,7 +875,7 @@ def cmd_sequential(_: argparse.Namespace) -> None:
 
 
 def cmd_timeseries(_: argparse.Namespace) -> None:
-    """Run stationarity ADF test, Granger causality, and auto-ARIMA forecast."""
+    """정상성 ADF 검정, Granger 인과성 분석, 자동 ARIMA 예측을 수행함"""
     print("\n==================================================================")
     print(" 📉 Time-Series Econometrics: Stationarity, Granger Causality & ARIMA")
     print("==================================================================\n")
@@ -912,7 +912,7 @@ def cmd_timeseries(_: argparse.Namespace) -> None:
 
 
 def cmd_export(_: argparse.Namespace) -> None:
-    """Export datasets to Parquet, Arrow IPC, JSONL, Gzip CSV, and DuckDB store."""
+    """데이터셋을 Parquet, Arrow IPC, JSONL, Gzip CSV, DuckDB 저장소로 내보냄"""
     print("\n==================================================================")
     print(" 📦 Multi-Format Data Lake Export & Interoperability Engine")
     print("==================================================================\n")
@@ -935,7 +935,7 @@ def cmd_export(_: argparse.Namespace) -> None:
 
 
 def cmd_uplift(args: argparse.Namespace) -> None:
-    """Run Uplift Modeling (S/T/X-Learners) and segment customers."""
+    """업리프트 모델(S/T/X 학습기)을 실행하고 고객을 세분화함"""
     print("\n==================================================================")
     print(" 🎯 Uplift Modeling & Heterogeneous Treatment Effect (HTE) Engine")
     print("==================================================================\n")
@@ -992,7 +992,7 @@ def cmd_uplift(args: argparse.Namespace) -> None:
 
 
 def cmd_feature_store(_args: argparse.Namespace) -> None:
-    """Demonstrate point-in-time correct ASOF joins without label leakage."""
+    """정보 누출 없이 시점 정합 ASOF 조인을 수행함"""
     print("\n==================================================================")
     print(" 🏪 Point-in-Time Correct Feature Store (ASOF Join Engine)")
     print("==================================================================\n")
@@ -1056,7 +1056,7 @@ def cmd_feature_store(_args: argparse.Namespace) -> None:
 
 
 def cmd_synth_control(_: argparse.Namespace) -> None:
-    """Run Synthetic Control Method (SCM) and Interrupted Time Series Analysis (ITSA)."""
+    """합성통제법(SCM)과 중단 시계열 분석(ITSA)을 수행함"""
     print("\n==================================================================")
     print(" 🏙️ Synthetic Control Method (SCM) & Macro Intervention Engine")
     print("==================================================================\n")
@@ -1108,7 +1108,7 @@ def cmd_synth_control(_: argparse.Namespace) -> None:
 
 
 def cmd_brief(_: argparse.Namespace) -> None:
-    """Generate high-density executive analytics decision brief."""
+    """경영진용 핵심 분석 브리프를 생성함"""
     print("\n==================================================================")
     print(" 👔 Executive Analytics Intelligence & Strategy Brief")
     print("==================================================================\n")
@@ -1153,7 +1153,7 @@ def cmd_brief(_: argparse.Namespace) -> None:
 
 
 def cmd_benchmark(args: argparse.Namespace) -> None:
-    """Benchmark OLAP execution performance across DuckDB, Polars, and Pandas."""
+    """DuckDB, Polars, Pandas의 OLAP 실행 성능을 비교함"""
     print("\n==================================================================")
     print(" ⚡ High-Performance OLAP Engine Benchmark (DuckDB vs Polars vs Pandas)")
     print("==================================================================\n")
@@ -1205,7 +1205,7 @@ def cmd_benchmark(args: argparse.Namespace) -> None:
 
 
 def cmd_generate_events(args: argparse.Namespace) -> None:
-    """Generate high-volume telemetry & clickstream event logs in Parquet."""
+    """Parquet 형식의 대용량 텔레메트리 및 클릭스트림 이벤트 로그를 생성함"""
     from data_analytics.generator import generate_high_volume_event_stream
 
     print("\n==================================================================")
@@ -1221,7 +1221,7 @@ def cmd_generate_events(args: argparse.Namespace) -> None:
 
 
 def cmd_iv(_: argparse.Namespace) -> None:
-    """Run Two-Stage Least Squares (2SLS) Instrumental Variables regression."""
+    """도구변수(IV)와 2단계 최소제곱법(2SLS) 회귀를 실행함"""
     print("\n==================================================================")
     print(" 🔬 Instrumental Variables (IV) & 2SLS Causal Pricing Engine")
     print("==================================================================\n")
@@ -1268,7 +1268,7 @@ def cmd_iv(_: argparse.Namespace) -> None:
 
 
 def cmd_mediation(_: argparse.Namespace) -> None:
-    """Run Causal Mediation Analysis to decompose direct and indirect mechanisms."""
+    """인과 매개 분석으로 직접 효과와 간접 효과를 분해함"""
     print("\n==================================================================")
     print(" 🧬 Causal Mediation Analysis & Product Mechanism Engine")
     print("==================================================================\n")
@@ -1323,7 +1323,7 @@ def cmd_mediation(_: argparse.Namespace) -> None:
 
 
 def cmd_quality(_: argparse.Namespace) -> None:
-    """Run automated data quality assertions and Benford's Law audit."""
+    """데이터 품질 검증과 Benford 법칙 감사를 자동 수행함"""
     print("\n==================================================================")
     print(" 🛡️ Automated Data Quality & Contract Assertion Suite")
     print("==================================================================\n")
@@ -1376,7 +1376,7 @@ def cmd_quality(_: argparse.Namespace) -> None:
 
 
 def cmd_competing_risks(_: argparse.Namespace) -> None:
-    """Run Competing Risks survival analysis with Aalen-Johansen CIF & Cause-Specific Cox."""
+    """Aalen-Johansen 누적발생함수 및 원인별 Cox 모형으로 경쟁 위험 생존 분석을 수행함"""
     print("\n==================================================================")
     print(" ⚔️ Competing Risks Survival Engine & Multi-Cause Churn Diagnostic")
     print("==================================================================\n")
@@ -1470,7 +1470,7 @@ def cmd_competing_risks(_: argparse.Namespace) -> None:
 
 
 def cmd_cohort_clv(_: argparse.Namespace) -> None:
-    """Run Contractual Cohort Retention, Net Revenue Retention (NRR), and SaaS Scorecard."""
+    """계약형 코호트 리텐션, 순매출 유지율(NRR), SaaS 성과표를 분석함"""
     print("\n==================================================================")
     print(" 📊 Contractual Cohort Retention, NRR & SaaS Unit Economics Engine")
     print("==================================================================\n")
@@ -1547,7 +1547,7 @@ def cmd_cohort_clv(_: argparse.Namespace) -> None:
 
 
 def cmd_bsts(_args: argparse.Namespace) -> None:
-    """Run Bayesian Structural Time Series (BSTS) & Counterfactual Causal Impact."""
+    """베이지안 구조 시계열(BSTS) 및 반사실적 인과 효과를 분석함"""
     print("\n==================================================================")
     print(" 📈 Bayesian Structural Time Series (BSTS) & Causal Impact Engine")
     print("==================================================================\n")
@@ -1636,7 +1636,7 @@ def cmd_bsts(_args: argparse.Namespace) -> None:
 
 
 def cmd_doubly_robust(_: argparse.Namespace) -> None:
-    """Run Doubly Robust (AIPW) and Inverse Probability Weighting causal evaluation."""
+    """이중 강건(AIPW) 및 역확률 가중으로 인과 효과를 평가함"""
     print("\n==================================================================")
     print(" 🎯 Doubly Robust Causal Estimation & Selection Bias Correction (AIPW)")
     print("==================================================================\n")
@@ -1713,7 +1713,7 @@ def cmd_doubly_robust(_: argparse.Namespace) -> None:
 
 
 def cmd_sensitivity(_: argparse.Namespace) -> None:
-    """Run Causal Sensitivity Analysis with Rosenbaum Bounds & Cinelli-Hazlett OVB."""
+    """Rosenbaum 경계와 Cinelli-Hazlett OVB로 인과 민감도를 분석함"""
     print("\n==================================================================")
     print(" 🛡️ Causal Sensitivity & Omitted Variable Bias Engine (Rosenbaum & OVB)")
     print("==================================================================\n")
@@ -1792,7 +1792,7 @@ def cmd_sensitivity(_: argparse.Namespace) -> None:
 
 
 def cmd_churn_alert(_: argparse.Namespace) -> None:
-    """Run B2B SaaS Customer Health Scoring & Churn Early Warning triage."""
+    """B2B SaaS 고객 건강도 점수와 이탈 조기 경보를 분석함"""
     print("\n==================================================================")
     print(" 🚨 B2B SaaS Customer Health Scoring & Churn Early Warning Engine")
     print("==================================================================\n")
@@ -1902,7 +1902,7 @@ def cmd_churn_alert(_: argparse.Namespace) -> None:
 
 
 def cmd_anomaly_triage(_: argparse.Namespace) -> None:
-    """Run Multivariate Anomaly Triage: Isolation Forest + LOF + Mahalanobis consensus."""
+    """Isolation Forest, LOF, 마할라노비스 앙상블로 다변량 이상치를 판별함"""
     print("\n==================================================================")
     print(" 🔍 Multivariate Anomaly Triage Engine (Consensus Ensemble)")
     print("==================================================================\n")
@@ -1924,7 +1924,7 @@ def cmd_anomaly_triage(_: argparse.Namespace) -> None:
     print(f"  ✓ 이상치 탐지: {res.n_anomalies}건 ({res.anomaly_rate_pct:.2f}%)")
     print(f"  ✓ 3-Way 탐지기 일치율 (HIGH Confidence 비율): {res.detector_agreement_pct:.1f}%\n")
 
-    # Confidence breakdown
+    # 신뢰도 구간별 분석
     conf_counts = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
     for a in res.top_anomalies:
         conf_counts[a.confidence] = conf_counts.get(a.confidence, 0) + 1
@@ -1968,7 +1968,7 @@ def cmd_anomaly_triage(_: argparse.Namespace) -> None:
 
 
 def cmd_bayesian_ab(_: argparse.Namespace) -> None:
-    """Run Bayesian Beta-Binomial A/B testing with ROPE, EOL, and K-arm Thompson allocation."""
+    """ROPE, EOL, K군 Thompson 할당을 포함한 베타-이항 베이지안 A/B 검정을 수행함"""
     print("\n==================================================================")
     print(" 🧪 Bayesian A/B Testing Engine (Beta-Binomial + ROPE + EOL)")
     print("==================================================================\n")
@@ -1976,12 +1976,12 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     engine = BayesianABEngine(
         prior_alpha=1.0,
         prior_beta=1.0,
-        rope_half_width=0.005,  # ±0.5pp ROPE
+        rope_half_width=0.005,  # ±0.5%p 실무적 동등성 구간(ROPE)
         n_mc_samples=100_000,
         random_state=42,
     )
 
-    # --- Scenario 1: Statistically decisive treatment winner ---
+    # --- 시나리오 1: 통계적으로 우세한 처치군 ---
     print("[*] 시나리오 1: 무료→유료 전환 온보딩 UI 실험 (Control: 8.2% vs Treatment: 12.4%, n=2,500/arm)")
     res1 = engine.evaluate(
         control_n=2500,
@@ -2019,7 +2019,7 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     )
     print(f"  ✅ 권고사항: {res1.recommended_action}")
 
-    # --- Scenario 2: ROPE detection (nearly identical rates) ---
+    # --- 시나리오 2: ROPE 판정 (거의 같은 비율) ---
     print("\n[*] 시나리오 2: ROPE 감지 — 미미한 효과 크기 확인 (Control: 10.00% vs Treatment: 10.04%, n=5,000/arm)")
     rope_engine = BayesianABEngine(
         prior_alpha=1.0, prior_beta=1.0, rope_half_width=0.01, n_mc_samples=100_000, random_state=0
@@ -2033,7 +2033,7 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
     print(f"  ROPE 결론: {res2.rope_conclusion} | P(Treatment Better) = {res2.prob_treatment_better:.1%}")
     print(f"  권고: {res2.recommended_action}")
 
-    # --- Scenario 3: Multi-arm K=3 variant comparison ---
+    # --- 시나리오 3: K=3 다중 실험군 비교 ---
     print("\n[*] 시나리오 3: K=3 다중 Arm 비교 — 가격 실험 (Free/Trial/Premium 랜딩 페이지)")
     arm_data = {
         "무료 플랜 강조 (Control)": (1500, 120),  # 8.0%
@@ -2071,7 +2071,7 @@ def cmd_bayesian_ab(_: argparse.Namespace) -> None:
 
 
 def cmd_market_sizing(_: argparse.Namespace) -> None:
-    """TAM/SAM/SOM 시장 규모 정량화 및 경쟁 집중도 분석."""
+    """TAM/SAM/SOM 시장 규모 정량화 및 경쟁 집중도 분석"""
     print("\n" + "=" * 68)
     print(" \U0001f30f Market Sizing: TAM / SAM / SOM + 경쟁 집중도(HHI) 분석")
     print("=" * 68 + "\n")
@@ -2119,7 +2119,7 @@ def cmd_market_sizing(_: argparse.Namespace) -> None:
 
 
 def cmd_price_elasticity(_: argparse.Namespace) -> None:
-    """가격 탄력성 추정 및 수요 충격 시뮬레이션."""
+    """가격 탄력성 추정 및 수요 충격 시뮬레이션"""
     print("\n" + "=" * 68)
     print(" \U0001f4b2 Price Elasticity: 로그-로그 OLS 탄력성 & 수요 충격 시뮬레이션")
     print("=" * 68 + "\n")
@@ -2128,7 +2128,7 @@ def cmd_price_elasticity(_: argparse.Namespace) -> None:
     engine = PriceElasticityEngine(random_state=42)
     result = engine.full_analysis(df, price_col="price", quantity_col="quantity", segment_col="segment")
 
-    # Overall elasticity
+    # 전체 가격 탄력성
     ov = result.overall
     print(
         f"[전체 가격 탄력성]  ε = {ov.own_price_elasticity:.3f}  SE={ov.se:.3f}  p={ov.p_value:.4f}  "
@@ -2160,7 +2160,7 @@ def cmd_price_elasticity(_: argparse.Namespace) -> None:
 
 
 def cmd_funnel(_: argparse.Namespace) -> None:
-    """SaaS 획득 퍼널 전환율 분석 및 병목 진단."""
+    """SaaS 획득 퍼널 전환율 분석 및 병목 진단"""
     print("\n" + "=" * 68)
     print(" \U0001f53b SaaS Funnel Analytics: 단계별 전환율 & 병목 진단")
     print("=" * 68 + "\n")
@@ -2196,7 +2196,7 @@ def cmd_funnel(_: argparse.Namespace) -> None:
 
 
 def cmd_product(_: argparse.Namespace) -> None:
-    """DAU/MAU 스티키니스, 피처 S-커브, Power User 세분화, Product Health Score."""
+    """DAU/MAU 스티키니스, 피처 S-커브, Power User 세분화, Product Health Score"""
     print("\n" + "=" * 68)
     print(" \U0001f4f1 Product Analytics: 스티키니스 · S-커브 · Power User · 건강 점수")
     print("=" * 68 + "\n")
@@ -2235,7 +2235,7 @@ def cmd_product(_: argparse.Namespace) -> None:
 
 
 def cmd_network_effects(_: argparse.Namespace) -> None:
-    """K-Factor 바이럴 계수, Bass 확산 모델, Metcalfe 네트워크 가치 분석."""
+    """K-Factor 바이럴 계수, Bass 확산 모델, Metcalfe 네트워크 가치 분석"""
     print("\n" + "=" * 68)
     print(" \U0001f310 Network Effects: K-Factor · Bass 확산 · Metcalfe 네트워크 가치")
     print("=" * 68 + "\n")
@@ -2272,7 +2272,7 @@ def cmd_network_effects(_: argparse.Namespace) -> None:
 
 
 def cmd_retention_economics(_: argparse.Namespace) -> None:
-    """GRR/NRR 코호트 분해, MRR 워터폴, 이탈 감소 ROI 시뮬레이션."""
+    """GRR/NRR 코호트 분해, MRR 워터폴, 이탈 감소 ROI 시뮬레이션"""
     print("\n" + "=" * 68)
     print(" \U0001f4b0 Retention Economics: GRR/NRR · MRR 워터폴 · 이탈 감소 ROI")
     print("=" * 68 + "\n")
@@ -2317,7 +2317,7 @@ def cmd_retention_economics(_: argparse.Namespace) -> None:
 
 
 def cmd_scenario_planning(_: argparse.Namespace) -> None:
-    """Bear/Base/Bull ARR 시나리오 몬테카를로 및 토네이도 민감도 분석."""
+    """Bear/Base/Bull ARR 시나리오 몬테카를로 및 토네이도 민감도 분석"""
     print("\n" + "=" * 68)
     print(" \U0001f4ca Scenario Planning: Bear/Base/Bull ARR & 토네이도 민감도")
     print("=" * 68 + "\n")
@@ -2364,16 +2364,16 @@ def main() -> None:
     )
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
 
-    # 1. Demo
+    # 데모
     p_demo = subparsers.add_parser("demo", help="Run full KPI analytics pipeline")
     p_demo.set_defaults(func=cmd_demo)
 
-    # 2. RFM Segmentation
+    # RFM 세분화
     p_rfm = subparsers.add_parser("rfm", help="Run RFM customer segmentation and LTV analysis")
     p_rfm.add_argument("--file", "-f", default=None, help="Path to transactions CSV")
     p_rfm.set_defaults(func=cmd_rfm)
 
-    # 3. A/B Testing
+    # A/B 검정
     p_ab = subparsers.add_parser("ab-test", help="Run statistical A/B hypothesis testing")
     p_ab.add_argument("--type", choices=["proportion", "continuous"], default="proportion")
     p_ab.add_argument("--size-a", type=int, default=5000, help="Group A sample size")
@@ -2383,52 +2383,52 @@ def main() -> None:
     p_ab.add_argument("--alpha", type=float, default=0.05, help="Significance level (default: 0.05)")
     p_ab.set_defaults(func=cmd_ab_test)
 
-    # 4. Churn Prediction
+    # 이탈 예측
     p_churn = subparsers.add_parser("churn", help="Train predictive churn model and score customer risk")
     p_churn.set_defaults(func=cmd_churn)
 
-    # 5. Time Series Forecast
+    # 시계열 예측
     p_fc = subparsers.add_parser("forecast", help="Decompose time series and forecast revenue")
     p_fc.add_argument("--periods", "-p", type=int, default=3, help="Months ahead to forecast")
     p_fc.set_defaults(func=cmd_forecast)
 
-    # 6. Deep Statistical Profiling
+    # 상세 통계 프로파일링
     p_prof = subparsers.add_parser("profile", help="Run statistical distribution profiling & anomaly detection")
     p_prof.add_argument("file", help="Path to CSV or Parquet file")
     p_prof.set_defaults(func=cmd_profile)
 
-    # 7. Basic Stats
+    # 기초 통계
     p_stats = subparsers.add_parser("stats", help="Inspect dataset schema and health")
     p_stats.add_argument("file", help="Path to CSV or Parquet file")
     p_stats.set_defaults(func=cmd_stats)
 
-    # 8. DuckDB SQL Query
+    # DuckDB SQL 질의
     p_query = subparsers.add_parser("query", help="Execute DuckDB SQL query over data files")
     p_query.add_argument("sql", help="SQL query string")
     p_query.add_argument("--limit", "-l", type=int, default=20, help="Row limit for terminal output")
     p_query.set_defaults(func=cmd_query)
 
-    # 9. Survival Analysis (Lifelines)
+    # 생존 분석 (Lifelines)
     p_surv = subparsers.add_parser(
         "survival", help="Run Kaplan-Meier retention curves & Cox Proportional Hazards regression"
     )
     p_surv.set_defaults(func=cmd_survival)
 
-    # 10. Gradient Boosting Benchmark (LightGBM & XGBoost)
+    # 그래디언트 부스팅 비교 (LightGBM·XGBoost)
     p_boost = subparsers.add_parser("boost", help="Benchmark LightGBM vs XGBoost for churn & CLV regression")
     p_boost.set_defaults(func=cmd_boost)
 
-    # 11. Optuna Bayesian Hyperparameter Tuning
+    # Optuna 베이지안 하이퍼파라미터 튜닝
     p_tune = subparsers.add_parser("tune", help="Run Optuna Bayesian hyperparameter optimization")
     p_tune.add_argument("--algorithm", "-a", choices=["lightgbm", "xgboost"], default="lightgbm", help="ML algorithm")
     p_tune.add_argument("--trials", "-t", type=int, default=15, help="Number of Bayesian trials (default: 15)")
     p_tune.set_defaults(func=cmd_tune)
 
-    # 12. Advanced Behavioral Statistics & Bayesian Testing (Pingouin)
+    # 고급 행동 통계·베이지안 검정 (Pingouin)
     p_bayes = subparsers.add_parser("bayes", help="Run Bayesian t-test (BF10), Two-Way ANOVA, and partial correlation")
     p_bayes.set_defaults(func=cmd_bayes)
 
-    # 13. Numba Monte Carlo Financial Acceleration
+    # Numba 몬테카를로 재무 시뮬레이션 가속
     p_mc = subparsers.add_parser(
         "monte-carlo", help="Run Numba JIT 100k Monte Carlo revenue risk simulation (VaR / CVaR)"
     )
@@ -2436,55 +2436,55 @@ def main() -> None:
     p_mc.add_argument("--mrr", "-m", type=float, default=20000000.0, help="Current baseline MRR in KRW")
     p_mc.set_defaults(func=cmd_monte_carlo)
 
-    # 14. Pandera Data Contracts Validation
+    # Pandera 데이터 계약 검증
     p_val = subparsers.add_parser("validate", help="Validate datasets against Pandera runtime data contracts")
     p_val.set_defaults(func=cmd_validate)
 
-    # 15. Causal Inference & Quasi-Experimentation (DiD & PSM)
+    # 인과 추론·준실험 (이중차분·PSM)
     p_causal = subparsers.add_parser("causal", help="Run Difference-in-Differences and Propensity Score Matching")
     p_causal.set_defaults(func=cmd_causal)
 
-    # 16. BTYD Econometric CLV Engine (BG/NBD & Gamma-Gamma)
+    # BTYD 계량 CLV 분석 (BG/NBD·Gamma-Gamma)
     p_btyd = subparsers.add_parser("btyd", help="Run BG/NBD and Gamma-Gamma non-contractual customer CLV models")
     p_btyd.set_defaults(func=cmd_btyd)
 
-    # 17. Multi-Touch Attribution (Markov Chains & Removal Effects)
+    # 다중 접점 기여 분석 (마르코프 사슬·제거 효과)
     p_attr = subparsers.add_parser("attribution", help="Run Markov Chain removal effects multi-touch attribution")
     p_attr.set_defaults(func=cmd_attribution)
 
-    # 18. Automated Data Drift & Distribution Monitor (PSI & KS)
+    # 데이터 분포 변화 자동 감시 (PSI·KS)
     p_drift = subparsers.add_parser("drift", help="Run Population Stability Index (PSI) and feature drift diagnostics")
     p_drift.set_defaults(func=cmd_drift)
 
-    # 19. Customer Behavioral Clustering (K-Means & GMM)
+    # 고객 행동 군집화 (K-Means·GMM)
     p_clust = subparsers.add_parser(
         "cluster", help="Run automated K-Means with Silhouette optimization and GMM clustering"
     )
     p_clust.set_defaults(func=cmd_cluster)
 
-    # 20. DuckDB Semantic Metrics Layer & Partitioned Lake
+    # DuckDB 의미 지표 계층·파티션 데이터 레이크
     p_sem = subparsers.add_parser(
         "semantic", help="Run DuckDB semantic metrics layer (MRR, unit economics, partitioning)"
     )
     p_sem.set_defaults(func=cmd_semantic)
 
-    # 21. End-to-End Batch Pipeline Orchestrator
+    # 종단 간 배치 파이프라인 오케스트레이션
     p_pipe = subparsers.add_parser("pipeline", help="Run automated end-to-end data analytics batch pipeline")
     p_pipe.set_defaults(func=cmd_pipeline)
 
-    # 22. Sequential Experimentation & Multi-Armed Bandit
+    # 순차 실험·다중 슬롯머신
     p_seq = subparsers.add_parser("sequential", help="Run mSPRT peeking-safe A/B testing & Thompson Sampling MAB")
     p_seq.set_defaults(func=cmd_sequential)
 
-    # 23. Econometric Time-Series Analysis (ADF, Granger, Auto-ARIMA)
+    # 계량 시계열 분석 (ADF·Granger·Auto-ARIMA)
     p_ts = subparsers.add_parser("timeseries", help="Run stationarity testing, Granger causality, and Auto-ARIMA")
     p_ts.set_defaults(func=cmd_timeseries)
 
-    # 24. Multi-Format Data Lake Exporter (Parquet, Arrow, JSONL, DuckDB)
+    # 다중 형식 데이터 레이크 내보내기 (Parquet·Arrow·JSONL·DuckDB)
     p_exp = subparsers.add_parser("export", help="Export analytics datasets to Parquet, Arrow IPC, JSONL, DuckDB")
     p_exp.set_defaults(func=cmd_export)
 
-    # 25. Uplift Modeling & Heterogeneous Treatment Effects (HTE)
+    # 업리프트 모델링·이질적 처치 효과 (HTE)
     p_uplift = subparsers.add_parser("uplift", help="Run S/T/X-Learner uplift modeling and cohort targeting")
     p_uplift.add_argument(
         "--meta-learner",
@@ -2495,126 +2495,126 @@ def main() -> None:
     )
     p_uplift.set_defaults(func=cmd_uplift)
 
-    # 26. Point-in-Time Correct Feature Store (ASOF Join)
+    # 시점 정합 피처 스토어 (ASOF 조인)
     p_fs = subparsers.add_parser("feature-store", help="Run point-in-time correct ASOF joins without label leakage")
     p_fs.set_defaults(func=cmd_feature_store)
 
-    # 27. Synthetic Control Method & Interrupted Time Series
+    # 합성통제법·중단 시계열
     p_sc = subparsers.add_parser(
         "synth-control", help="Run Synthetic Control Method (SCM) & Interrupted Time Series (ITSA)"
     )
     p_sc.set_defaults(func=cmd_synth_control)
 
-    # 28. Executive Analytics Intelligence Brief
+    # 경영진 분석 브리프
     p_brief = subparsers.add_parser("brief", help="Generate high-density executive analytics decision brief")
     p_brief.set_defaults(func=cmd_brief)
 
-    # 29. High-Performance OLAP Engine Benchmark
+    # 고성능 OLAP 엔진 성능 비교
     p_bm = subparsers.add_parser("benchmark", help="Benchmark DuckDB vs Polars vs Pandas over high-volume data")
     p_bm.add_argument("--rows", "-r", type=int, default=100000, help="Row count (default: 100,000)")
     p_bm.add_argument("--runs", type=int, default=3, help="Benchmark repeat runs (default: 3)")
     p_bm.set_defaults(func=cmd_benchmark)
 
-    # 30. High-Volume Telemetry Generator
+    # 대량 텔레메트리 생성기
     p_gen = subparsers.add_parser("generate-events", help="Generate high-volume telemetry & clickstream Parquet events")
     p_gen.add_argument(
         "--count", "-c", type=int, default=50000, help="Number of event rows to generate (default: 50,000)"
     )
     p_gen.set_defaults(func=cmd_generate_events)
 
-    # 31. Instrumental Variables & 2SLS Causal Regression
+    # 도구변수·2SLS 인과 회귀
     p_iv = subparsers.add_parser("iv", help="Run Two-Stage Least Squares (2SLS) instrumental variables regression")
     p_iv.set_defaults(func=cmd_iv)
 
-    # 32. Causal Mediation Analysis
+    # 인과 매개 분석
     p_med = subparsers.add_parser("mediation", help="Run causal mediation analysis (direct and indirect mechanisms)")
     p_med.set_defaults(func=cmd_mediation)
 
-    # 33. Automated Data Quality & Contract Assertion Suite
+    # 데이터 품질·계약 자동 검증
     p_qual = subparsers.add_parser("quality", help="Run declarative data quality assertions and Benford's Law audit")
     p_qual.set_defaults(func=cmd_quality)
 
-    # 34. Competing Risks Multi-Cause Survival Analysis
+    # 경쟁 위험 다중 원인 생존 분석
     p_cmprisk = subparsers.add_parser("competing-risks", help="Run Aalen-Johansen CIF & Cause-Specific Cox regression")
     p_cmprisk.set_defaults(func=cmd_competing_risks)
 
-    # 35. Contractual Cohort CLV & SaaS Unit Economics
+    # 계약 코호트 CLV·SaaS 단위 경제성
     p_cclv = subparsers.add_parser("cohort-clv", help="Run triangular cohort retention, NRR, and SaaS venture metrics")
     p_cclv.set_defaults(func=cmd_cohort_clv)
 
-    # 36. Bayesian Structural Time Series & Causal Impact
+    # 베이지안 구조 시계열·인과 효과
     p_bsts = subparsers.add_parser(
         "bsts", help="Run BSTS counterfactual causal impact estimation with control covariates"
     )
     p_bsts.set_defaults(func=cmd_bsts)
 
-    # 37. Doubly Robust AIPW & Inverse Probability Weighting
+    # 이중 강건 AIPW·역확률 가중
     p_dr = subparsers.add_parser(
         "doubly-robust", help="Run Doubly Robust (AIPW) causal effect estimation and debiasing"
     )
     p_dr.set_defaults(func=cmd_doubly_robust)
 
-    # 38. Causal Sensitivity Analysis & Rosenbaum Bounds
+    # 인과 민감도 분석·Rosenbaum 경계
     p_sens = subparsers.add_parser(
         "sensitivity", help="Run Rosenbaum Bounds (Gamma) and Cinelli-Hazlett (OVB) sensitivity"
     )
     p_sens.set_defaults(func=cmd_sensitivity)
 
-    # 39. B2B SaaS Customer Health Scoring & Churn Early Warning
+    # B2B SaaS 고객 건강도·이탈 조기 경보
     p_churn_alert = subparsers.add_parser(
         "churn-alert", help="Run B2B SaaS multi-factor health scoring & churn triage with prescriptive playbooks"
     )
     p_churn_alert.set_defaults(func=cmd_churn_alert)
 
-    # 40. Multivariate Anomaly Triage (Isolation Forest + LOF + Mahalanobis consensus)
+    # 다변량 이상치 판별 (Isolation Forest·LOF·마할라노비스 합의)
     p_anom = subparsers.add_parser(
         "anomaly-triage", help="Run consensus multivariate anomaly detection on billing/revenue streams"
     )
     p_anom.set_defaults(func=cmd_anomaly_triage)
 
-    # 41. Bayesian A/B Testing (Beta-Binomial + ROPE + EOL + K-arm Thompson)
+    # 베이지안 A/B 검정 (Beta-Binomial·ROPE·EOL·K군 Thompson)
     p_bab = subparsers.add_parser(
         "bayesian-ab", help="Run Bayesian Beta-Binomial A/B test with ROPE, EOL, and multi-arm Thompson allocation"
     )
     p_bab.set_defaults(func=cmd_bayesian_ab)
 
-    # 42. Market Sizing: TAM / SAM / SOM + HHI + Rogers Diffusion
+    # 시장 규모 추정 (TAM·SAM·SOM·HHI·Rogers 확산)
     p_mkt = subparsers.add_parser(
         "market-sizing", help="Quantify TAM/SAM/SOM, competitive HHI, and Rogers diffusion penetration curve"
     )
     p_mkt.set_defaults(func=cmd_market_sizing)
 
-    # 43. Price Elasticity & Demand Shock Simulation
+    # 가격 탄력성·수요 충격 시뮬레이션
     p_pe = subparsers.add_parser(
         "price-elasticity", help="Estimate log-log price elasticity and simulate demand shock / revenue optimization"
     )
     p_pe.set_defaults(func=cmd_price_elasticity)
 
-    # 44. SaaS Funnel Conversion Analytics
+    # SaaS 퍼널 전환 분석
     p_funnel = subparsers.add_parser(
         "funnel", help="Analyze step-by-step SaaS acquisition funnel conversion with significance testing"
     )
     p_funnel.set_defaults(func=cmd_funnel)
 
-    # 45. Product Analytics: DAU/MAU Stickiness, Feature S-Curve, Power Users
+    # 제품 분석 (DAU/MAU 고착도·기능 S곡선·핵심 사용자)
     p_product = subparsers.add_parser(
         "product", help="Compute DAU/MAU stickiness, feature adoption S-curves, and Product Health Score"
     )
     p_product.set_defaults(func=cmd_product)
 
-    # 46. Network Effects & Viral Growth (K-Factor, Bass Diffusion, Metcalfe)
+    # 네트워크 효과·바이럴 성장 (K 계수·Bass 확산·Metcalfe)
     p_net = subparsers.add_parser(
         "network-effects", help="Estimate K-factor, Bass diffusion, and Metcalfe network value"
     )
     p_net.set_defaults(func=cmd_network_effects)
 
-    # 47. Retention Economics: GRR/NRR, MRR Waterfall, Churn ROI
+    # 리텐션 경제성 (GRR·NRR·MRR 워터폴·이탈 방지 ROI)
     p_ret = subparsers.add_parser(
         "retention-economics", help="Decompose GRR/NRR cohorts, MRR waterfall, and churn reduction ROI"
     )
     p_ret.set_defaults(func=cmd_retention_economics)
 
-    # 48. Scenario Planning: Bear/Base/Bull Monte Carlo + Tornado Sensitivity
+    # 시나리오 계획 (Bear·Base·Bull 몬테카를로·토네이도 민감도)
     p_scen = subparsers.add_parser(
         "scenario-planning", help="Run Bear/Base/Bull Monte Carlo ARR scenarios with tornado sensitivity"
     )

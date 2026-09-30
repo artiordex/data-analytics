@@ -1,4 +1,4 @@
-"""Unit and integration tests for Bayesian Structural Time Series (BSTS) Causal Impact Engine."""
+"""베이지안 구조 시계열(BSTS) 인과 효과 엔진 단위·통합 테스트"""
 
 from __future__ import annotations
 
@@ -47,22 +47,22 @@ def test_bsts_causal_impact_with_controls():
     assert result.post_period_length == 30
     assert isinstance(result.metrics, CausalImpactMetrics)
 
-    # Check causal lift detection
+    # 인과 효과 탐지 확인
     assert result.metrics.absolute_lift > 0
-    # True lift is ~35 per day for 30 days => ~1050
+    # 일 효과 약 35를 30일 적용하면 총 효과는 약 1050
     assert result.metrics.absolute_lift > 500
     assert result.metrics.relative_lift_pct > 15.0
     assert result.metrics.posterior_prob_positive_effect > 0.95
     assert result.metrics.is_statistically_significant
 
-    # Check pointwise trajectory
+    # 시점별 변화 궤적 확인
     assert len(result.pointwise_df) == 30
     assert "actual" in result.pointwise_df.columns
     assert "counterfactual" in result.pointwise_df.columns
     assert "pointwise_lift" in result.pointwise_df.columns
     assert "cumulative_lift" in result.pointwise_df.columns
 
-    # Check insights
+    # 분석 인사이트 확인
     assert len(result.insights) >= 2
     assert "statistically significant" in result.insights[0].lower()
 

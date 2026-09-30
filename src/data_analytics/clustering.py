@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Unsupervised Customer Behavioral Clustering & Dimensionality Reduction.
+"""비지도 고객 행동 군집화 및 차원 축소
 
-Implements automated K-Means with Silhouette optimization, Gaussian Mixture Models (GMM)
-with BIC/AIC selection, and PCA latent variance decomposition.
+실루엣 최적화 K-Means, BIC/AIC 기반 가우스 혼합 모형(GMM), PCA 잠재 분산 분해를 구현함
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ logger = logging.getLogger("data_analytics.clustering")
 
 @dataclass
 class ClusterProfile:
-    """개별 군집의 특성 평균 및 비즈니스 페르소나 정보를 저장함."""
+    """개별 군집의 특성 평균 및 비즈니스 페르소나 정보를 저장함"""
     cluster_id: int
     size: int
     size_pct: float
@@ -42,7 +41,7 @@ class ClusterProfile:
 
 @dataclass
 class ClusteringResult:
-    """K-Means 및 GMM 기반 비지도 고객 군집화 결과를 저장함."""
+    """K-Means 및 GMM 기반 비지도 고객 군집화 결과를 저장함"""
     algorithm: str
     optimal_k: int
     silhouette_avg: float
@@ -54,7 +53,7 @@ class ClusteringResult:
 
 
 class CustomerClusteringEngine:
-    """고객 행동 데이터를 기반으로 최적 군집 분할 및 차원 축소(PCA) 분석을 수행함."""
+    """고객 행동 데이터를 기반으로 최적 군집 분할 및 차원 축소(PCA) 분석을 수행함"""
 
     @classmethod
     def fit_optimal_kmeans(
@@ -66,7 +65,7 @@ class CustomerClusteringEngine:
         max_k: int = 8,
         random_state: int = 42,
     ) -> ClusteringResult:
-        """Finds optimal k via Silhouette Score and segments customer behavioral profiles."""
+        """실루엣 점수로 최적 k를 찾아 고객 행동 프로필을 세분화함"""
         clean_df = df.dropna(subset=feature_cols).copy()
         X = clean_df[feature_cols].values
 
@@ -86,12 +85,12 @@ class CustomerClusteringEngine:
                 best_score = score
                 best_k = k
 
-        # Fit best model
+        # 최적 모형 적합
         final_km = KMeans(n_clusters=best_k, random_state=random_state, n_init=15)
         final_labels = final_km.fit_predict(X_scaled)
         clean_df["cluster"] = final_labels
 
-        # PCA Latent space projection
+        # PCA 잠재 공간 투영
         n_comp = min(3, len(feature_cols))
         pca = PCA(n_components=n_comp, random_state=random_state)
         pca_transformed = pca.fit_transform(X_scaled)
@@ -105,7 +104,7 @@ class CustomerClusteringEngine:
             index=feature_cols,
         ).round(4)
 
-        # Profile clusters
+        # 군집별 프로파일 작성
         total_n = len(clean_df)
         profiles: list[ClusterProfile] = []
         summary_rows = []
@@ -120,7 +119,7 @@ class CustomerClusteringEngine:
             means: dict[str, float] = {}
             row_dict: dict[str, Any] = {"Cluster": f"C_{c_id}", "Size": c_size, "Share (%)": f"{c_pct}%"}
 
-            # Determine distinct character
+            # 군집별 특성 판별
             distinctions = []
             for col in feature_cols:
                 m = float(sub[col].mean())
@@ -167,7 +166,7 @@ class CustomerClusteringEngine:
         n_components: int = 3,
         random_state: int = 42,
     ) -> tuple[pd.DataFrame, float]:
-        """Fits Gaussian Mixture Model and attaches probabilistic soft cluster assignments."""
+        """가우스 혼합 모형을 적합하고 확률형 군집 할당값을 추가함"""
         clean_df = df.dropna(subset=feature_cols).copy()
         X = clean_df[feature_cols].values
 

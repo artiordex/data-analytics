@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Unit tests for the 7 startup-specific analytics modules.
+"""스타트업 특화 분석 모듈 7종 테스트
 
-Covers: market_sizing, price_elasticity, funnel_analytics, product_analytics,
-        network_effects, retention_economics, scenario_planning
+대상: market_sizing, price_elasticity, funnel_analytics, product_analytics, network_effects, retention_economics, scenario_planning
 """
 
 from __future__ import annotations
@@ -44,7 +43,7 @@ from data_analytics.scenario_planning import (
     ScenarioPlanningEngine,
 )
 
-# ─── Market Sizing ────────────────────────────────────────────────────────────
+# ─── 시장 규모 분석 ────────────────────────────────────────────────────────────
 
 
 def test_market_sizing_tam_sam_som():
@@ -89,14 +88,14 @@ def test_market_sizing_penetration_curve():
     assert model.current_penetration_pct == pytest.approx(5.0)
 
 
-# ─── Price Elasticity ─────────────────────────────────────────────────────────
+# ─── 가격 탄력성 ──────────────────────────────────────────────────────────────
 
 
 def test_price_elasticity_log_log():
     df = generate_saas_pricing_dataset(n_periods=200, seed=42)
     engine = PriceElasticityEngine(random_state=42)
     result = engine.full_analysis(df, price_col="price", quantity_col="quantity", segment_col="segment")
-    assert result.overall.own_price_elasticity < 0  # demand curves slope down
+    assert result.overall.own_price_elasticity < 0  # 수요곡선은 우하향해야 함
     assert len(result.by_segment) >= 1
     assert result.revenue_optimization is not None
 
@@ -106,10 +105,10 @@ def test_price_elasticity_significance():
     engine = PriceElasticityEngine(random_state=42)
     result = engine.full_analysis(df, price_col="price", quantity_col="quantity")
     assert result.overall is not None
-    assert result.overall.p_value < 0.05  # should be significant
+    assert result.overall.p_value < 0.05  # 통계적으로 유의해야 함
 
 
-# ─── Funnel Analytics ─────────────────────────────────────────────────────────
+# ─── 퍼널 분석 ────────────────────────────────────────────────────────────────
 
 
 def test_funnel_analyze():
@@ -127,12 +126,12 @@ def test_funnel_from_event_log():
     counts = event_log_to_funnel_counts(events_df, stage_col="stage", stage_order=stage_order)
     assert len(counts) == 5
     assert all(n >= 0 for _, n in counts)
-    # Should be monotonically decreasing (more at top than bottom)
+    # 위에서 아래로 단조 감소해야 함
     values = [n for _, n in counts]
     assert values[0] >= values[-1]
 
 
-# ─── Product Analytics ────────────────────────────────────────────────────────
+# ─── 제품 분석 ────────────────────────────────────────────────────────────────
 
 
 def test_product_stickiness():
@@ -165,7 +164,7 @@ def test_power_user_segmentation():
     assert total_pct == pytest.approx(100.0, abs=0.1)
 
 
-# ─── Network Effects ──────────────────────────────────────────────────────────
+# ─── 네트워크 효과 ────────────────────────────────────────────────────────────
 
 
 def test_k_factor():
@@ -185,7 +184,7 @@ def test_bass_diffusion():
     result = engine.fit_bass_diffusion(data)
     assert result.p_innovation > 0
     assert result.q_imitation > 0
-    assert result.r_squared > 0.5  # should fit reasonably well
+    assert result.r_squared > 0.5  # 적절히 적합되어야 함
 
 
 def test_network_value():
@@ -196,7 +195,7 @@ def test_network_value():
     assert nv.critical_mass_threshold > 0
 
 
-# ─── Retention Economics ──────────────────────────────────────────────────────
+# ─── 유지 경제성 ──────────────────────────────────────────────────────────────
 
 
 def test_cohort_retention():
@@ -210,9 +209,9 @@ def test_cohort_retention():
         n_months=12,
     )
     assert cm.cohort_label == "Q1-2025"
-    assert 0 < cm.grr_12m <= 100.0  # stored as percentage (e.g. 92.44%)
+    assert 0 < cm.grr_12m <= 100.0  # 백분율로 저장(예: 92.44%)
     assert cm.nrr_12m > 0
-    assert len(cm.period_data) == 13  # period 0 (baseline) + 12 months
+    assert len(cm.period_data) == 13  # 기준 시점 0개월 차와 이후 12개월
 
 
 def test_retention_full_report():
@@ -224,7 +223,7 @@ def test_retention_full_report():
     assert report.churn_roi.arr_delta >= 0
 
 
-# ─── Scenario Planning ────────────────────────────────────────────────────────
+# ─── 시나리오 계획 ────────────────────────────────────────────────────────────
 
 
 def test_scenario_projection():
@@ -246,7 +245,7 @@ def test_scenario_projection():
         starting_cash=5_000_000_000,
         n_months=24,
     )
-    assert proj.year1_arr > 1_000_000_000  # should grow
+    assert proj.year1_arr > 1_000_000_000  # 증가해야 함
     assert proj.year2_arr > proj.year1_arr
     assert 0 < proj.ltv_cac_ratio
 
@@ -258,9 +257,9 @@ def test_scenario_full_report():
         starting_headcount=20,
         starting_cash=10_000_000_000,
     )
-    assert len(report.scenarios) == 3  # Bear, Base, Bull
+    assert len(report.scenarios) == 3  # 하락·기준·상승
     assert len(report.tornado_sensitivities) > 0
-    # Bull scenario should always have higher ARR than Bear
+    # 상승 시나리오의 ARR은 항상 하락 시나리오보다 높아야 함
     bear = next(p for p in report.scenarios if p.scenario.name == "Bear")
     bull = next(p for p in report.scenarios if p.scenario.name == "Bull")
     assert bull.year3_arr > bear.year3_arr

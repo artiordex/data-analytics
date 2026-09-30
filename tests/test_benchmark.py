@@ -1,4 +1,4 @@
-"""Unit tests for OLAP Benchmark Suite."""
+"""OLAP 성능 비교 도구 테스트"""
 
 from __future__ import annotations
 

@@ -7,15 +7,15 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Startup Scenario Planning & Financial Simulation Engine.
+"""스타트업 시나리오 계획 및 재무 모의실험 엔진
 
-Strategic financial modeling with:
-- Bear / Base / Bull ARR growth scenarios (Monte Carlo simulation)
-- Headcount & burn rate projections under each scenario
-- Unit Economics stress test: LTV/CAC, Payback, Magic Number sensitivity
-- Runway analysis: months of runway under each scenario
-- Tornado chart sensitivity data: key drivers of ARR variance
-- S&OP (Sales & Operations Planning) alignment table
+다음 항목을 포함한 전략 재무 모델링:
+- 약세·기준·강세 ARR 성장 시나리오(몬테카를로 모의실험)
+- 시나리오별 인원 및 현금 소진율 전망
+- 단위 경제성 스트레스 테스트: LTV/CAC, 투자 회수 기간, Magic Number 민감도
+- 시나리오별 잔여 운영 가능 기간 분석
+- ARR 변동 주요 요인의 토네이도 민감도 데이터
+- 영업·운영 계획(S&OP) 연계 표
 """
 
 from __future__ import annotations
@@ -28,38 +28,38 @@ import pandas as pd
 
 @dataclass
 class ScenarioAssumptions:
-    """시나리오별 성장률, 이탈률, CAC 등 입력 가정을 정의함."""
+    """시나리오별 성장률, 이탈률, CAC 등 입력 가정을 정의함"""
 
-    name: str  # "Bear", "Base", "Bull"
-    annual_arr_growth_rate: float  # e.g. 0.80 for 80% YoY growth
-    monthly_churn_rate: float  # e.g. 0.02 for 2%
-    gross_margin_pct: float  # e.g. 0.78 for 78%
-    cac: float  # avg CAC in KRW
-    nrr: float  # net revenue retention (e.g. 1.10)
-    headcount_growth_pct: float  # annual HC growth rate
-    opex_per_employee_annual: float  # annual opex per employee
+    name: str  # 하락·기준·상승 시나리오
+    annual_arr_growth_rate: float  # 예: 전년 대비 80% 성장은 0.80
+    monthly_churn_rate: float  # 예: 2%는 0.02
+    gross_margin_pct: float  # 예: 78%는 0.78
+    cac: float  # 평균 CAC(원)
+    nrr: float  # 순매출 유지율(예: 1.10)
+    headcount_growth_pct: float  # 연간 인원 증가율
+    opex_per_employee_annual: float  # 직원 1인당 연간 운영비
 
 
 @dataclass
 class ScenarioProjection:
-    """기간 경과에 따른 ARR, 현금 잔고, 런웨이 재무 전망치를 저장함."""
+    """기간 경과에 따른 ARR, 현금 잔고, 런웨이 재무 전망치를 저장함"""
 
     scenario: ScenarioAssumptions
-    # Monthly time series
-    monthly_df: pd.DataFrame  # period, arr, mrr, gross_profit, opex, ebitda, runway_months
+    # 월별 시계열
+    monthly_df: pd.DataFrame  # 기간, ARR, MRR, 매출총이익, 운영비, EBITDA, 자금 여력(개월)
     year1_arr: float
     year2_arr: float
     year3_arr: float
     year3_arr_cagr: float
     ebitda_margin_y3: float
-    months_to_default: int | None  # None if infinite runway
+    months_to_default: int | None  # 자금 여력이 무한하면 None
     ltv_cac_ratio: float
     magic_number: float
 
 
 @dataclass
 class TornadoSensitivity:
-    """주요 비즈니스 동인의 ±10% 변동에 따른 ARR 민감도 순위를 저장함."""
+    """주요 비즈니스 동인의 ±10% 변동에 따른 ARR 민감도 순위를 저장함"""
 
     driver_name: str
     base_arr: float
@@ -67,23 +67,23 @@ class TornadoSensitivity:
     downside_arr: float
     upside_pct: float
     downside_pct: float
-    impact_range_pct: float  # upside - downside
+    impact_range_pct: float  # 상승 시나리오 - 하락 시나리오
 
 
 @dataclass
 class ScenarioPlanningReport:
-    """시나리오별 재무 전망, 토네이도 민감도 및 몬테카를로 불확실성 리포트를 저장함."""
+    """시나리오별 재무 전망, 토네이도 민감도 및 몬테카를로 불확실성 리포트를 저장함"""
 
-    base_arr: float  # Starting ARR
+    base_arr: float  # 초기 ARR
     scenarios: list[ScenarioProjection]
-    monte_carlo_df: pd.DataFrame  # n_sims x {year1, year2, year3, scenario}
+    monte_carlo_df: pd.DataFrame  # n_sims × {1년 차, 2년 차, 3년 차, 시나리오}
     tornado_sensitivities: list[TornadoSensitivity]
     s_and_op_table: pd.DataFrame
     insights: list[str] = field(default_factory=list)
 
 
 class ScenarioPlanningEngine:
-    """결정론적 시나리오 플래닝 및 확률론적 시뮬레이션을 통해 미래 재무 궤적을 평가함."""
+    """결정론적 시나리오 플래닝 및 확률론적 시뮬레이션을 통해 미래 재무 궤적을 평가함"""
 
     def project_scenario(
         self,
@@ -93,14 +93,14 @@ class ScenarioPlanningEngine:
         starting_cash: float,
         n_months: int = 36,
     ) -> ScenarioProjection:
-        """Project ARR, EBITDA, and runway for a scenario.
+        """시나리오별 ARR, EBITDA, 잔여 운영 기간을 추정함
 
-        Args:
-            scenario: Scenario assumptions.
-            starting_arr: Current ARR.
-            starting_headcount: Current headcount.
-            starting_cash: Cash on hand.
-            n_months: Projection horizon (months).
+        인자:
+            scenario: 시나리오 가정
+            starting_arr: 현재 ARR
+            starting_headcount: 현재 인원
+            starting_cash: 현재 보유 현금
+            n_months: 전망 기간(개월)
         """
         monthly_growth = (1 + scenario.annual_arr_growth_rate) ** (1 / 12) - 1
         monthly_nrr_gain = scenario.nrr ** (1 / 12) - 1
@@ -113,18 +113,18 @@ class ScenarioPlanningEngine:
         monthly_opex_per_hc = scenario.opex_per_employee_annual / 12
 
         for t in range(1, n_months + 1):
-            # ARR evolution: new + expansion - churn
-            new_arr = arr * monthly_growth * 0.7  # 70% from new logos
+            # ARR 변화: 신규 + 확장 - 이탈
+            new_arr = arr * monthly_growth * 0.7  # 신규 고객이 70% 차지
             expansion = arr * monthly_nrr_gain
             churn_arr = arr * scenario.monthly_churn_rate * 12 / 12
             arr = arr + new_arr + expansion - churn_arr
             arr = max(0.0, arr)
             mrr = arr / 12
 
-            # Headcount growth
+            # 인원 증가율
             hc = hc * (1 + scenario.headcount_growth_pct / 12)
 
-            # P&L
+            # 손익계산
             gross_profit = mrr * scenario.gross_margin_pct
             opex = hc * monthly_opex_per_hc
             ebitda = gross_profit - opex
@@ -164,14 +164,14 @@ class ScenarioPlanningEngine:
 
         cagr = (y3 / max(starting_arr, 1.0)) ** (1.0 / 3.0) - 1.0
         ebitda_y3 = float(monthly_df[monthly_df["period"] == min(36, n_months)]["ebitda"].values[0])
-        ebitda_margin_y3 = ebitda_y3 / max(y3 / 12, 1.0) * 100  # vs MRR
+        ebitda_margin_y3 = ebitda_y3 / max(y3 / 12, 1.0) * 100  # MRR 대비
 
-        # Months to cash-out
+        # 현금 소진까지 남은 개월 수
         negative_cash = monthly_df[monthly_df["cash"] < 0]
         months_to_default = int(negative_cash["period"].min()) if len(negative_cash) > 0 else None
 
-        # Unit Economics
-        arpu_monthly = (starting_arr / 12) / max(starting_headcount, 1) * 3  # rough proxy
+        # 단위 경제성
+        arpu_monthly = (starting_arr / 12) / max(starting_headcount, 1) * 3  # 대략적인 대리 지표
         ltv = arpu_monthly * scenario.gross_margin_pct / max(scenario.monthly_churn_rate, 0.001)
         ltv_cac = ltv / max(scenario.cac, 1.0)
         magic = (monthly_df["arr"].diff().fillna(0).head(3).mean()) / max(opex * 12 * 0.4, 1.0)
@@ -197,9 +197,9 @@ class ScenarioPlanningEngine:
         n_sims: int = 5000,
         seed: int = 42,
     ) -> pd.DataFrame:
-        """Monte Carlo simulation of 3-year ARR outcomes.
+        """3년 ARR 결과를 몬테카를로 방식으로 모의실험함
 
-        Samples growth and churn from truncated normal distributions.
+        성장률과 이탈률은 절단 정규분포에서 추출함
         """
         rng = np.random.default_rng(seed)
         growth_samples = rng.normal(base_growth, base_growth * 0.25, n_sims)
@@ -231,7 +231,7 @@ class ScenarioPlanningEngine:
             }
         )
 
-        # Label percentile scenarios
+        # 백분위 시나리오 레이블 지정
         y3 = df["year3_arr"]
         df["scenario_label"] = "Base"
         df.loc[y3 <= y3.quantile(0.25), "scenario_label"] = "Bear"
@@ -246,9 +246,9 @@ class ScenarioPlanningEngine:
         driver_order: list[str] | None = None,
         delta_pct: float = 0.10,
     ) -> list[TornadoSensitivity]:
-        """Compute ARR sensitivity to ±delta_pct change in each driver.
+        """각 요인이 ±delta_pct만큼 변할 때 ARR 민감도를 계산함
 
-        Simplified: ARR proxy = base_arr * (1 + growth_rate)^3 / (1 + churn_rate*3) * nrr
+        단순화한 계산식: ARR 대용값 = base_arr * (1 + growth_rate)^3 / (1 + churn_rate*3) * nrr
         """
         g = base_assumptions.get("growth_rate", 0.80)
         c = base_assumptions.get("churn_rate", 0.02)
@@ -262,7 +262,7 @@ class ScenarioPlanningEngine:
         base_val = arr_proxy(g, c, nrr, gm, cac_efficiency)
         drivers = {
             "ARR Growth Rate": (g, "growth_rate", 1.0, -1.0),
-            "Monthly Churn Rate": (c, "churn_rate", -1.0, 1.0),  # higher churn = negative
+            "Monthly Churn Rate": (c, "churn_rate", -1.0, 1.0),  # 이탈률이 높을수록 부정적
             "NRR": (nrr, "nrr", 1.0, -1.0),
             "Gross Margin": (gm, "gross_margin", 1.0, -1.0),
             "CAC Efficiency": (cac_efficiency, "cac_efficiency", 1.0, -1.0),
@@ -310,7 +310,7 @@ class ScenarioPlanningEngine:
         starting_headcount: int,
         starting_cash: float,
     ) -> ScenarioPlanningReport:
-        """Run complete scenario planning report with Bear/Base/Bull."""
+        """약세·기준·강세 시나리오를 포함한 계획 보고서를 생성함"""
         bear_asm = ScenarioAssumptions(
             name="Bear",
             annual_arr_growth_rate=0.30,
@@ -347,10 +347,10 @@ class ScenarioPlanningEngine:
             proj = self.project_scenario(asm, starting_arr, starting_headcount, starting_cash)
             projections.append(proj)
 
-        # Monte Carlo
+        # 몬테카를로 시뮬레이션
         mc_df = self.run_monte_carlo(starting_arr, 0.80, 0.02, n_sims=5000)
 
-        # Tornado
+        # 토네이도 차트
         base_assumptions = {
             "growth_rate": 0.80,
             "churn_rate": 0.02,
@@ -360,7 +360,7 @@ class ScenarioPlanningEngine:
         }
         tornado = self.compute_tornado_sensitivity(starting_arr, base_assumptions)
 
-        # S&OP Table
+        # 판매·운영 계획표(S&OP)
         sop_rows = []
         for proj in projections:
             sop_rows.append(
@@ -377,7 +377,7 @@ class ScenarioPlanningEngine:
             )
         sop_table = pd.DataFrame(sop_rows)
 
-        # Insights
+        # 분석 인사이트
         mc_p25 = mc_df["year3_arr"].quantile(0.25)
         mc_median = mc_df["year3_arr"].quantile(0.50)
         mc_p75 = mc_df["year3_arr"].quantile(0.75)

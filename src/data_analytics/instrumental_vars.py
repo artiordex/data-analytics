@@ -7,12 +7,10 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Instrumental Variables (IV) & Two-Stage Least Squares (2SLS) Engine.
+"""도구변수(IV) 및 2단계 최소제곱법(2SLS) 엔진
 
-Solves endogeneity, omitted variable bias, and reverse causality in econometric modeling
-(e.g., estimating true price elasticity of demand or promotional sensitivity).
-Implements First-Stage F-tests, Stock-Yogo weak instrument diagnostics, proper 2SLS standard errors,
-and Durbin-Wu-Hausman endogeneity specification tests.
+계량 모형에서 내생성, 누락 변수 편향, 역인과성을 해결함(예: 실제 가격 탄력성이나 판촉 효과 추정)
+1단계 F 검정, Stock-Yogo 약한 도구변수 진단, 적절한 2SLS 표준 오차, Durbin-Wu-Hausman 내생성 검정을 구현함
 """
 
 from __future__ import annotations
@@ -30,17 +28,17 @@ logger = logging.getLogger("data_analytics.instrumental_vars")
 
 @dataclass
 class FirstStageDiagnostics:
-    """도구변수 1단계 회귀의 F-통계량 및 도구변수 유효성 진단 결과를 저장함."""
+    """도구변수 1단계 회귀의 F-통계량 및 도구변수 유효성 진단 결과를 저장함"""
     instrument_names: list[str]
     f_statistic: float
     f_p_value: float
-    is_weak_instrument: bool  # Rule of thumb: F < 10 indicates weak instrument
+    is_weak_instrument: bool  # 경험칙: F < 10이면 도구변수가 약함
     partial_r_squared: float
 
 
 @dataclass
 class TwoStageLeastSquaresResult:
-    """2SLS 회귀 추정 계수, 표준오차 및 내생성(Hausman) 검정 결과를 저장함."""
+    """2SLS 회귀 추정 계수, 표준오차 및 내생성(Hausman) 검정 결과를 저장함"""
     endogenous_var: str
     outcome_var: str
     ols_estimate: float
@@ -51,13 +49,13 @@ class TwoStageLeastSquaresResult:
     ci_95: tuple[float, float]
     hausman_statistic: float
     hausman_p_value: float
-    endogeneity_detected: bool  # Hausman rejects H0 (OLS is inconsistent)
+    endogeneity_detected: bool  # Hausman 검정이 귀무가설을 기각함(OLS 불일치)
     first_stage: FirstStageDiagnostics
     summary_text: str
 
 
 class InstrumentalVariablesEngine:
-    """외생적 도구변수를 활용하여 내생성 문제를 해결하고 가격 탄력성 등 인과 효과를 추정함."""
+    """외생적 도구변수를 활용하여 내생성 문제를 해결하고 가격 탄력성 등 인과 효과를 추정함"""
 
     @classmethod
     def fit_2sls(
@@ -68,7 +66,7 @@ class InstrumentalVariablesEngine:
         instrument_cols: list[str],
         covariate_cols: list[str] | None = None,
     ) -> TwoStageLeastSquaresResult:
-        """Executes full 2SLS regression with proper residual adjustment and diagnostics."""
+        """잔차 보정과 진단을 포함한 전체 2SLS 회귀를 실행함"""
         clean_df = df.dropna().copy()
         n = len(clean_df)
         if n < 30:
@@ -79,7 +77,7 @@ class InstrumentalVariablesEngine:
         d = clean_df[endogenous_col].values.astype(float)
 
         # -------------------------------------------------------------
-        # 1. Baseline Naive OLS: Y = alpha + beta_ols * D + gamma * X
+        # 기준 단순 OLS: Y = alpha + beta_ols * D + gamma * X
         # -------------------------------------------------------------
         ols_X_cols = [endogenous_col] + covariates
         ols_X = sm.add_constant(clean_df[ols_X_cols])
@@ -88,7 +86,7 @@ class InstrumentalVariablesEngine:
         ols_p = float(ols_model.pvalues[endogenous_col])
 
         # -------------------------------------------------------------
-        # 2. First Stage: D = pi_0 + pi_1 * Z + pi_2 * X + v
+        # 1단계 모형: D = pi_0 + pi_1 * Z + pi_2 * X + v
         # -------------------------------------------------------------
         fs_X_cols = instrument_cols + covariates
         fs_X = sm.add_constant(clean_df[fs_X_cols])
@@ -96,12 +94,12 @@ class InstrumentalVariablesEngine:
         d_hat = fs_model.fittedvalues.values
         fs_residuals = fs_model.resid.values
 
-        # First stage F-statistic on instruments
+        # 도구변수의 1단계 F 통계량
         hypotheses = [f"{col} = 0" for col in instrument_cols]
         f_test = fs_model.f_test(", ".join(hypotheses))
         fs_f_stat = float(f_test.fvalue)
         fs_f_p = float(f_test.pvalue)
-        is_weak = fs_f_stat < 10.0  # Stock & Yogo (2005) threshold
+        is_weak = fs_f_stat < 10.0  # Stock과 Yogo(2005)의 기준값
         partial_r2 = float(fs_model.rsquared)
 
         first_stage_diag = FirstStageDiagnostics(
@@ -113,7 +111,7 @@ class InstrumentalVariablesEngine:
         )
 
         # -------------------------------------------------------------
-        # 3. Second Stage: Y = alpha + beta_2sls * D_hat + gamma * X
+        # 2단계 모형: Y = alpha + beta_2sls * D_hat + gamma * X
         # -------------------------------------------------------------
         ss_X = pd.DataFrame({"const": 1.0, endogenous_col: d_hat})
         for c in covariates:
@@ -122,20 +120,20 @@ class InstrumentalVariablesEngine:
         ss_model = sm.OLS(y, ss_X).fit()
         beta_2sls = float(ss_model.params[endogenous_col])
 
-        # CRITICAL: Second stage variance must use actual D, NOT D_hat!
-        # e = Y - (alpha + beta_2sls * D + gamma * X)
+        # 중요: 2단계 분산에는 D_hat이 아닌 실제 D를 사용
+        # 잔차: e = Y - (alpha + beta_2sls * D + gamma * X)
         actual_X = sm.add_constant(clean_df[[endogenous_col] + covariates])
         true_residuals = y - (actual_X.values @ ss_model.params.values)
         k = ss_X.shape[1]
         sigma2 = float(np.sum(true_residuals**2) / (n - k))
 
-        # Covariance matrix: sigma2 * (X_hat' X_hat)^(-1)
+        # 공분산 행렬: sigma2 * (X_hat' X_hat)^(-1)
         X_hat = ss_X.values
         inv_X_hat = np.linalg.pinv(X_hat.T @ X_hat)
         correct_cov = sigma2 * inv_X_hat
         se_2sls = float(np.sqrt(correct_cov[1, 1]))
 
-        # t-statistic and p-value
+        # t 통계량과 p값
         t_stat = beta_2sls / max(se_2sls, 1e-9)
         p_val_2sls = float(2.0 * (1.0 - stats.t.cdf(np.abs(t_stat), df=n - k)))
 
@@ -144,9 +142,9 @@ class InstrumentalVariablesEngine:
         ci_upper = beta_2sls + crit_t * se_2sls
 
         # -------------------------------------------------------------
-        # 4. Durbin-Wu-Hausman Endogeneity Test:
-        # Include first-stage residual v_hat into second stage OLS.
-        # If coef on v_hat != 0, D is endogenous and OLS is inconsistent.
+        # Durbin-Wu-Hausman 내생성 검정:
+        # 1단계 잔차 v_hat을 2단계 OLS에 포함
+        # v_hat 계수가 0이 아니면 D는 내생적이며 OLS는 불일치함
         # -------------------------------------------------------------
         hausman_X = clean_df[[endogenous_col] + covariates].copy()
         hausman_X["v_hat"] = fs_residuals
@@ -191,20 +189,20 @@ class InstrumentalVariablesEngine:
         true_price_elasticity: float = -1.8,
         random_state: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic pricing & demand data with strong omitted variable endogeneity."""
+        """누락 변수 내생성이 강한 현실적인 가격·수요 데이터를 생성함"""
         np.random.seed(random_state)
 
-        # Unobserved demand shock / customer willingness-to-pay (omitted in regression)
+        # 관측되지 않은 수요 충격·고객 지불 의향(회귀에서 누락)
         unobserved_demand = np.random.normal(0, 1.5, n_samples)
 
-        # Exogenous covariate: competitor price & customer segment
+        # 외생 공변량: 경쟁사 가격과 고객 세그먼트
         competitor_price = np.random.normal(50.0, 5.0, n_samples)
         business_size = np.random.uniform(1.0, 10.0, n_samples)
 
-        # Instrument Z: Wholesale supplier cost shock (exogenous to demand, highly correlated with price)
+        # 도구변수 Z: 도매 공급 원가 충격(수요와 무관하고 가격과 높은 상관)
         supplier_cost_shock = np.random.normal(30.0, 6.0, n_samples)
 
-        # Endogenous Price P: set based on cost + unobserved demand shock (endogenous!)
+        # 내생 변수 가격 P: 원가와 관측되지 않은 수요 충격으로 결정
         price = (
             10.0
             + 0.8 * supplier_cost_shock
@@ -213,8 +211,8 @@ class InstrumentalVariablesEngine:
             + np.random.normal(0, 0.8, n_samples)
         )
 
-        # Sales quantity Q: true price elasticity = -1.8, but unobserved demand pushes quantity UP!
-        # Naive OLS will underestimate price sensitivity (elasticity closer to 0 or positive)
+        # 판매량 Q: 실제 가격탄력성은 -1.8이나 관측되지 않은 수요가 판매량을 높임
+        # 단순 OLS는 가격 민감도를 과소 추정함(탄력성이 0에 가깝거나 양수가 됨)
         log_q = (
             8.0
             + true_price_elasticity * (price / 50.0)

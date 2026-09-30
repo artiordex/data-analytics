@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Startup Business Intelligence & KPI Metrics Engine."""
+"""스타트업 비즈니스 인텔리전스 및 핵심 지표 엔진"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ logger = logging.getLogger("data_analytics.metrics")
 
 
 class MetricsCalculator:
-    """MRR, Churn Rate, LTV, CAC 등 스타트업 핵심 재무 및 성장 KPI를 계산함."""
+    """MRR, Churn Rate, LTV, CAC 등 스타트업 핵심 재무 및 성장 KPI를 계산함"""
 
     @staticmethod
     def calculate_mrr(
@@ -27,9 +27,9 @@ class MetricsCalculator:
         date_col: str = "transaction_date",
         amount_col: str = "amount",
         user_col: str = "user_id",
-        freq: str = "MS",  # Month Start
+        freq: str = "MS",  # 월 시작일
     ) -> pd.DataFrame:
-        """Calculate Monthly Recurring Revenue (MRR), paying users, and ARPU over time."""
+        """월 반복 매출(MRR), 유료 사용자 수, ARPU를 기간별로 계산함"""
         temp = df.copy()
         temp[date_col] = pd.to_datetime(temp[date_col])
         temp["period"] = temp[date_col].dt.to_period("M").dt.to_timestamp()
@@ -54,7 +54,7 @@ class MetricsCalculator:
         user_col: str = "user_id",
         date_col: str = "activity_date",
     ) -> pd.DataFrame:
-        """Generate a classic cohort retention matrix (Month 0 to Month N)."""
+        """0개월부터 N개월까지의 코호트 리텐션 행렬을 생성함"""
         temp = df.copy()
         actual_date = date_col
         if actual_date not in temp.columns:
@@ -65,12 +65,12 @@ class MetricsCalculator:
         temp[actual_date] = pd.to_datetime(temp[actual_date])
         temp["activity_period"] = temp[actual_date].dt.to_period("M")
 
-        # Determine cohort (first activity period for each user)
+        # 사용자별 첫 활동 기간으로 코호트 결정
         cohorts = temp.groupby(user_col)["activity_period"].min().reset_index()
         cohorts.columns = [user_col, "cohort"]
 
         merged = pd.merge(temp, cohorts, on=user_col)
-        # Calculate month offset (period difference)
+        # 월 오프셋(기간 차이) 계산
         merged["cohort_index"] = (merged["activity_period"].dt.year - merged["cohort"].dt.year) * 12 + (
             merged["activity_period"].dt.month - merged["cohort"].dt.month
         )
@@ -78,7 +78,7 @@ class MetricsCalculator:
         cohort_data = merged.groupby(["cohort", "cohort_index"])[user_col].nunique().reset_index()
         cohort_pivot = cohort_data.pivot(index="cohort", columns="cohort_index", values=user_col)
 
-        # Calculate retention percentages relative to cohort size (column 0)
+        # 코호트 규모(0열) 기준 유지율 계산
         cohort_sizes = cohort_pivot.iloc[:, 0]
         retention_matrix = cohort_pivot.divide(cohort_sizes, axis=0) * 100.0
 
@@ -91,7 +91,7 @@ class MetricsCalculator:
         stage_col: str = "stage",
         user_col: str = "user_id",
     ) -> pd.DataFrame:
-        """Calculate stage-by-stage funnel drop-off and conversion rates."""
+        """퍼널 단계별 이탈률과 전환율을 계산함"""
         stage_counts = []
         for stage in stage_order:
             count = df[df[stage_col] == stage][user_col].nunique()
@@ -113,7 +113,7 @@ class MetricsCalculator:
         series: pd.Series,
         factor: float = 1.5,
     ) -> pd.Series:
-        """Detect outliers in a numerical series using Interquartile Range (IQR)."""
+        """사분위 범위(IQR)를 사용해 수치형 시계열의 이상치를 탐지함"""
         clean = series.dropna()
         q1 = clean.quantile(0.25)
         q3 = clean.quantile(0.75)

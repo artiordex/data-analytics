@@ -1,4 +1,4 @@
-"""Unit tests for Orchestration Pipeline, Sequential Testing, Time-Series Econometrics, and Exporter."""
+"""오케스트레이션 파이프라인, 순차 검정, 시계열 계량 분석, 데이터 내보내기 테스트"""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def test_sequential_mixture_sprt() -> None:
     np.random.seed(42)
     n = 200
 
-    # 1. Null scenario (no treatment effect)
+    # 귀무 시나리오(처리 효과 없음)
     c_null = np.random.normal(100.0, 10.0, n)
     t_null = np.random.normal(100.0, 10.0, n)
     res_null = SequentialTestingEngine.mixture_sprt(c_null, t_null, alpha=0.05)
@@ -26,7 +26,7 @@ def test_sequential_mixture_sprt() -> None:
     assert res_null.reject_null is False
     assert res_null.always_valid_p_value > 0.05
 
-    # 2. Strong effect scenario (significant lift)
+    # 강한 효과 시나리오(유의한 상승)
     c_alt = np.random.normal(100.0, 5.0, n)
     t_alt = np.random.normal(115.0, 5.0, n)
     res_alt = SequentialTestingEngine.mixture_sprt(c_alt, t_alt, alpha=0.05)
@@ -46,7 +46,7 @@ def test_thompson_sampling_bandit() -> None:
 
     assert sim.total_rounds == 2000
     assert sim.winning_arm == "variant_champion"
-    # Thompson Sampling should allocate majority of rounds to highest converting arm
+    # Thompson 표본추출은 전환율이 가장 높은 실험군에 대부분 배정해야 함
     assert sim.arm_allocations["variant_champion"] > sim.arm_allocations["variant_suboptimal"]
     assert sim.arm_allocations["variant_champion"] > sim.arm_allocations["variant_average"]
     assert sim.overall_conversion_rate > 0.15
@@ -55,13 +55,13 @@ def test_thompson_sampling_bandit() -> None:
 
 def test_stationarity_adf_and_kpss() -> None:
     np.random.seed(42)
-    # White noise (stationary)
+    # 백색 잡음(정상 시계열)
     stationary_data = pd.Series(np.random.normal(0, 1, 200), name="noise")
     res = TimeSeriesEconometricsEngine.test_stationarity(stationary_data, "noise")
     assert res.is_stationary_adf is True
     assert res.adf_p_value < 0.05
 
-    # Random walk (non-stationary)
+    # 랜덤 워크(비정상 시계열)
     rw_data = pd.Series(np.cumsum(np.random.normal(0, 1, 200)), name="random_walk")
     rw_res = TimeSeriesEconometricsEngine.test_stationarity(rw_data, "random_walk")
     assert rw_res.is_stationary_adf is False
@@ -70,7 +70,7 @@ def test_stationarity_adf_and_kpss() -> None:
 def test_granger_causality() -> None:
     np.random.seed(42)
     n = 150
-    # X causes Y with 1 lag
+    # X가 1시차 뒤 Y에 영향을 줌
     x = pd.Series(np.random.normal(0, 1, n))
     y_vals = np.zeros(n)
     for t in range(1, n):
@@ -91,7 +91,7 @@ def test_granger_causality() -> None:
 
 def test_auto_arima_forecast() -> None:
     np.random.seed(42)
-    # AR(1) process
+    # AR(1) 과정
     n = 100
     series_vals = [10.0]
     for _ in range(1, n):
@@ -117,19 +117,19 @@ def test_data_exporter(tmp_path: Path) -> None:
         }
     )
 
-    # Test export all formats
+    # 모든 형식 내보내기 확인
     export_dict = DataExporter.export_all_formats(test_df, "test_dataset", output_dir=tmp_path)
     assert "parquet" in export_dict and export_dict["parquet"].exists()
     assert "arrow_ipc" in export_dict and export_dict["arrow_ipc"].exists()
     assert "jsonl" in export_dict and export_dict["jsonl"].exists()
     assert "csv_gz" in export_dict and export_dict["csv_gz"].exists()
 
-    # Verify Parquet re-read
+    # Parquet 재읽기 확인
     loaded_pq = pd.read_parquet(export_dict["parquet"])
     assert len(loaded_pq) == 3
     assert list(loaded_pq["name"]) == ["Alpha", "Beta", "Gamma"]
 
-    # Test DuckDB file export
+    # DuckDB 파일 내보내기 확인
     db_path = tmp_path / "analytics.duckdb"
     res_db = DataExporter.export_to_duckdb_file({"test_tbl": test_df}, db_path=db_path)
     assert res_db.exists()

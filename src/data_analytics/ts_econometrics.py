@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Advanced Time-Series Econometrics & Granger Causality Engine.
+"""고급 시계열 계량 분석 및 Granger 인과성 엔진
 
-Implements stationarity testing (ADF & KPSS), Granger Causality analysis,
-and automated ARIMA (p, d, q) order selection with out-of-sample confidence intervals.
+정상성 검정(ADF 및 KPSS), Granger 인과성 분석, 표본 외 신뢰구간을 포함한 자동 ARIMA(p, d, q) 차수 선택을 구현함
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ logger = logging.getLogger("data_analytics.ts_econometrics")
 
 @dataclass
 class StationarityTestResult:
-    """ADF 및 KPSS 단위근 검정 통계량과 정상성 판정 결과를 저장함."""
+    """ADF 및 KPSS 단위근 검정 통계량과 정상성 판정 결과를 저장함"""
     series_name: str
     adf_statistic: float
     adf_p_value: float
@@ -42,19 +41,19 @@ class StationarityTestResult:
 
 @dataclass
 class GrangerCausalityResult:
-    """시차별 F-검정 기반 그랜저 인과관계 분석 결과를 저장함."""
+    """시차별 F-검정 기반 그랜저 인과관계 분석 결과를 저장함"""
     cause_var: str
     effect_var: str
     max_lags: int
-    lag_p_values: dict[int, float]  # lag -> p-value
-    is_causal: bool  # min p-value < 0.05
+    lag_p_values: dict[int, float]  # 시차별 p값
+    is_causal: bool  # 최소 p값이 0.05 미만
     optimal_lag: int
     summary_text: str
 
 
 @dataclass
 class AutoARIMAResult:
-    """AIC/BIC 정보 기준에 기반한 최적 ARIMA 차수 및 적합 결과를 저장함."""
+    """AIC/BIC 정보 기준에 기반한 최적 ARIMA 차수 및 적합 결과를 저장함"""
     best_order: tuple[int, int, int]
     aic: float
     bic: float
@@ -66,7 +65,7 @@ class AutoARIMAResult:
 
 
 class TimeSeriesEconometricsEngine:
-    """시계열의 정상성 검정, 선행-후행 인과성 검정 및 자동 시계열 예측을 수행함."""
+    """시계열의 정상성 검정, 선행-후행 인과성 검정 및 자동 시계열 예측을 수행함"""
 
     @classmethod
     def test_stationarity(
@@ -74,12 +73,12 @@ class TimeSeriesEconometricsEngine:
         series: pd.Series,
         series_name: str = "metric",
     ) -> StationarityTestResult:
-        """Runs Augmented Dickey-Fuller (ADF) and KPSS unit root stationarity tests."""
+        """Augmented Dickey-Fuller(ADF) 및 KPSS 단위근 정상성 검정을 수행함"""
         clean = series.dropna().values.astype(float)
         if len(clean) < 10:
             raise ValueError("Time series too short for unit root test (min 10 points).")
 
-        # 1. ADF Test (H0: unit root present / non-stationary)
+        # ADF 검정(귀무가설: 단위근 존재, 비정상 시계열)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             adf_res = adfuller(clean, autolag="AIC")
@@ -87,7 +86,7 @@ class TimeSeriesEconometricsEngine:
             adf_p = float(adf_res[1])
         is_stat_adf = bool(adf_p < 0.05)
 
-        # 2. KPSS Test (H0: trend stationary)
+        # KPSS 검정(귀무가설: 추세 정상성)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
@@ -125,19 +124,19 @@ class TimeSeriesEconometricsEngine:
         effect_name: str = "Effect_Y",
         max_lags: int = 3,
     ) -> GrangerCausalityResult:
-        """Tests whether past values of X provide statistically significant predictive information about Y."""
+        """X의 과거 값이 Y를 예측하는 데 통계적으로 유의한 정보를 제공하는지 검정함"""
         df = pd.DataFrame({"effect": effect_series, "cause": cause_series}).dropna()
         if len(df) < (max_lags * 3 + 5):
             max_lags = max(1, len(df) // 4)
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            # grangercausalitytests expects [Y, X]
+            # grangercausalitytests 입력 형식은 [Y, X]
             res = grangercausalitytests(df[["effect", "cause"]], maxlag=max_lags)
 
         lag_pvals: dict[int, float] = {}
         for lag, tests in res.items():
-            # Extract F-test p-value (params_ftest)
+            # F 검정 p값 추출(params_ftest)
             f_p = float(tests[0]["params_ftest"][1])
             lag_pvals[lag] = round(f_p, 4)
 
@@ -175,7 +174,7 @@ class TimeSeriesEconometricsEngine:
         d_range: tuple[int, int] = (0, 1),
         q_range: tuple[int, int] = (0, 2),
     ) -> AutoARIMAResult:
-        """Grid-searches over ARIMA(p, d, q) orders to find minimum AIC/BIC model."""
+        """AIC/BIC가 가장 낮은 모형을 찾기 위해 ARIMA(p, d, q) 차수를 탐색함"""
         clean = series.dropna().values.astype(float)
         best_aic = float("inf")
         best_order = (1, 1, 1)
@@ -197,13 +196,13 @@ class TimeSeriesEconometricsEngine:
                             continue
 
         if best_model_fit is None:
-            # Fallback
+            # 대체 처리
             model = ARIMA(clean, order=(1, 0, 0))
             best_model_fit = model.fit()
             best_order = (1, 0, 0)
             best_aic = best_model_fit.aic
 
-        # Out of sample forecast
+        # 표본 외 예측
         fc_res = best_model_fit.get_forecast(steps=forecast_steps)
         fc_mean = fc_res.predicted_mean.tolist()
         ci = fc_res.conf_int(alpha=0.05)

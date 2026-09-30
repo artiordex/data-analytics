@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Multi-Source Data Loader with Pandas, Polars, DuckDB, and Company NAS Integration."""
+"""Pandas, Polars, DuckDB 및 사내 NAS 연동 다중 소스 데이터 로더"""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ logger = logging.getLogger("data_analytics.loader")
 
 
 class DataLoader:
-    """Pandas, Polars, DuckDB를 활용하여 합성 비즈니스 데이터 및 다중 소스 파일을 로드함."""
+    """Pandas, Polars, DuckDB를 활용하여 합성 비즈니스 데이터 및 다중 소스 파일을 로드함"""
 
     @staticmethod
     def read_csv(
@@ -33,7 +33,7 @@ class DataLoader:
         engine: Literal["pandas", "polars"] = "pandas",
         **kwargs: Any,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Load a CSV file using either Pandas or Polars."""
+        """Pandas 또는 Polars를 사용해 CSV 파일을 불러옴"""
         p = Path(file_path)
         if not p.exists():
             raise FileNotFoundError(f"File not found: {p}")
@@ -48,7 +48,7 @@ class DataLoader:
         engine: Literal["pandas", "polars"] = "pandas",
         **kwargs: Any,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Load a Parquet file using either Pandas or Polars."""
+        """Pandas 또는 Polars를 사용해 Parquet 파일을 불러옴"""
         p = Path(file_path)
         if not p.exists():
             raise FileNotFoundError(f"File not found: {p}")
@@ -63,7 +63,7 @@ class DataLoader:
         sheet_name: str | int = 0,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Load an Excel workbook sheet into a Pandas DataFrame."""
+        """Excel 통합 문서의 시트를 Pandas 데이터프레임으로 불러옴"""
         p = Path(file_path)
         if not p.exists():
             raise FileNotFoundError(f"File not found: {p}")
@@ -75,7 +75,7 @@ class DataLoader:
         tables: dict[str, pd.DataFrame | pl.DataFrame] | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Execute a DuckDB SQL query directly over in-memory DataFrames or files."""
+        """메모리 내 데이터프레임 또는 파일에서 DuckDB SQL 질의를 직접 실행함"""
         if tables:
             con = duckdb.connect()
             try:
@@ -88,7 +88,7 @@ class DataLoader:
 
     @classmethod
     def load_sample_users(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """Convenience loader for the sample user signups dataset."""
+        """샘플 사용자 가입 데이터셋을 간편하게 불러옴"""
         parquet_path = SAMPLES_DATA_DIR / "user_signups.parquet"
         csv_path = SAMPLES_DATA_DIR / "user_signups.csv"
         target = parquet_path if parquet_path.exists() else csv_path
@@ -104,7 +104,7 @@ class DataLoader:
 
     @classmethod
     def load_sample_transactions(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """Convenience loader for the sample transactions dataset."""
+        """샘플 거래 데이터셋을 간편하게 불러옴"""
         parquet_path = SAMPLES_DATA_DIR / "transactions.parquet"
         csv_path = SAMPLES_DATA_DIR / "transactions.csv"
         target = parquet_path if parquet_path.exists() else csv_path
@@ -120,7 +120,7 @@ class DataLoader:
 
     @classmethod
     def load_sample_funnel(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """Convenience loader for the sample funnel events dataset."""
+        """샘플 퍼널 이벤트 데이터셋을 간편하게 불러옴"""
         csv_path = SAMPLES_DATA_DIR / "funnel_events.csv"
         if not csv_path.exists():
             from data_analytics.generator import generate_datasets
@@ -130,7 +130,7 @@ class DataLoader:
 
     @classmethod
     def list_nas_files(cls, extension: str | None = None) -> list[Path]:
-        """List files available in the company Internal-NAS storage."""
+        """사내 NAS 저장소에서 사용할 수 있는 파일을 나열함"""
         if not NAS_STORAGE_DIR.exists():
             return []
 
@@ -148,7 +148,7 @@ class DataLoader:
         relative_path: str,
         engine: Literal["pandas", "polars"] = "pandas",
     ) -> pd.DataFrame | pl.DataFrame:
-        """Load a dataset stored in the company Internal-NAS."""
+        """사내 NAS에 저장된 데이터셋을 불러옴"""
         full_path = (NAS_STORAGE_DIR / relative_path.lstrip("/")).resolve()
         if not full_path.is_relative_to(NAS_STORAGE_DIR):
             raise ValueError(f"Path traversal detected: {relative_path}")
@@ -165,7 +165,7 @@ class DataLoader:
 
     @staticmethod
     def dataset_overview(df: pd.DataFrame) -> dict[str, Any]:
-        """Return comprehensive metadata and health indicators for a DataFrame."""
+        """데이터프레임의 종합 메타데이터와 건전성 지표를 반환함"""
         total_rows = len(df)
         total_cols = len(df.columns)
         memory_mb = df.memory_usage(deep=True).sum() / (1024 * 1024)

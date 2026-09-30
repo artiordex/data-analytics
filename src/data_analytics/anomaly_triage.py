@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Multivariate Anomaly Triage Engine.
+"""다변량 이상치 분류 엔진
 
-Consensus ensemble of Isolation Forest, Local Outlier Factor (LOF), and Mahalanobis
-distance for revenue fraud triage, high-value transaction anomaly detection, and
-explainable outlier scoring in SaaS billing streams.
+Isolation Forest, Local Outlier Factor(LOF), 마할라노비스 거리의 앙상블 합의로 SaaS 결제 데이터에서 매출 사기와 고액 거래 이상을 탐지하고 설명 가능한 이상 점수를 산출함
 """
 
 from __future__ import annotations
@@ -28,37 +26,37 @@ from sklearn.preprocessing import RobustScaler
 
 @dataclass
 class AnomalyRecord:
-    """단일 이상 거래 및 탐지기별 판정 세부 정보를 저장함."""
+    """단일 이상 거래 및 탐지기별 판정 세부 정보를 저장함"""
 
     index: int
     iso_score: float
     lof_score: float
     mahal_score: float
-    consensus_score: float  # 0.0–1.0; higher = more anomalous
+    consensus_score: float  # 0.0~1.0; 높을수록 이상 가능성이 큼
     is_anomaly: bool
-    confidence: str  # "HIGH", "MEDIUM", "LOW"
-    top_drivers: list[str] = field(default_factory=list)  # feature names driving anomaly
+    confidence: str  # 등급: HIGH(높음), MEDIUM(보통), LOW(낮음)
+    top_drivers: list[str] = field(default_factory=list)  # 이상 탐지에 기여한 특성명
     raw: dict[str, Any] | None = None
 
 
 @dataclass
 class AnomalyTriageResult:
-    """다변량 이상치 앙상블 분류 및 우선순위 트리아지 종합 결과를 저장함."""
+    """다변량 이상치 앙상블 분류 및 우선순위 트리아지 종합 결과를 저장함"""
 
     n_total: int
     n_anomalies: int
     anomaly_rate_pct: float
-    # Full scored dataframe (original columns + _iso_score, _lof_score, _mahal_score, _consensus, _is_anomaly)
+    # 전체 점수표 (원본 열과 탐지기별 점수·합의·이상 여부)
     scored_df: pd.DataFrame
-    # Top-ranked anomalies sorted by consensus score
+    # 합의 점수 순 상위 이상치
     top_anomalies: list[AnomalyRecord]
-    # Summary stats per detector
+    # 탐지기별 요약 통계
     detector_agreement_pct: float
     insights: list[str] = field(default_factory=list)
 
 
 class MultivariateAnomalyEngine:
-    """Isolation Forest, LOF, 마할라노비스 거리 3종 앙상블을 통해 고위험 이상치를 다각도로 분류함."""
+    """Isolation Forest, LOF, 마할라노비스 거리 3종 앙상블을 통해 고위험 이상치를 다각도로 분류함"""
 
     def __init__(
         self,
@@ -90,7 +88,7 @@ class MultivariateAnomalyEngine:
 
     @staticmethod
     def _mahalanobis_scores(X: np.ndarray) -> np.ndarray:
-        """Compute Mahalanobis distance for each row; robust to singular covariance via pinv."""
+        """각 행의 마할라노비스 거리를 계산하며, 의사역행렬을 사용해 특이 공분산 행렬에도 대응함"""
         mu = np.mean(X, axis=0)
         cov = np.cov(X, rowvar=False)
         try:
@@ -108,7 +106,7 @@ class MultivariateAnomalyEngine:
         idx: int,
         top_k: int = 3,
     ) -> list[str]:
-        """Return top-k feature names with highest absolute z-score for a given row."""
+        """각 행에서 절댓값 z 점수가 가장 큰 상위 k개 특성명을 반환함"""
         row = X_scaled[idx]
         z = np.abs(row)
         top_indices = np.argsort(z)[::-1][:top_k]
@@ -120,12 +118,12 @@ class MultivariateAnomalyEngine:
         feature_cols: list[str] | None = None,
         top_n: int = 20,
     ) -> AnomalyTriageResult:
-        """Fit ensemble detectors on df and return AnomalyTriageResult.
+        """df에 앙상블 탐지기를 적합하고 AnomalyTriageResult를 반환함
 
-        Args:
-            df: Input DataFrame.
-            feature_cols: Numeric columns to use; if None, all numeric columns.
-            top_n: Number of top anomalies to surface in result.
+        인자:
+            df: 입력 데이터프레임
+            feature_cols: 사용할 숫자형 열. 지정하지 않으면 모든 숫자형 열을 사용함
+            top_n: 결과에 표시할 상위 이상치 수
         """
         if feature_cols is None:
             feature_cols = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -133,29 +131,29 @@ class MultivariateAnomalyEngine:
         X_raw = df[feature_cols].fillna(df[feature_cols].median()).values
         X_scaled = self._scaler.fit_transform(X_raw)
 
-        # 1. Isolation Forest — anomaly_score (higher = more anomalous, range ~0-1)
-        iso_labels = self._iso.fit_predict(X_scaled)  # -1 = anomaly, 1 = normal
-        iso_raw_scores = -self._iso.score_samples(X_scaled)  # negate: higher = anomalous
-        # Normalize to [0, 1]
+        # Isolation Forest 점수 (높을수록 이상, 약 0~1)
+        iso_labels = self._iso.fit_predict(X_scaled)  # -1은 이상, 1은 정상
+        iso_raw_scores = -self._iso.score_samples(X_scaled)  # 부호를 바꿔 높은 값을 이상으로 통일
+        # 0~1 범위로 정규화
         iso_min, iso_max = iso_raw_scores.min(), iso_raw_scores.max()
         iso_scores = (iso_raw_scores - iso_min) / (iso_max - iso_min + 1e-9)
 
-        # 2. LOF — negative_outlier_factor (more negative = more anomalous)
-        lof_raw = -self._lof.fit_predict(X_scaled)  # sklearn fit_predict returns -1/1
-        lof_factors = -self._lof.negative_outlier_factor_  # positive now; higher = anomalous
+        # LOF 음수 이상치 점수 (더 낮을수록 이상)
+        lof_raw = -self._lof.fit_predict(X_scaled)  # sklearn fit_predict 결과는 -1/1
+        lof_factors = -self._lof.negative_outlier_factor_  # 양수로 바꿔 높은 값을 이상으로 통일
         lof_min, lof_max = lof_factors.min(), lof_factors.max()
         lof_scores = (lof_factors - lof_min) / (lof_max - lof_min + 1e-9)
 
-        # 3. Mahalanobis
+        # 마할라노비스 거리
         mahal_raw = self._mahalanobis_scores(X_scaled)
         mahal_min, mahal_max = mahal_raw.min(), mahal_raw.max()
         mahal_scores = (mahal_raw - mahal_min) / (mahal_max - mahal_min + 1e-9)
 
-        # Consensus: equal-weight geometric mean → flag if > threshold
+        # 동일 가중 기하평균으로 합의 점수 계산
         consensus = (iso_scores + lof_scores + mahal_scores) / 3.0
         is_anomaly = consensus >= self.consensus_threshold
 
-        # Detector agreement count (all 3 agree = highest confidence)
+        # 탐지기 일치 수 (세 탐지기가 모두 동의하면 신뢰도 최고)
         iso_flag = iso_labels == -1
         lof_flag = lof_raw == 1
         mahal_threshold_val = np.percentile(mahal_raw, self.mahal_threshold_pct)
@@ -167,7 +165,7 @@ class MultivariateAnomalyEngine:
         n_anomalies = int(is_anomaly.sum())
         detector_agreement_pct = round(n_all_agree / max(n_anomalies, 1) * 100, 1)
 
-        # Build scored dataframe
+        # 점수 데이터프레임 구성
         scored_df = df.copy()
         scored_df["_iso_score"] = np.round(iso_scores, 4)
         scored_df["_lof_score"] = np.round(lof_scores, 4)
@@ -176,7 +174,7 @@ class MultivariateAnomalyEngine:
         scored_df["_detector_votes"] = detector_votes
         scored_df["_is_anomaly"] = is_anomaly
 
-        # Build top anomaly records
+        # 상위 이상치 레코드 구성
         top_anomalies: list[AnomalyRecord] = []
         anomaly_indices = np.where(is_anomaly)[0]
         anomaly_indices_sorted = anomaly_indices[np.argsort(consensus[anomaly_indices])[::-1]]
@@ -204,7 +202,7 @@ class MultivariateAnomalyEngine:
                 )
             )
 
-        # Generate insights
+        # 분석 요약 생성
         insights: list[str] = []
         if n_anomalies > 0:
             anomaly_rate = n_anomalies / n_total * 100
@@ -245,10 +243,10 @@ def generate_synthetic_transaction_stream(
     fraud_rate: float = 0.04,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Synthetic B2B SaaS billing transaction stream with injected anomalies.
+    """이상치를 주입한 합성 B2B SaaS 결제 거래 스트림을 생성함
 
-    Normal transactions: amounts $49–$999, regular cadence, single seat.
-    Fraud anomalies: atypically high amount, unusual hour, excessive seats or quantity.
+    정상 거래는 49~999달러 범위의 금액, 일정한 주기, 단일 좌석으로 구성됨
+    사기 거래는 비정상적으로 높은 금액, 이례적 시간대, 과도한 좌석 또는 수량을 포함함
     """
     rng = np.random.default_rng(seed)
     n_fraud = max(1, int(n_records * fraud_rate))
@@ -257,13 +255,13 @@ def generate_synthetic_transaction_stream(
     channels = ["stripe_card", "bank_transfer", "paypal", "invoice_net30"]
     plans = ["Starter", "Growth", "Scale", "Enterprise"]
 
-    # Normal
+    # 정상 데이터
     normal_rows = {
         "txn_id": [f"TXN-{i:05d}" for i in range(n_normal)],
         "amount_usd": rng.uniform(49, 999, n_normal).round(2),
         "quantity": rng.integers(1, 5, n_normal),
         "hour_of_day": rng.integers(8, 20, n_normal),
-        "day_of_week": rng.integers(0, 5, n_normal),  # Mon–Fri
+        "day_of_week": rng.integers(0, 5, n_normal),  # 월~금
         "retry_count": rng.choice([0, 1], p=[0.94, 0.06], size=n_normal),
         "seats": rng.integers(1, 20, n_normal),
         "channel": rng.choice(channels, n_normal),
@@ -271,17 +269,17 @@ def generate_synthetic_transaction_stream(
         "is_fraud": [False] * n_normal,
     }
 
-    # Anomalies: high amount, odd hours, many retries, extreme seats
+    # 이상치: 큰 금액, 비정상 시간, 잦은 재시도, 좌석 수 급증
     fraud_rows = {
         "txn_id": [f"TXN-F{i:04d}" for i in range(n_fraud)],
-        "amount_usd": rng.uniform(5000, 50000, n_fraud).round(2),  # abnormally high
+        "amount_usd": rng.uniform(5000, 50000, n_fraud).round(2),  # 비정상적으로 높음
         "quantity": rng.integers(10, 50, n_fraud),
-        "hour_of_day": rng.choice([0, 1, 2, 3, 22, 23], n_fraud),  # off-hours
-        "day_of_week": rng.choice([5, 6], n_fraud),  # weekend
+        "hour_of_day": rng.choice([0, 1, 2, 3, 22, 23], n_fraud),  # 업무 외 시간
+        "day_of_week": rng.choice([5, 6], n_fraud),  # 주말
         "retry_count": rng.integers(3, 10, n_fraud),
         "seats": rng.integers(200, 1000, n_fraud),
         "channel": rng.choice(channels, n_fraud),
-        "plan": rng.choice(["Starter", "Growth"], n_fraud),  # cheap plan, high $
+        "plan": rng.choice(["Starter", "Growth"], n_fraud),  # 저가 요금제, 높은 금액
         "is_fraud": [True] * n_fraud,
     }
 

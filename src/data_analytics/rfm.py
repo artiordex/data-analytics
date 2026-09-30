@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""RFM (Recency, Frequency, Monetary) Customer Segmentation Analysis Engine."""
+"""RFM(최근성, 빈도, 구매액) 기반 고객 세분화 엔진"""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ logger = logging.getLogger("data_analytics.rfm")
 
 
 class RFMAnalyzer:
-    """거래 이력을 집계하여 Recency, Frequency, Monetary 점수를 부여하고 고객층을 세분화함."""
+    """거래 이력을 집계하여 Recency, Frequency, Monetary 점수를 부여하고 고객층을 세분화함"""
 
     SEGMENT_RULES = [
-        # (Segment Name, R_condition, F_condition, Description, Recommendation)
+        # (세그먼트명, R·F 조건, 설명, 권장안)
         (
             "Champions",
             (4, 5),
@@ -79,17 +79,17 @@ class RFMAnalyzer:
         amount_col: str = "amount",
         reference_date: datetime | None = None,
     ) -> pd.DataFrame:
-        """Compute Recency (days), Frequency (orders), and Monetary (spend) per customer."""
+        """고객별 최근 구매일(일수), 구매 빈도(주문 수), 구매액을 계산함"""
         temp = df.copy()
         temp[date_col] = pd.to_datetime(temp[date_col])
 
         if reference_date is None:
-            # Use max transaction date + 1 day as the analysis reference
+            # 최대 거래일 다음 날을 분석 기준일로 사용
             ref_dt = pd.to_datetime(temp[date_col].max()) + timedelta(days=1)
         else:
             ref_dt = pd.to_datetime(reference_date)
 
-        # 1. Aggregate per user
+        # 사용자별 집계
         rfm = (
             temp.groupby(user_col)
             .agg(
@@ -102,26 +102,26 @@ class RFMAnalyzer:
             .reset_index()
         )
 
-        # Calculate customer tenure (days since first purchase)
+        # 첫 구매 후 경과 일수 계산
         rfm["tenure_days"] = (ref_dt - rfm["first_transaction"]).dt.days
         rfm["avg_order_value"] = (rfm["monetary"] / rfm["frequency"]).round(2)
 
-        # 2. Score R, F, M from 1 to 5 using quantiles
-        # Recency: Lower days = Higher score (rank 5 is best)
+        # 분위수로 R·F·M 점수를 1~5로 산정
+        # 최근성: 경과 일수가 짧을수록 높은 점수(5점이 최고)
         rfm["r_score"] = pd.qcut(rfm["recency"].rank(method="first"), q=5, labels=[5, 4, 3, 2, 1]).astype(int)
 
-        # Frequency: Higher count = Higher score
-        # Note: In sparse frequency, qcut can have duplicate bin edges; use rank or cut
+        # 빈도: 횟수가 많을수록 점수 상승
+        # 빈도값이 드물면 qcut 경계가 중복될 수 있어 rank 또는 cut 사용
         rfm["f_score"] = pd.qcut(rfm["frequency"].rank(method="first"), q=5, labels=[1, 2, 3, 4, 5]).astype(int)
 
-        # Monetary: Higher spend = Higher score
+        # 구매액: 지출이 많을수록 점수 상승
         rfm["m_score"] = pd.qcut(rfm["monetary"].rank(method="first"), q=5, labels=[1, 2, 3, 4, 5]).astype(int)
 
-        # Combine RFM score string and composite score
+        # RFM 점수 문자열과 종합 점수 결합
         rfm["rfm_score"] = rfm["r_score"].astype(str) + rfm["f_score"].astype(str) + rfm["m_score"].astype(str)
         rfm["rfm_index"] = (rfm["r_score"] * 0.2 + rfm["f_score"] * 0.3 + rfm["m_score"] * 0.5).round(2)
 
-        # 3. Assign Segments
+        # 세그먼트 분류
         rfm["segment"] = rfm.apply(cls._classify_segment, axis=1)
 
         return rfm
@@ -138,7 +138,7 @@ class RFMAnalyzer:
 
     @classmethod
     def summarize_segments(cls, rfm_df: pd.DataFrame) -> pd.DataFrame:
-        """Summarize customer count, total revenue, average order value per segment."""
+        """세그먼트별 고객 수, 총매출, 평균 주문 금액을 요약함"""
         total_customers = len(rfm_df)
         total_revenue = rfm_df["monetary"].sum()
 
@@ -158,10 +158,10 @@ class RFMAnalyzer:
         summary["customer_pct"] = ((summary["customer_count"] / total_customers) * 100.0).round(1)
         summary["revenue_pct"] = ((summary["total_revenue"] / total_revenue) * 100.0).round(1)
 
-        # Map recommendations
+        # 권장안 매핑
         rec_map = {name: rec for name, _, _, _, rec in cls.SEGMENT_RULES}
         summary["strategy"] = summary["segment"].map(lambda s: rec_map.get(s, "맞춤 프로모션"))
 
-        # Sort by total revenue descending
+        # 총매출 내림차순 정렬
         summary = summary.sort_values("total_revenue", ascending=False).reset_index(drop=True)
         return summary

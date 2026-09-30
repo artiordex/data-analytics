@@ -1,4 +1,4 @@
-"""Unit tests for Executive Analytics Brief Engine."""
+"""경영진 분석 브리프 엔진 테스트"""
 
 from __future__ import annotations
 

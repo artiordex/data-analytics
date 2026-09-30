@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""High-Performance OLAP Engine Benchmark Suite.
+"""고성능 OLAP 엔진 성능 비교 도구
 
-Benchmarks vectorized columnar query performance and execution latency across
-DuckDB (C++ Vectorized), Polars (Rust Multi-Threaded), Pandas 2.x (PyArrow-backed),
-and pure NumPy.
+DuckDB(C++ 벡터화), Polars(Rust 멀티스레드), Pandas 2.x(PyArrow 기반), 순수 NumPy의 벡터화 열 지향 질의 성능과 실행 시간을 비교함
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ logger = logging.getLogger("data_analytics.benchmark")
 
 @dataclass
 class EngineBenchmarkResult:
-    """단일 OLAP 연산 엔진의 수행 시간 및 처리량 측정 결과를 저장함."""
+    """단일 OLAP 연산 엔진의 수행 시간 및 처리량 측정 결과를 저장함"""
     engine_name: str
     operation: str
     dataset_rows: int
@@ -40,11 +38,11 @@ class EngineBenchmarkResult:
 
 
 class OLAPBenchmarkSuite:
-    """DuckDB, Polars, Pandas 간 대용량 데이터 집계 및 필터링 연산 성능을 비교 벤치마킹함."""
+    """DuckDB, Polars, Pandas 간 대용량 데이터 집계 및 필터링 연산 성능을 비교 벤치마킹함"""
 
     @classmethod
     def generate_benchmark_data(cls, n_rows: int = 200000, random_state: int = 42) -> pd.DataFrame:
-        """Generates realistic high-cardinality e-commerce transaction data."""
+        """카디널리티가 높은 전자상거래 거래 데이터를 생성함"""
         np.random.seed(random_state)
         n_users = max(100, n_rows // 50)
         n_categories = 25
@@ -70,11 +68,11 @@ class OLAPBenchmarkSuite:
 
     @classmethod
     def run_groupby_benchmark(cls, df: pd.DataFrame, n_runs: int = 3) -> list[EngineBenchmarkResult]:
-        """Benchmarks multi-key aggregation (SUM, AVG, COUNT, STD) across engines."""
+        """각 엔진의 다중 키 집계(SUM, AVG, COUNT, STD) 성능을 비교함"""
         n_rows = len(df)
         results: list[EngineBenchmarkResult] = []
 
-        # 1. Pandas Baseline
+        # Pandas 기준 성능
         durations = []
         for _ in range(n_runs):
             t0 = time.perf_counter()
@@ -96,7 +94,7 @@ class OLAPBenchmarkSuite:
             )
         )
 
-        # 2. Polars (Rust Multi-Threaded Engine)
+        # Polars (Rust 멀티스레드 엔진)
         pl_df = pl.from_pandas(df)
         durations = []
         for _ in range(n_runs):
@@ -121,7 +119,7 @@ class OLAPBenchmarkSuite:
             )
         )
 
-        # 3. DuckDB (C++ Vectorized OLAP)
+        # DuckDB (C++ 벡터화 OLAP)
         con = duckdb.connect(":memory:")
         con.register("df_table", df)
         durations = []
@@ -154,11 +152,11 @@ class OLAPBenchmarkSuite:
 
     @classmethod
     def run_filter_scan_benchmark(cls, df: pd.DataFrame, n_runs: int = 3) -> list[EngineBenchmarkResult]:
-        """Benchmarks complex predicate filtering and selective column projection."""
+        """복합 조건 필터링과 선택 열 투영 성능을 비교함"""
         n_rows = len(df)
         results: list[EngineBenchmarkResult] = []
 
-        # 1. Pandas
+        # Pandas 실행
         durations = []
         for _ in range(n_runs):
             t0 = time.perf_counter()
@@ -176,7 +174,7 @@ class OLAPBenchmarkSuite:
             )
         )
 
-        # 2. Polars
+        # Polars 실행
         pl_df = pl.from_pandas(df)
         durations = []
         for _ in range(n_runs):
@@ -197,7 +195,7 @@ class OLAPBenchmarkSuite:
             )
         )
 
-        # 3. DuckDB
+        # DuckDB 실행
         con = duckdb.connect(":memory:")
         con.register("df_table", df)
         durations = []

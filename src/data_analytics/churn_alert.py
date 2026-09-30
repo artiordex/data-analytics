@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""B2B SaaS Customer Health Scoring & Churn Early Warning Engine.
+"""B2B SaaS 고객 건강도 점수화 및 이탈 조기 경보 엔진
 
-Implements multi-factor behavioral health indices, involuntary & voluntary churn
-probability estimation, revenue-at-risk triage, and automated prescriptive playbooks
-for Customer Success and Account Management teams.
+고객 성공 및 계정 관리 팀을 위해 다중 요소 행동 건강 지표, 자발적·비자발적 이탈 확률, 매출 위험 우선순위, 자동 대응 지침을 구현함
 """
 
 from __future__ import annotations
@@ -25,7 +23,7 @@ import pandas as pd
 
 
 class HealthTier(enum.StrEnum):
-    """고객 건강도 등급(HEALTHY, MONITOR, AT_RISK, CRITICAL)을 정의하는 열거형 클래스임."""
+    """고객 건강도 등급(HEALTHY, MONITOR, AT_RISK, CRITICAL)을 정의하는 열거형 클래스임"""
     HEALTHY = "HEALTHY"
     MONITOR = "MONITOR"
     AT_RISK = "AT_RISK"
@@ -34,7 +32,7 @@ class HealthTier(enum.StrEnum):
 
 @dataclass
 class FactorScore:
-    """건강도 산출에 기여한 개별 요인별 가중치 및 점수를 저장함."""
+    """건강도 산출에 기여한 개별 요인별 가중치 및 점수를 저장함"""
 
     name: str
     weight: float
@@ -45,7 +43,7 @@ class FactorScore:
 
 @dataclass
 class AccountHealth:
-    """단일 B2B 계정의 종합 건강도 점수, 위험 요인 및 권고 액션을 저장함."""
+    """단일 B2B 계정의 종합 건강도 점수, 위험 요인 및 권고 액션을 저장함"""
 
     account_id: str
     company_name: str
@@ -75,7 +73,7 @@ class AccountHealth:
 
 @dataclass
 class ChurnAlertSummary:
-    """전체 포트폴리오 고객 건강도 분포 및 위험 노출 매출 요약을 저장함."""
+    """전체 포트폴리오 고객 건강도 분포 및 위험 노출 매출 요약을 저장함"""
 
     total_accounts: int
     total_mrr: float
@@ -103,7 +101,7 @@ class ChurnAlertSummary:
 
 
 class ChurnEarlyWarningEngine:
-    """다차원 사용 패턴 및 재무 지표를 결합하여 B2B SaaS 고객 이탈 조기 경보를 발행함."""
+    """다차원 사용 패턴 및 재무 지표를 결합하여 B2B SaaS 고객 이탈 조기 경보를 발행함"""
 
     DEFAULT_WEIGHTS = {
         "activity_velocity": 0.25,
@@ -119,7 +117,7 @@ class ChurnEarlyWarningEngine:
         self.weights = {k: v / total_w for k, v in raw_weights.items()}
 
     def _score_activity_velocity(self, wow_change: float) -> tuple[float, str]:
-        """Score activity velocity based on Week-over-Week usage delta."""
+        """전주 대비 이용량 변화로 활동 속도를 점수화함"""
         if wow_change >= 0.15:
             return 100.0, f"Rapid growth (+{wow_change * 100:.1f}% WoW sessions)"
         elif wow_change >= 0.0:
@@ -132,7 +130,7 @@ class ChurnEarlyWarningEngine:
             return 15.0, f"Critical activity cliff ({wow_change * 100:.1f}% WoW sessions)"
 
     def _score_seat_utilization(self, active_seats: int, total_seats: int) -> tuple[float, str]:
-        """Score license utilization."""
+        """라이선스 이용률을 점수화함"""
         if total_seats <= 0:
             return 50.0, "Undefined seat capacity"
         utilization = active_seats / total_seats
@@ -146,7 +144,7 @@ class ChurnEarlyWarningEngine:
             return 20.0, f"Severe shelfware risk ({utilization * 100:.0f}%, {active_seats}/{total_seats})"
 
     def _score_feature_adoption(self, adopted_count: int, total_features: int) -> tuple[float, str]:
-        """Score feature adoption breadth across key stickiness drivers."""
+        """주요 서비스 고착 요인에 대한 기능 채택 범위를 점수화함"""
         if total_features <= 0:
             return 50.0, "No tracked feature checklist"
         ratio = adopted_count / total_features
@@ -160,7 +158,7 @@ class ChurnEarlyWarningEngine:
             return 20.0, f"Unactivated account ({adopted_count}/{total_features} core features)"
 
     def _score_support_friction(self, open_tickets: int, avg_csat: float) -> tuple[float, str]:
-        """Score customer service friction and sentiment."""
+        """고객 지원 과정의 불편과 정서를 점수화함"""
         if open_tickets == 0:
             return 100.0, "Zero open tickets; smooth operations"
         elif open_tickets == 1:
@@ -173,7 +171,7 @@ class ChurnEarlyWarningEngine:
             return 15.0, f"Severe support escalation ({open_tickets} open tickets, CSAT: {avg_csat:.1f})"
 
     def _score_billing_health(self, failed_retries: int) -> tuple[float, str]:
-        """Score payment health and involuntary dunning risk."""
+        """결제 건전성과 비자발적 연체 위험을 점수화함"""
         if failed_retries == 0:
             return 100.0, "Clean billing history; 0 failed payment retries"
         elif failed_retries == 1:
@@ -184,7 +182,7 @@ class ChurnEarlyWarningEngine:
             return 0.0, f"{failed_retries} failed retries (high involuntary churn risk)"
 
     def evaluate_account(self, row: pd.Series | dict[str, Any]) -> AccountHealth:
-        """Evaluate a single customer account record."""
+        """단일 고객 계정 정보를 평가함"""
         def _get_float(key: str, default: float = 0.0) -> float:
             val = row.get(key, default)
             return default if val is None or pd.isna(val) else float(val)
@@ -197,26 +195,26 @@ class ChurnEarlyWarningEngine:
         company_name = str(row.get("company_name", account_id))
         mrr = _get_float("mrr", 0.0)
 
-        # 1. Activity Velocity
+        # 활동 변화 속도
         wow_change = _get_float("wow_activity_change", 0.0)
         act_score, act_desc = self._score_activity_velocity(wow_change)
 
-        # 2. Seat Utilization
+        # 좌석 사용률
         active_seats = _get_int("active_seats", 1)
         contracted_seats = _get_int("contracted_seats", 1)
         seat_score, seat_desc = self._score_seat_utilization(active_seats, contracted_seats)
 
-        # 3. Feature Adoption
+        # 기능 채택률
         adopted_feat = _get_int("adopted_features", 1)
         total_feat = _get_int("total_features", 5)
         feat_score, feat_desc = self._score_feature_adoption(adopted_feat, total_feat)
 
-        # 4. Support Friction
+        # 고객지원 마찰도
         open_tickets = _get_int("open_tickets", 0)
         avg_csat = _get_float("avg_csat", 5.0)
         supp_score, supp_desc = self._score_support_friction(open_tickets, avg_csat)
 
-        # 5. Billing Health
+        # 결제 상태
         failed_retries = _get_int("failed_payment_retries", 0)
         bill_score, bill_desc = self._score_billing_health(failed_retries)
 
@@ -242,11 +240,11 @@ class ChurnEarlyWarningEngine:
             FactorScore("billing_health", self.weights["billing_health"], float(failed_retries), bill_score, bill_desc),
         ]
 
-        # Composite score
+        # 종합 점수
         health_score = sum(f.score * f.weight for f in factors)
         health_score = max(0.0, min(100.0, health_score))
 
-        # Tiers
+        # 위험 등급
         if health_score >= 80.0:
             tier = HealthTier.HEALTHY
         elif health_score >= 65.0:
@@ -256,15 +254,15 @@ class ChurnEarlyWarningEngine:
         else:
             tier = HealthTier.CRITICAL
 
-        # Calibrated churn probability: logistic sigmoid centered at 50
+        # 보정 이탈 확률: 50을 중심으로 한 로지스틱 시그모이드
         churn_prob = 1.0 / (1.0 + np.exp((health_score - 50.0) / 10.0))
         revenue_at_risk = mrr * churn_prob
 
-        # Find primary risk factor (lowest score among weighted factors)
+        # 주요 위험 요인 탐색 (가중 요인 중 최저 점수)
         min_factor = min(factors, key=lambda f: f.score)
         primary_risk = min_factor.name if min_factor.score < 70.0 else "none"
 
-        # Generate prescriptive playbooks
+        # 실행 권고안 생성
         playbooks: list[str] = []
         if failed_retries > 0:
             playbooks.append(
@@ -308,7 +306,7 @@ class ChurnEarlyWarningEngine:
         )
 
     def analyze_portfolio(self, df: pd.DataFrame) -> ChurnAlertSummary:
-        """Run triage over an entire portfolio of customer accounts."""
+        """전체 고객 계정을 대상으로 우선순위 분류를 수행함"""
         evaluated: list[AccountHealth] = []
         for _, row in df.iterrows():
             evaluated.append(self.evaluate_account(row))
@@ -330,7 +328,7 @@ class ChurnEarlyWarningEngine:
             a for a in evaluated if a.tier == HealthTier.HEALTHY and any("[EXPANSION_UPSELL]" in p for p in a.playbooks)
         ]
 
-        # Sort priority queues by revenue at risk descending
+        # 위험 매출이 큰 순서로 우선순위 정렬
         critical_queue.sort(key=lambda a: a.revenue_at_risk, reverse=True)
         at_risk_queue.sort(key=lambda a: a.revenue_at_risk, reverse=True)
         expansion_queue.sort(key=lambda a: a.mrr, reverse=True)
@@ -349,7 +347,7 @@ class ChurnEarlyWarningEngine:
 
 
 def generate_synthetic_b2b_accounts(n_accounts: int = 60, seed: int = 42) -> pd.DataFrame:
-    """Generate realistic B2B SaaS accounts with varied behavioral metrics."""
+    """행동 지표가 다양한 B2B SaaS 계정 데이터를 생성함"""
     rng = np.random.default_rng(seed)
 
     company_prefixes = [
@@ -391,12 +389,12 @@ def generate_synthetic_b2b_accounts(n_accounts: int = 60, seed: int = 42) -> pd.
         elif plan == "Scale":
             mrr = rng.uniform(1200.0, 3500.0)
             contracted_seats = rng.integers(20, 81)
-        else:  # Enterprise
+        else:  # 엔터프라이즈 고객
             mrr = rng.uniform(4000.0, 15000.0)
             contracted_seats = rng.integers(80, 301)
 
-        # Usage and behavior
-        # Inject ~15% critical/at-risk anomalies
+        # 사용량과 행동
+        # 약 15%를 위험·위기 이상 사례로 설정
         is_struggling = rng.random() < 0.18
         if is_struggling:
             wow_activity_change = rng.uniform(-0.60, -0.20)

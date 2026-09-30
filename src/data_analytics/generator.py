@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Dataset generator for realistic startup business metrics."""
+"""스타트업 비즈니스 지표용 데이터셋 생성기"""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def generate_datasets() -> None:
     end_date = datetime(2026, 3, 31)
     total_days = (end_date - start_date).days
 
-    # 1. User Signups (2,500 users)
+    # 사용자 가입 데이터(2,500명)
     num_users = 2500
     channels = ["SEO 검색", "유료 광고(SNS)", "지인 추천(Referral)", "직접 유입(Direct)", "기술 블로그(Content)"]
     channel_weights = [0.35, 0.25, 0.15, 0.15, 0.10]
@@ -57,7 +57,7 @@ def generate_datasets() -> None:
     users_df.to_parquet(users_parquet, index=False)
     print(f"  ✓ Created {users_csv.name} & {users_parquet.name} ({len(users_df)} users)")
 
-    # 2. Monthly Recurring Billing Transactions (10,000 records)
+    # 월 반복 결제 거래(10,000건)
     plan_prices = {"Starter": 29000, "Pro": 99000, "Enterprise": 390000}
     tx_rows = []
     tx_id = 1000
@@ -104,7 +104,7 @@ def generate_datasets() -> None:
     tx_df.to_parquet(tx_parquet, index=False)
     print(f"  ✓ Created {tx_csv.name} & {tx_parquet.name} ({len(tx_df)} transactions)")
 
-    # 3. Product Funnel Events
+    # 제품 퍼널 이벤트
     funnel_stages = [
         ("1. 방문(Visit)", 1.0),
         ("2. 가입(Signup)", 0.32),
@@ -138,7 +138,7 @@ def generate_high_volume_event_stream(
     output_path: Path | None = None,
     random_state: int = 42,
 ) -> Path:
-    """Generates realistic high-frequency telemetry & clickstream event logs in columnar Parquet."""
+    """열 지향 Parquet 형식으로 고빈도 텔레메트리 및 클릭스트림 이벤트 로그를 생성함"""
     import numpy as np
 
     np.random.seed(random_state)
@@ -167,7 +167,7 @@ def generate_high_volume_event_stream(
     device_weights = [0.38, 0.32, 0.22, 0.08]
     chosen_devices = np.random.choice(devices, size=n_events, p=device_weights)
 
-    latencies = np.random.lognormal(mean=3.8, sigma=0.5, size=n_events).round(1)  # ms
+    latencies = np.random.lognormal(mean=3.8, sigma=0.5, size=n_events).round(1)  # 밀리초
     status_codes = np.random.choice([200, 201, 400, 404, 500], size=n_events, p=[0.94, 0.03, 0.01, 0.015, 0.005])
 
     base_time = pd.Timestamp("2025-01-01 00:00:00")

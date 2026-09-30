@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Automated Data Drift & Distribution Stability Detection Engine.
+"""자동 데이터 변화 및 분포 안정성 감지 엔진
 
-Implements Population Stability Index (PSI), Kolmogorov-Smirnov (KS) tests,
-Wasserstein distance, and categorical chi-square drift detection.
+모집단 안정성 지수(PSI), Kolmogorov-Smirnov(KS) 검정, Wasserstein 거리, 범주형 카이제곱 검정을 구현함
 """
 
 from __future__ import annotations
@@ -27,33 +26,33 @@ logger = logging.getLogger("data_analytics.drift")
 
 @dataclass
 class FeatureDriftReport:
-    """개별 특성의 PSI, KS 통계량 및 드리프트 감지 상태를 저장함."""
+    """개별 특성의 PSI, KS 통계량 및 드리프트 감지 상태를 저장함"""
     feature_name: str
-    feature_type: str  # numeric or categorical
+    feature_type: str  # 수치형 또는 범주형
     psi_score: float
-    drift_status: str  # STABLE (<0.10), MODERATE (0.10-0.25), CRITICAL (>0.25)
+    drift_status: str  # 등급: STABLE(안정, <0.10), MODERATE(주의, 0.10~0.25), CRITICAL(위험, >0.25)
     p_value: float
     metric_name: str
     metric_value: float
     reference_mean: float | None
     current_mean: float | None
-    alert_level: str  # OK, WARNING, ERROR
+    alert_level: str  # 상태: OK(정상), WARNING(경고), ERROR(오류)
 
 
 @dataclass
 class DatasetDriftSummary:
-    """전체 데이터셋의 공변량 변화 및 특성 분포 붕괴 종합 진단을 저장함."""
+    """전체 데이터셋의 공변량 변화 및 특성 분포 붕괴 종합 진단을 저장함"""
     total_features_evaluated: int
     features_with_drift_count: int
     critical_drift_features: list[str]
     moderate_drift_features: list[str]
-    dataset_drift_detected: bool  # True if >= 33% of features drifted or any critical
+    dataset_drift_detected: bool  # 특성의 33% 이상이 변했거나 치명적 변화가 하나라도 있으면 True
     feature_reports: list[FeatureDriftReport]
     summary_dataframe: pd.DataFrame
 
 
 class DataDriftDetector:
-    """기준 기간과 현재 기간 간의 분포 차이를 통계적으로 검정하여 모델 서빙 품질 저하를 조기 감지함."""
+    """기준 기간과 현재 기간 간의 분포 차이를 통계적으로 검정하여 모델 서빙 품질 저하를 조기 감지함"""
 
     @staticmethod
     def calculate_psi(
@@ -62,36 +61,36 @@ class DataDriftDetector:
         num_bins: int = 10,
         epsilon: float = 1e-4,
     ) -> float:
-        """Calculates Population Stability Index (PSI) between reference and current samples."""
+        """기준 표본과 현재 표본 간 모집단 안정성 지수(PSI)를 계산함"""
         ref = reference[~np.isnan(reference)]
         cur = current[~np.isnan(current)]
 
         if len(ref) == 0 or len(cur) == 0:
             return 0.0
 
-        # Define bin edges using reference percentiles
+        # 기준 데이터 백분위수로 구간 경계 설정
         quantiles = np.linspace(0, 100, num_bins + 1)
         bin_edges = np.percentile(ref, quantiles)
-        bin_edges = np.unique(bin_edges)  # Remove duplicates if identical values
+        bin_edges = np.unique(bin_edges)  # 경계값이 중복되면 제거
         if len(bin_edges) < 2:
             return 0.0
 
         bin_edges[0] = -np.inf
         bin_edges[-1] = np.inf
 
-        # Calculate counts in each bin
+        # 구간별 건수 계산
         ref_counts, _ = np.histogram(ref, bins=bin_edges)
         cur_counts, _ = np.histogram(cur, bins=bin_edges)
 
-        # Convert to proportions with epsilon smoothing
+        # 엡실론 평활화 후 비율로 변환
         ref_pct = (ref_counts / len(ref)) + epsilon
         cur_pct = (cur_counts / len(cur)) + epsilon
 
-        # Re-normalize to sum to 1
+        # 합계가 1이 되도록 재정규화
         ref_pct = ref_pct / np.sum(ref_pct)
         cur_pct = cur_pct / np.sum(cur_pct)
 
-        # PSI = sum((actual - expected) * ln(actual / expected))
+        # PSI = sum((실제 비율 - 기준 비율) * ln(실제 비율 / 기준 비율))
         psi_val = np.sum((cur_pct - ref_pct) * np.log(cur_pct / ref_pct))
         return float(np.clip(psi_val, 0.0, None))
 
@@ -103,13 +102,13 @@ class DataDriftDetector:
         feature_name: str,
         alpha: float = 0.05,
     ) -> FeatureDriftReport:
-        """Evaluates drift on continuous numerical feature using PSI and KS-test."""
+        """연속형 수치 특성의 PSI와 KS 검정으로 분포 변화를 평가함"""
         ref = reference_series.dropna().values.astype(float)
         cur = current_series.dropna().values.astype(float)
 
         psi = cls.calculate_psi(ref, cur)
 
-        # 2-sample Kolmogorov-Smirnov test
+        # 두 표본 Kolmogorov-Smirnov 검정
         ks_res = stats.ks_2samp(ref, cur)
         ks_stat = float(np.asarray(ks_res.statistic).item())
         ks_pval = float(np.asarray(ks_res.pvalue).item())
@@ -145,7 +144,7 @@ class DataDriftDetector:
         feature_name: str,
         alpha: float = 0.05,
     ) -> FeatureDriftReport:
-        """Evaluates drift on categorical feature using discrete PSI and Chi-Square test."""
+        """범주형 특성의 이산 PSI와 카이제곱 검정으로 분포 변화를 평가함"""
         ref = reference_series.dropna().astype(str)
         cur = current_series.dropna().astype(str)
 
@@ -162,7 +161,7 @@ class DataDriftDetector:
 
         psi = float(np.sum((cur_props - ref_props) * np.log(cur_props / ref_props)))
 
-        # Chi-square contingency test
+        # 카이제곱 독립성 검정
         contingency = np.array(
             [
                 [ref_counts.get(c, 0) for c in all_cats],
@@ -206,7 +205,7 @@ class DataDriftDetector:
         current_df: pd.DataFrame,
         feature_cols: list[str] | None = None,
     ) -> DatasetDriftSummary:
-        """Comprehensive drift diagnostic comparing historical reference to incoming current data."""
+        """과거 기준 데이터와 새로 들어온 현재 데이터를 종합 비교해 변화를 진단함"""
         if feature_cols is None:
             common_cols = [c for c in reference_df.columns if c in current_df.columns]
         else:

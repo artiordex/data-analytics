@@ -1,4 +1,4 @@
-"""Unit tests for Multivariate Anomaly Triage Engine."""
+"""다변량 이상치 분류 엔진 테스트"""
 
 import numpy as np
 import pandas as pd
@@ -10,7 +10,7 @@ from data_analytics.anomaly_triage import (
 
 
 def _make_clean_df(n: int = 300, seed: int = 0) -> pd.DataFrame:
-    """Generate clearly clean data with no anomalies."""
+    """이상치가 없는 깨끗한 데이터를 생성함"""
     rng = np.random.default_rng(seed)
     return pd.DataFrame(
         {
@@ -24,7 +24,7 @@ def _make_clean_df(n: int = 300, seed: int = 0) -> pd.DataFrame:
 
 
 def _make_injected_df(n_normal: int = 300, n_fraud: int = 15, seed: int = 42) -> pd.DataFrame:
-    """Clean data with injected extreme outliers."""
+    """극단적 이상치를 주입한 데이터를 생성함"""
     rng = np.random.default_rng(seed)
     normal = pd.DataFrame(
         {
@@ -48,17 +48,17 @@ def _make_injected_df(n_normal: int = 300, n_fraud: int = 15, seed: int = 42) ->
 
 
 def test_mahalanobis_clean_data():
-    """Mahalanobis scores should be near-zero for in-distribution points."""
+    """정상 분포 데이터의 마할라노비스 점수가 0에 가까운지 확인함"""
     X = np.random.default_rng(0).normal(0, 1, (200, 3))
     scores = MultivariateAnomalyEngine._mahalanobis_scores(X)
     assert scores.shape == (200,)
     assert np.all(scores >= 0.0)
-    # Mean score for MVN data should be finite
+    # 다변량 정규 데이터의 평균 점수는 유한해야 함
     assert np.isfinite(scores).all()
 
 
 def test_anomaly_detection_detects_fraud_injections():
-    """Engine should flag a majority of injected fraud records."""
+    """주입한 사기 레코드의 다수가 탐지되는지 확인함"""
     df = _make_injected_df(n_normal=300, n_fraud=15, seed=7)
     engine = MultivariateAnomalyEngine(contamination=0.05, consensus_threshold=0.50)
     feature_cols = ["amount", "quantity", "hour", "retries", "seats"]
@@ -66,15 +66,15 @@ def test_anomaly_detection_detects_fraud_injections():
 
     assert result.n_total == 315
     assert result.n_anomalies > 0
-    # Sanity: anomaly rate should be reasonably low but non-zero
+    # 기본 점검: 이상 비율은 낮지만 0은 아니어야 함
     assert 0.0 < result.anomaly_rate_pct < 30.0
-    # Top anomalies should have high consensus
+    # 상위 이상치에 대한 탐지 결과가 일치해야 함
     assert all(a.consensus_score >= 0.0 for a in result.top_anomalies)
     assert all(a.is_anomaly for a in result.top_anomalies)
 
 
 def test_top_drivers_non_empty():
-    """Top driver feature names should be non-empty for detected anomalies."""
+    """탐지된 이상치의 주요 요인 특성명이 비어 있지 않은지 확인함"""
     df = _make_injected_df(n_normal=200, n_fraud=20, seed=99)
     engine = MultivariateAnomalyEngine(contamination=0.08, consensus_threshold=0.45)
     result = engine.fit_predict(df)
@@ -84,7 +84,7 @@ def test_top_drivers_non_empty():
 
 
 def test_scored_df_columns():
-    """Scored dataframe must include all required anomaly columns."""
+    """점수화된 데이터프레임에 필수 이상치 열이 모두 있는지 확인함"""
     df = generate_synthetic_transaction_stream(n_records=200, fraud_rate=0.05, seed=0)
     engine = MultivariateAnomalyEngine()
     feature_cols = ["amount_usd", "quantity", "hour_of_day", "retry_count", "seats"]
@@ -97,7 +97,7 @@ def test_scored_df_columns():
 
 
 def test_generate_synthetic_transaction_stream():
-    """Synthetic stream should have correct shape and fraud injection."""
+    """합성 스트림의 크기와 사기 데이터 주입 여부를 확인함"""
     df = generate_synthetic_transaction_stream(n_records=500, fraud_rate=0.04, seed=1)
     assert len(df) == 500
     n_fraud = df["is_fraud"].sum()

@@ -7,15 +7,15 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Network Effects & Viral Growth Analytics Engine.
+"""네트워크 효과 및 바이럴 성장 분석 엔진
 
-Quantifies product virality, network value, and referral-driven growth:
-- Viral / Referral Coefficient (K-factor) estimation via cohort tracking
-- Viral loop cycle time and steady-state amplification
-- Bass Diffusion Model: p (innovation), q (imitation) coefficient estimation
-- Metcalfe's Law network value: V ∝ n² and Reed's Law: V ∝ 2^n for group-forming
-- Referral funnel analytics: invite sent → accepted → converted chain
-- Viral ceiling simulation: critical mass, market saturation trajectory
+제품의 바이럴 확산, 네트워크 가치, 추천 기반 성장을 정량화함:
+- 코호트 추적으로 바이럴·추천 계수(K 계수) 추정
+- 바이럴 루프 주기와 정상 상태 증폭 효과 분석
+- Bass 확산 모형의 혁신 계수(p) 및 모방 계수(q) 추정
+- Metcalfe 법칙(V ∝ n²) 및 Reed 법칙(V ∝ 2^n)에 따른 네트워크 가치 계산
+- 초대 발송부터 수락·전환까지 추천 퍼널 분석
+- 임계 규모 및 시장 포화 추이에 따른 바이럴 상한 모의실험
 """
 
 from __future__ import annotations
@@ -29,57 +29,57 @@ from scipy import optimize
 
 @dataclass
 class KFactorResult:
-    """바이럴 계수(K-factor), 초청 전환율 및 바이럴 성장 등급을 저장함."""
+    """바이럴 계수(K-factor), 초청 전환율 및 바이럴 성장 등급을 저장함"""
 
-    k_factor: float  # average invites × acceptance rate × conversion rate
+    k_factor: float  # 평균 초대 수 × 수락률 × 전환율
     invites_per_user: float
     invite_acceptance_rate: float
     invite_conversion_rate: float
     cycle_time_days: float
-    monthly_amplification: float  # total users added per month per seed user
-    is_viral: bool  # k_factor > 1.0
-    viral_rating: str  # "Super Viral", "Viral", "Sub-Viral", "Stalled"
+    monthly_amplification: float  # 초기 사용자 1명당 월간 추가 사용자 수
+    is_viral: bool  # k_factor가 1.0 초과
+    viral_rating: str  # 초바이럴·바이럴·저바이럴·정체
 
 
 @dataclass
 class BassDiffusionResult:
-    """Bass 확산 모형의 혁신 계수(p), 모방 계수(q) 및 최대 채택 시점 예측을 저장함."""
+    """Bass 확산 모형의 혁신 계수(p), 모방 계수(q) 및 최대 채택 시점 예측을 저장함"""
 
-    p_innovation: float  # coefficient of innovation (external influence)
-    q_imitation: float  # coefficient of imitation (word of mouth)
-    market_potential: float  # M — total addressable market
-    peak_adoption_period: int  # time period of maximum adoption rate
+    p_innovation: float  # 혁신 계수(외부 영향)
+    q_imitation: float  # 모방 계수(입소문 효과)
+    market_potential: float  # M은 전체 시장 규모
+    peak_adoption_period: int  # 채택률이 가장 높은 기간
     peak_adoption_rate: float
     r_squared: float
-    # Forecasted cumulative adoption (n_periods)
-    forecast: pd.DataFrame  # columns: period, cumulative_adopters, new_adopters
+    # 누적 채택 예측(n_periods)
+    forecast: pd.DataFrame  # 열: 기간, 누적 채택자, 신규 채택자
 
 
 @dataclass
 class NetworkValueResult:
-    """Metcalfe 및 Reed 법칙 기반 네트워크 가치 추정치를 저장함."""
+    """Metcalfe 및 Reed 법칙 기반 네트워크 가치 추정치를 저장함"""
 
     n_users: int
-    metcalfe_value: float  # ∝ n²
-    reed_value_log: float  # log₂(2^n) = n (log-normalized)
-    network_density: float  # actual connections / max possible connections
-    critical_mass_threshold: int  # estimated users needed for tipping point
+    metcalfe_value: float  # n²에 비례
+    reed_value_log: float  # 로그 정규화: log₂(2^n) = n
+    network_density: float  # 실제 연결 수 / 최대 연결 가능 수
+    critical_mass_threshold: int  # 임계점 도달에 필요한 추정 사용자 수
 
 
 @dataclass
 class ViralGrowthReport:
-    """네트워크 효과, 바이럴 퍼널 및 장기 성장 시뮬레이션 종합 리포트를 저장함."""
+    """네트워크 효과, 바이럴 퍼널 및 장기 성장 시뮬레이션 종합 리포트를 저장함"""
 
     k_factor: KFactorResult
     bass_diffusion: BassDiffusionResult | None
     network_value: NetworkValueResult
-    referral_funnel: list[tuple[str, int, float]]  # (stage, count, step_rate)
-    steady_state_growth_projection: pd.DataFrame  # period, total_users, new_from_viral
+    referral_funnel: list[tuple[str, int, float]]  # (단계, 건수, 단계 전환율)
+    steady_state_growth_projection: pd.DataFrame  # 기간, 전체 사용자, 바이럴 유입 신규 사용자
     insights: list[str] = field(default_factory=list)
 
 
 class NetworkEffectsEngine:
-    """사용자 간 상호작용에 따른 바이럴 전파율 및 네트워크 가치 팽창을 계량화함."""
+    """사용자 간 상호작용에 따른 바이럴 전파율 및 네트워크 가치 팽창을 계량화함"""
 
     def compute_k_factor(
         self,
@@ -88,10 +88,10 @@ class NetworkEffectsEngine:
         invite_conversion_rate: float,
         cycle_time_days: float = 7.0,
     ) -> KFactorResult:
-        """Compute viral coefficient (K-factor).
+        """바이럴 계수(K 계수)를 계산함
 
-        K = invites_per_user × acceptance_rate × conversion_rate
-        Monthly amplification = K^(30/cycle_time)
+        K = 사용자당 초대 수 × 수락률 × 전환율
+        월간 증폭률 = K^(30/주기 일수)
         """
         k = invites_per_user * invite_acceptance_rate * invite_conversion_rate
         monthly_cycles = 30.0 / max(cycle_time_days, 0.1)
@@ -112,34 +112,34 @@ class NetworkEffectsEngine:
             invite_acceptance_rate=invite_acceptance_rate,
             invite_conversion_rate=invite_conversion_rate,
             cycle_time_days=cycle_time_days,
-            monthly_amplification=round(min(monthly_amp, 1e6), 4),  # cap for display
+            monthly_amplification=round(min(monthly_amp, 1e6), 4),  # 표시 상한 적용
             is_viral=k >= 1.0,
             viral_rating=rating,
         )
 
     def fit_bass_diffusion(
         self,
-        adoption_series: np.ndarray,  # cumulative adopters per period
+        adoption_series: np.ndarray,  # 기간별 누적 채택자
         market_potential: float | None = None,
     ) -> BassDiffusionResult:
-        """Fit Bass Diffusion Model to cumulative adoption data.
+        """누적 채택 데이터에 Bass 확산 모형을 적합함
 
         dN/dt = (p + q * N/M) * (M - N)
-        Cumulative: N(t) = M * (1 - e^(-(p+q)t)) / (1 + (q/p) * e^(-(p+q)t))
+        누적값: N(t) = M * (1 - e^(-(p+q)t)) / (1 + (q/p) * e^(-(p+q)t))
         """
         T = len(adoption_series)
         if market_potential is None:
-            market_potential = float(adoption_series[-1]) * 2.5  # rough TAM estimate
+            market_potential = float(adoption_series[-1]) * 2.5  # TAM 대략 추정치
 
         M = market_potential
         t = np.arange(1, T + 1, dtype=float)
 
         def bass_cumulative(t_arr: np.ndarray, p: float, q: float) -> np.ndarray:
-            """Bass cumulative adoption N(t)."""
+            """Bass 누적 채택값 N(t)를 계산함"""
             pq = p + q
             return M * (1 - np.exp(-pq * t_arr)) / (1 + (q / max(p, 1e-8)) * np.exp(-pq * t_arr))
 
-        # Initial guess: p=0.01, q=0.30
+        # 초기값: p=0.01, q=0.30
         try:
             popt, _ = optimize.curve_fit(
                 bass_cumulative,
@@ -151,15 +151,15 @@ class NetworkEffectsEngine:
             )
             p_fit, q_fit = float(popt[0]), float(popt[1])
         except Exception:
-            p_fit, q_fit = 0.01, 0.30  # fallback to defaults
+            p_fit, q_fit = 0.01, 0.30  # 기본값으로 대체
 
-        # Compute fitted values
+        # 적합값 계산
         fitted = bass_cumulative(t, p_fit, q_fit)
         ss_res = np.sum((adoption_series - fitted) ** 2)
         ss_tot = np.sum((adoption_series - adoption_series.mean()) ** 2)
         r2 = 1.0 - ss_res / (ss_tot + 1e-12)
 
-        # Peak adoption at t* = ln(q/p) / (p+q)
+        # 채택률 정점 시점: t* = ln(q/p) / (p+q)
         if q_fit > p_fit:
             t_star = np.log(q_fit / p_fit) / (p_fit + q_fit)
         else:
@@ -167,7 +167,7 @@ class NetworkEffectsEngine:
         peak_period = max(1, int(round(t_star)))
         peak_rate = float((p_fit + q_fit) ** 2 / (4 * q_fit) * M) if q_fit > 0 else 0.0
 
-        # Forecast 2× the data length
+        # 데이터 길이의 2배까지 예측
         t_fc = np.arange(1, T * 2 + 1, dtype=float)
         cum_fc = bass_cumulative(t_fc, p_fit, q_fit)
         new_fc = np.diff(cum_fc, prepend=0.0)
@@ -195,19 +195,19 @@ class NetworkEffectsEngine:
         actual_connections: int | None = None,
         metcalfe_constant: float = 1.0,
     ) -> NetworkValueResult:
-        """Compute Metcalfe's and Reed's Law network value estimates.
+        """Metcalfe 법칙과 Reed 법칙에 따른 네트워크 가치를 추정함
 
-        Metcalfe: V = c * n² (n unique pairs: n*(n-1)/2)
-        Reed: V ∝ 2^n (number of possible non-trivial subgroups)
+        Metcalfe: V = c * n² (고유 쌍의 수: n*(n-1)/2)
+        Reed: V ∝ 2^n (가능한 비자명 부분집합의 수)
         """
         max_connections = n_users * (n_users - 1) / 2
         metcalfe_value = metcalfe_constant * n_users**2
-        # Reed's Law is exponential; log-normalize for display
-        reed_value_log = n_users  # log₂(2^n) = n
+        # Reed 법칙은 지수 증가하므로 표시에는 로그 정규화 적용
+        reed_value_log = n_users  # 로그 정규화 공식: log₂(2^n) = n
 
         density = (actual_connections / max_connections) if actual_connections and max_connections > 0 else 0.0
 
-        # Critical mass heuristic: typically 10-20% of TAM or sqrt(TAM)
+        # 임계 규모 경험칙: 보통 TAM의 10~20% 또는 sqrt(TAM)
         critical_mass = max(10, int(np.sqrt(n_users) * 3))
 
         return NetworkValueResult(
@@ -225,9 +225,9 @@ class NetworkEffectsEngine:
         organic_new_per_period: int,
         n_periods: int = 24,
     ) -> pd.DataFrame:
-        """Simulate user growth trajectory under K-factor viral loop.
+        """K 계수 바이럴 루프에 따른 사용자 성장 추이를 모의실험함
 
-        Model: U(t+1) = U(t) + U(t) * K + organic_new
+        모형: U(t+1) = U(t) + U(t) * K + organic_new
         """
         rows = []
         total = float(seed_users)
@@ -258,7 +258,7 @@ class NetworkEffectsEngine:
         seed_users: int = 1000,
         organic_new_per_period: int = 200,
     ) -> ViralGrowthReport:
-        """Run comprehensive viral and network effects analysis."""
+        """바이럴 및 네트워크 효과 분석 전체를 실행함"""
 
         k_result = self.compute_k_factor(
             invites_per_user, invite_acceptance_rate, invite_conversion_rate, cycle_time_days
@@ -270,7 +270,7 @@ class NetworkEffectsEngine:
 
         net_val = self.compute_network_value(current_users)
 
-        # Referral funnel summary
+        # 추천 퍼널 요약
         invited = int(current_users * invites_per_user)
         accepted = int(invited * invite_acceptance_rate)
         converted = int(accepted * invite_conversion_rate)
@@ -282,7 +282,7 @@ class NetworkEffectsEngine:
 
         growth_df = self.simulate_viral_growth(seed_users, k_result.k_factor, organic_new_per_period, 24)
 
-        # Insights
+        # 분석 인사이트
         k = k_result.k_factor
         insights = [
             f"K-factor = {k:.3f} → {k_result.viral_rating}.",
@@ -314,12 +314,12 @@ def generate_synthetic_adoption_curve(
     noise_std: float = 200.0,
     seed: int = 42,
 ) -> np.ndarray:
-    """Generate synthetic Bass diffusion cumulative adoption curve."""
+    """Bass 확산 누적 채택 곡선을 생성함"""
     rng = np.random.default_rng(seed)
     t = np.arange(1, n_periods + 1, dtype=float)
     pq = p + q
     cum = M * (1 - np.exp(-pq * t)) / (1 + (q / p) * np.exp(-pq * t))
     cum += rng.normal(0, noise_std, n_periods)
     cum = np.clip(cum, 0, M)
-    cum = np.maximum.accumulate(cum)  # ensure monotone
+    cum = np.maximum.accumulate(cum)  # 단조성 보장
     return cum

@@ -1,4 +1,4 @@
-"""Unit tests for Scenario Planning & Financial Simulation Engine."""
+"""시나리오 계획 및 재무 모의실험 엔진 테스트"""
 
 from data_analytics.scenario_planning import (
     ScenarioAssumptions,
@@ -20,7 +20,7 @@ def _make_base_asm() -> ScenarioAssumptions:
 
 
 def test_projection_arr_growth():
-    """Bull scenario should produce higher Y3 ARR than Bear."""
+    """강세 시나리오의 3년 차 ARR이 약세 시나리오보다 큰지 확인함"""
     engine = ScenarioPlanningEngine()
     bear = ScenarioAssumptions(
         name="Bear",
@@ -51,7 +51,7 @@ def test_projection_arr_growth():
 
 
 def test_projection_monthly_df_structure():
-    """Monthly projection should have 36 rows with required columns."""
+    """월별 전망이 필수 열을 포함한 36개 행인지 확인함"""
     engine = ScenarioPlanningEngine()
     proj = engine.project_scenario(_make_base_asm(), 2_000_000, 30, 10_000_000)
     assert len(proj.monthly_df) == 36
@@ -61,32 +61,32 @@ def test_projection_monthly_df_structure():
 
 
 def test_monte_carlo_output():
-    """Monte Carlo should produce 5000 rows with scenario labels."""
+    """몬테카를로 결과가 시나리오 라벨을 포함한 5,000개 행인지 확인함"""
     engine = ScenarioPlanningEngine()
     mc_df = engine.run_monte_carlo(1_000_000, 0.80, 0.02, n_sims=5000, seed=0)
     assert len(mc_df) == 5000
     assert set(mc_df["scenario_label"]).issubset({"Bear", "Base", "Bull"})
     assert (mc_df["year1_arr"] >= 0).all()
-    assert (mc_df["year3_arr"] >= mc_df["year1_arr"] - 1).all()  # should mostly grow
-    # P50 should be higher than starting ARR with 80% growth
+    assert (mc_df["year3_arr"] >= mc_df["year1_arr"] - 1).all()  # 대체로 증가해야 함
+    # 성장률 80%일 때 ARR 중앙값은 시작 ARR보다 커야 함
     assert mc_df["year3_arr"].median() > 1_000_000
 
 
 def test_tornado_sensitivity_ordered():
-    """Tornado should return drivers sorted by impact_range_pct descending."""
+    """토네이도 분석 요인이 영향 범위 내림차순으로 정렬되는지 확인함"""
     engine = ScenarioPlanningEngine()
     base_asm = {"growth_rate": 0.80, "churn_rate": 0.02, "nrr": 1.10, "gross_margin": 0.75, "cac_efficiency": 0.50}
     tornado = engine.compute_tornado_sensitivity(5_000_000, base_asm)
     assert len(tornado) == 5
     for i in range(len(tornado) - 1):
         assert tornado[i].impact_range_pct >= tornado[i + 1].impact_range_pct
-    # All upside should be > downside
+    # 상승 시나리오는 하락 시나리오보다 커야 함
     for t in tornado:
         assert t.upside_pct > t.downside_pct
 
 
 def test_full_report_runs():
-    """Full scenario report should complete with Bear/Base/Bull projections."""
+    """약세·기준·강세 전망을 포함한 전체 시나리오 보고서가 생성되는지 확인함"""
     engine = ScenarioPlanningEngine()
     report = engine.full_report(
         starting_arr=3_000_000,
@@ -102,6 +102,6 @@ def test_full_report_runs():
     assert len(report.s_and_op_table) == 3
     assert len(report.insights) >= 4
 
-    # Bull > Base > Bear ARR ordering
+    # ARR 순서는 상승 > 기준 > 하락
     arrs = [p.year3_arr for p in report.scenarios]
     assert arrs[0] < arrs[1] < arrs[2]

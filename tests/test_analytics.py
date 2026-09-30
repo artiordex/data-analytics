@@ -1,4 +1,4 @@
-"""Unit test suite for data-analytics package."""
+"""data-analytics 패키지 테스트 모음"""
 
 from __future__ import annotations
 
@@ -44,12 +44,12 @@ def sample_funnel() -> pd.DataFrame:
 def test_calculate_mrr(sample_transactions: pd.DataFrame) -> None:
     mrr_df = MetricsCalculator.calculate_mrr(sample_transactions)
     assert len(mrr_df) == 2
-    # Jan: 29000 + 99000 = 128000
+    # 1월: 29,000 + 99,000 = 128,000
     assert mrr_df.iloc[0]["mrr"] == 128000
     assert mrr_df.iloc[0]["paying_users"] == 2
     assert mrr_df.iloc[0]["arpu"] == 64000.0
 
-    # Feb: 29000 + 99000 + 29000 = 157000
+    # 2월: 29,000 + 99,000 + 29,000 = 157,000
     assert mrr_df.iloc[1]["mrr"] == 157000
     assert mrr_df.iloc[1]["paying_users"] == 3
 
@@ -57,7 +57,7 @@ def test_calculate_mrr(sample_transactions: pd.DataFrame) -> None:
 def test_calculate_cohort_retention(sample_transactions: pd.DataFrame) -> None:
     retention = MetricsCalculator.calculate_cohort_retention(sample_transactions)
     assert not retention.empty
-    # Month 0 should always be 100%
+    # 0개월 차는 항상 100%
     assert retention.iloc[0, 0] == 100.0
 
 
@@ -65,13 +65,13 @@ def test_calculate_funnel_conversion(sample_funnel: pd.DataFrame) -> None:
     stages = ["1. 방문", "2. 가입", "3. 유료"]
     funnel = MetricsCalculator.calculate_funnel_conversion(sample_funnel, stage_order=stages)
     assert len(funnel) == 3
-    # 3 visitors -> 100%
+    # 방문자 3명 → 100%
     assert funnel.iloc[0]["users"] == 3
     assert funnel.iloc[0]["overall_conversion_pct"] == 100.0
-    # 2 signups -> 66.67%
+    # 가입 2명 → 66.67%
     assert funnel.iloc[1]["users"] == 2
     assert funnel.iloc[1]["overall_conversion_pct"] == 66.67
-    # 1 paid -> 33.33%
+    # 유료 1명 → 33.33%
     assert funnel.iloc[2]["users"] == 1
     assert funnel.iloc[2]["overall_conversion_pct"] == 33.33
 

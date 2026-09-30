@@ -1,4 +1,4 @@
-"""Unit tests for Point-in-Time Correct Feature Store Engine with ASOF Joins."""
+"""시점 정합 ASOF 조인 특성 저장소 엔진 테스트"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from data_analytics.feature_store import FeatureStoreEngine
 def test_feature_store_point_in_time_asof_join(tmp_path: Path) -> None:
     fs = FeatureStoreEngine(storage_dir=tmp_path)
 
-    # 1. Feature Stream: User balance snapshots at 10:00 and 12:00
+    # 특성 스트림: 10시와 12시의 사용자 잔액 스냅샷
     features_df = pd.DataFrame(
         {
             "user_id": ["u1", "u1", "u2"],
@@ -29,10 +29,10 @@ def test_feature_store_point_in_time_asof_join(tmp_path: Path) -> None:
         feature_cols=["account_balance"],
     )
 
-    # 2. Observations at:
-    # - u1 at 11:00: should see 10:00 balance (1000.0), NOT 12:00 (2500.0) -> ZERO DATA LEAKAGE!
-    # - u1 at 13:00: should see 12:00 balance (2500.0)
-    # - u1 at 09:00 (before any feature): should be NaN/None
+    # 관측 시점:
+    # - u1은 11시에 10시 잔액(1000.0)을 사용해야 하며, 12시 값(2500.0)이 섞이면 안 됨
+    # - u1은 13시에 12시 잔액(2500.0)을 사용해야 함
+    # - u1의 09:00 관측값은 특성 생성 전이므로 NaN/None이어야 함
     obs_df = pd.DataFrame(
         {
             "order_id": ["o1", "o2", "o3"],
@@ -49,15 +49,15 @@ def test_feature_store_point_in_time_asof_join(tmp_path: Path) -> None:
     )
 
     assert len(joined) == 3
-    # Check o1 (at 11:00) gets 1000.0
+    # o1(11시)의 값이 1000.0인지 확인
     o1_row = joined[joined["order_id"] == "o1"].iloc[0]
     assert o1_row["user_balance__account_balance"] == 1000.0
 
-    # Check o2 (at 13:00) gets 2500.0
+    # o2(13시)의 값이 2500.0인지 확인
     o2_row = joined[joined["order_id"] == "o2"].iloc[0]
     assert o2_row["user_balance__account_balance"] == 2500.0
 
-    # Check o3 (at 09:00) is NaN (no future leakage)
+    # o3(09시)가 NaN인지 확인(미래 데이터 누수 없음)
     o3_row = joined[joined["order_id"] == "o3"].iloc[0]
     assert pd.isna(o3_row["user_balance__account_balance"])
 

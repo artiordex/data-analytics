@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate realistic startup business datasets for analytics, EDA, and reporting."""
+"""분석, 탐색적 데이터 분석(EDA), 보고서 작성에 사용할 현실적인 스타트업 비즈니스 데이터를 생성함"""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def generate_datasets() -> None:
     end_date = datetime(2026, 3, 31)
     total_days = (end_date - start_date).days
 
-    # 1. User Signups (2,500 users)
+    # 사용자 가입 데이터(2,500명)
     num_users = 2500
     channels = ["SEO 검색", "유료 광고(SNS)", "지인 추천(Referral)", "직접 유입(Direct)", "기술 블로그(Content)"]
     channel_weights = [0.35, 0.25, 0.15, 0.15, 0.10]
@@ -49,7 +49,7 @@ def generate_datasets() -> None:
     users_df.to_parquet(users_parquet, index=False)
     print(f"  ✓ Created {users_csv.name} & {users_parquet.name} ({len(users_df)} users)")
 
-    # 2. Monthly Recurring Billing Transactions (10,000 records)
+    # 월 반복 결제 거래(10,000건)
     plan_prices = {"Starter": 29000, "Pro": 99000, "Enterprise": 390000}
     tx_rows = []
     tx_id = 1000
@@ -59,24 +59,24 @@ def generate_datasets() -> None:
         signup_dt = datetime.strptime(user["signup_date"], "%Y-%m-%d")
         current_plan = user["initial_plan"]
 
-        # Only users with paid plans generate billing transactions
+        # 유료 요금제 사용자만 결제 거래 생성
         if current_plan == "Free":
-            # 15% conversion probability to Starter within 60 days
+            # 60일 이내 Starter 전환 확률 15%
             if random.random() < 0.15:
                 signup_dt += timedelta(days=random.randint(5, 60))
                 current_plan = "Starter"
             else:
                 continue
 
-        # Simulate monthly retention up to end_date
+        # end_date까지 월별 유지 여부 모의
         sim_dt = signup_dt
         while sim_dt <= end_date:
-            # Monthly churn probability: 4% for Pro, 8% for Starter
+            # 월 이탈 확률: Pro 4%, Starter 8%
             churn_prob = 0.04 if current_plan == "Pro" else 0.08
             if random.random() < churn_prob and sim_dt > signup_dt:
                 break
 
-            # 5% chance of upgrade from Starter to Pro
+            # Starter에서 Pro로 업그레이드할 확률 5%
             if current_plan == "Starter" and random.random() < 0.05:
                 current_plan = "Pro"
 
@@ -90,7 +90,7 @@ def generate_datasets() -> None:
                 "status": "PAID",
             })
             tx_id += 1
-            # Advance 1 month (~30 days)
+            # 한 달(약 30일) 진행
             sim_dt += timedelta(days=30)
 
     tx_df = pd.DataFrame(tx_rows).sort_values("transaction_date").reset_index(drop=True)
@@ -100,7 +100,7 @@ def generate_datasets() -> None:
     tx_df.to_parquet(tx_parquet, index=False)
     print(f"  ✓ Created {tx_csv.name} & {tx_parquet.name} ({len(tx_df)} transactions)")
 
-    # 3. Product Funnel Events
+    # 제품 퍼널 이벤트
     funnel_stages = [
         ("1. 방문(Visit)", 1.0),
         ("2. 가입(Signup)", 0.32),

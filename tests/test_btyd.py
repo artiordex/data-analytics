@@ -1,4 +1,4 @@
-"""Unit tests for BTYD (BG/NBD & Gamma-Gamma) CLV models."""
+"""BTYD(BG/NBD 및 Gamma-Gamma) CLV 모형 테스트"""
 
 from __future__ import annotations
 

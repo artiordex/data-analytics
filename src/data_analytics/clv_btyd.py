@@ -7,11 +7,10 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""BTYD (Buy 'Til You Die) Econometric CLV Engine.
+"""BTYD(Buy 'Til You Die) 계량 CLV 엔진
 
-Implements the BG/NBD (Beta-Geometric/Negative Binomial Distribution) transaction model
-and Gamma-Gamma spend model for non-contractual customer lifetime value estimation.
-Reference: Fader, Hardie, & Lee (2005).
+비계약형 고객의 생애 가치를 추정하기 위해 BG/NBD(베타-기하/음이항) 거래 모형과 Gamma-Gamma 지출 모형을 구현함
+참고 문헌: Fader, Hardie, Lee(2005)
 """
 
 from __future__ import annotations
@@ -30,7 +29,7 @@ logger = logging.getLogger("data_analytics.clv_btyd")
 
 @dataclass
 class BGNBDParams:
-    """BG/NBD 계량경제학 모형의 적합 파라미터(r, alpha, a, b)를 저장함."""
+    """BG/NBD 계량경제학 모형의 적합 파라미터(r, alpha, a, b)를 저장함"""
     r: float
     alpha: float
     a: float
@@ -40,7 +39,7 @@ class BGNBDParams:
 
 @dataclass
 class GammaGammaParams:
-    """감마-감마 지출 모형의 적합 파라미터(p, q, v)를 저장함."""
+    """감마-감마 지출 모형의 적합 파라미터(p, q, v)를 저장함"""
     p: float
     q: float
     v: float
@@ -49,12 +48,12 @@ class GammaGammaParams:
 
 @dataclass
 class CustomerBTYDPrediction:
-    """개별 고객의 생존 확률, 기대 구매 수, 예상 지출액 및 1년 CLV 예측치를 저장함."""
+    """개별 고객의 생존 확률, 기대 구매 수, 예상 지출액 및 1년 CLV 예측치를 저장함"""
     user_id: str
     frequency: int
     recency_days: float
     tenure_days: float
-    p_alive: float  # P(Alive): probability user has not churned
+    p_alive: float  # P(Alive): 사용자가 이탈하지 않았을 확률
     expected_purchases_1y: float
     expected_avg_spend: float
     predicted_clv_1y: float
@@ -62,7 +61,7 @@ class CustomerBTYDPrediction:
 
 @dataclass
 class BTYDModelResult:
-    """BTYD 파이프라인 전체 모형 적합 결과 및 고객별 예측 요약을 저장함."""
+    """BTYD 파이프라인 전체 모형 적합 결과 및 고객별 예측 요약을 저장함"""
     bgnbd_params: BGNBDParams
     gamma_params: GammaGammaParams | None
     customer_predictions: pd.DataFrame
@@ -70,7 +69,7 @@ class BTYDModelResult:
 
 
 class BTYDEngine:
-    """BG/NBD 및 감마-감마 계량경제학 모형을 적합하여 계약 비구독형 고객의 미래 생애 가치를 예측함."""
+    """BG/NBD 및 감마-감마 계량경제학 모형을 적합하여 계약 비구독형 고객의 미래 생애 가치를 예측함"""
 
     @classmethod
     def calculate_rfm_summary(
@@ -81,12 +80,12 @@ class BTYDEngine:
         amount_col: str = "amount",
         reference_date: datetime | None = None,
     ) -> pd.DataFrame:
-        """Transforms raw transaction log into BTYD RFM summary (x, t_x, T, monetary_value).
+        """원시 거래 기록을 BTYD RFM 요약(x, t_x, T, monetary_value)으로 변환함
 
-        x (frequency): number of REPEAT transactions (total - 1).
-        t_x (recency): time in days from first purchase to last purchase.
-        T (tenure): time in days from first purchase to analysis reference date.
-        monetary_value: average spend across repeat transactions.
+        x (빈도): 재구매 횟수(전체 거래 수 - 1)
+        t_x (최근성): 첫 구매부터 마지막 구매까지의 일수
+        T (이용 기간): 첫 구매일부터 기준일까지의 일수
+        monetary_value: 재구매 거래의 평균 지출
         """
         df = transactions_df.copy()
         df[date_col] = pd.to_datetime(df[date_col])
@@ -96,7 +95,7 @@ class BTYDEngine:
         else:
             ref_dt = pd.to_datetime(reference_date)
 
-        # Aggregate transactions
+        # 거래 집계
         user_groups = df.groupby(user_col)
         records = []
 
@@ -109,9 +108,9 @@ class BTYDEngine:
             recency = max(0.0, (t_last - t_first).total_seconds() / 86400.0)
             tenure = max(recency, (ref_dt - t_first).total_seconds() / 86400.0)
 
-            # Monetary value: mean of repeat purchases (or overall mean if frequency=0)
+            # 금액: 반복 구매 평균 (구매 빈도가 0이면 전체 평균)
             if frequency > 0:
-                # Exclude first purchase
+                # 첫 구매 제외
                 sorted_group = group.sort_values(date_col)
                 monetary = float(sorted_group.iloc[1:][amount_col].mean())
             else:
@@ -136,22 +135,22 @@ class BTYDEngine:
         recency: np.ndarray,
         tenure: np.ndarray,
     ) -> BGNBDParams:
-        """Fits BG/NBD parameters (r, alpha, a, b) via Maximum Likelihood Estimation (MLE)."""
+        """최대우도추정(MLE)으로 BG/NBD 모수(r, alpha, a, b)를 적합함"""
         x = np.asarray(frequency, dtype=float)
         t_x = np.asarray(recency, dtype=float)
         T = np.asarray(tenure, dtype=float)
 
-        # Negative log-likelihood function
+        # 음의 로그우도 함수
         def neg_log_likelihood(params: np.ndarray) -> float:
             r, alpha, a, b = params
             if r <= 0 or alpha <= 0 or a <= 0 or b <= 0:
                 return 1e12
 
-            # Fader et al. (2005) Equation (6)
+            # Fader 등(2005) 식 (6)
             A1 = special.gammaln(r + x) - special.gammaln(r) + r * np.log(alpha)
             A2 = special.betaln(a, b + x) - special.betaln(a, b)
 
-            # Terms: (alpha + T)^-(r+x) + (x>0)*a/(b+x-1)*(alpha + t_x)^-(r+x)
+            # 항: (alpha + T)^-(r+x) + (x>0)*a/(b+x-1)*(alpha + t_x)^-(r+x)
             term1 = -(r + x) * np.log(alpha + T)
 
             nonzero_x = x > 0
@@ -159,7 +158,7 @@ class BTYDEngine:
                 log_ratio = (
                     np.log(a) - np.log(b + x[nonzero_x] - 1.0) - (r + x[nonzero_x]) * np.log(alpha + t_x[nonzero_x])
                 )
-                # log(exp(term1) + exp(term2)) using logaddexp
+                # logaddexp로 log(exp(term1) + exp(term2)) 계산
                 term1_sub = term1[nonzero_x]
                 term_combined = np.logaddexp(term1_sub, log_ratio)
                 ll = A1[nonzero_x] + A2[nonzero_x] + term_combined
@@ -199,14 +198,14 @@ class BTYDEngine:
         tenure: np.ndarray,
         params: BGNBDParams,
     ) -> np.ndarray:
-        """Calculates conditional probability P(Alive | x, t_x, T) for each customer."""
+        """고객별 조건부 생존 확률 P(Alive | x, t_x, T)을 계산함"""
         r, alpha, a, b = params.r, params.alpha, params.a, params.b
         x = np.asarray(frequency, dtype=float)
         t_x = np.asarray(recency, dtype=float)
         T = np.asarray(tenure, dtype=float)
 
-        # Fader et al. (2005) Equation (18)
-        # P(Alive) = [ 1 + (a / (b + x - 1)) * ((alpha + T) / (alpha + t_x))^(r + x) ]^-1  for x > 0
+        # Fader 등(2005) 식 (18)
+        # x > 0일 때 P(Alive) = [1 + (a/(b+x-1))*((alpha+T)/(alpha+t_x))^(r+x)]^-1
         p_alive = np.ones_like(x)
         nonzero = x > 0
         if np.any(nonzero):
@@ -224,22 +223,22 @@ class BTYDEngine:
         params: BGNBDParams,
         t_periods_days: float = 365.0,
     ) -> np.ndarray:
-        """Forecasts expected transactions in the forward t_periods_days."""
+        """향후 t_periods_days 동안의 기대 거래 수를 예측함"""
         r, alpha, a, b = params.r, params.alpha, params.a, params.b
         x = np.asarray(frequency, dtype=float)
         T = np.asarray(tenure, dtype=float)
 
         p_alive = cls.calculate_p_alive(frequency, recency, tenure, params)
 
-        # Expected conditional transactions: (r + x) / (alpha + T) * P(Alive) * (a + b + x - 1) / (a - 1)
-        # For stable projection:
+        # 조건부 기대 거래 수: (r+x)/(alpha+T) * P(Alive) * (a+b+x-1)/(a-1)
+        # 안정적인 예측을 위해:
         decay = (a + b + x - 1.0) / (a - 1.0) if a > 1.0 else 1.0
         expected_tx = ((r + x) / (alpha + T)) * p_alive * t_periods_days * decay
         return np.clip(expected_tx, 0.0, None)
 
     @classmethod
     def fit_gamma_gamma(cls, frequency: np.ndarray, monetary_value: np.ndarray) -> GammaGammaParams | None:
-        """Fits Gamma-Gamma submodel for expected monetary value per transaction."""
+        """거래당 기대 금액을 계산하기 위한 Gamma-Gamma 하위 모형을 적합함"""
         repeat_mask = frequency > 0
         if np.sum(repeat_mask) < 10:
             return None
@@ -252,7 +251,7 @@ class BTYDEngine:
             if p <= 0 or q <= 0 or v <= 0:
                 return 1e12
 
-            # Gamma-Gamma log-likelihood
+            # Gamma-Gamma 로그우도
             term1 = special.gammaln(p * x + q) - special.gammaln(p * x) - special.gammaln(q)
             term2 = q * np.log(v) + (p * x - 1.0) * np.log(m) + (p * x) * np.log(x)
             term3 = -(p * x + q) * np.log(x * m + v)
@@ -284,7 +283,7 @@ class BTYDEngine:
         forward_days: int = 365,
         annual_discount_rate: float = 0.08,
     ) -> BTYDModelResult:
-        """Executes full BG/NBD and Gamma-Gamma pipeline to predict individual customer CLV."""
+        """BG/NBD와 Gamma-Gamma 분석을 실행해 고객별 CLV를 예측함"""
         rfm = cls.calculate_rfm_summary(transactions_df, user_col, date_col, amount_col)
 
         freq = np.asarray(rfm["frequency"].to_numpy(), dtype=float)
@@ -298,16 +297,16 @@ class BTYDEngine:
 
         gamma = cls.fit_gamma_gamma(freq, mon)
 
-        # Expected transaction monetary value
+        # 거래당 기대 금액
         if gamma:
             p, q, v = gamma.p, gamma.q, gamma.v
             exp_spend = (p * freq * mon + q * v) / (p * freq + q - 1.0)
-            # Replace invalid or non-repeat with average
+            # 유효하지 않거나 반복 구매가 없는 값은 평균으로 대체
             exp_spend = np.where(np.isfinite(exp_spend) & (exp_spend > 0), exp_spend, np.mean(mon))
         else:
             exp_spend = mon
 
-        # Discount factor
+        # 할인 계수
         discount = 1.0 / (1.0 + annual_discount_rate * (forward_days / 365.0))
         predicted_clv = exp_tx * exp_spend * discount
 
@@ -316,7 +315,7 @@ class BTYDEngine:
         rfm["expected_avg_spend"] = np.round(exp_spend, 0)
         rfm["predicted_clv_1y"] = np.round(predicted_clv, 0)
 
-        # Cohort summary
+        # 코호트 요약
         summary = {
             "total_customers": len(rfm),
             "active_customers_p_alive_over_50": int((rfm["p_alive"] >= 0.50).sum()),

@@ -1,4 +1,4 @@
-"""Unit tests for Advanced Data Science, Statistical Modeling, and Machine Learning modules."""
+"""고급 데이터 과학, 통계 모델링, 머신러닝 모듈의 단위 테스트"""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from data_analytics.tuner import BayesianModelTuner
 
 @pytest.fixture
 def sample_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Fixture providing user signups and transactions."""
+    """사용자 가입 정보와 거래 내역을 제공하는 테스트 픽스처"""
     users = DataLoader.load_sample_users()
     tx = DataLoader.load_sample_transactions()
     return users, tx
@@ -31,19 +31,19 @@ def test_survival_analysis(sample_datasets: tuple[pd.DataFrame, pd.DataFrame]) -
     assert "event" in surv_df.columns
     assert surv_df["duration"].min() >= 1
 
-    # 1. Kaplan-Meier
+    # Kaplan-Meier 생존 분석
     km_res = CustomerSurvivalAnalyzer.fit_kaplan_meier(surv_df)
     assert km_res.total_samples == len(surv_df)
     assert 30 in km_res.summary_milestones
     assert 90 in km_res.summary_milestones
     assert 0.0 <= km_res.summary_milestones[90]["survival_probability"] <= 1.0
 
-    # 2. Cohort comparison (Log-Rank)
+    # 코호트 비교(로그순위 검정)
     comp_res = CustomerSurvivalAnalyzer.compare_cohorts(surv_df, cohort_col="channel")
     assert 0.0 <= comp_res.logrank_test_p_value <= 1.0
     assert len(comp_res.group_90d_retention) > 0
 
-    # 3. Cox Proportional Hazards
+    # Cox 비례위험 모형
     cox_res = CustomerSurvivalAnalyzer.fit_cox_hazard(surv_df, covariate_cols=["channel", "total_spend"])
     assert 0.0 <= cox_res.concordance_index <= 1.0
     assert len(cox_res.hazard_ratios) > 0
@@ -60,26 +60,26 @@ def test_boosting_models() -> None:
             "feature_3": np.random.uniform(0, 100, n),
         }
     )
-    # Classification target (imbalanced)
+    # 분류 대상 변수(불균형 데이터)
     y_clf = pd.Series((X["feature_1"] + X["feature_2"] > 18).astype(int))
 
-    # 1. LightGBM Classifier
+    # LightGBM 분류기
     lgb_clf = BoostingAnalyticsEngine.train_churn_classifier(X, y_clf, algorithm="lightgbm")
     assert 0.0 <= lgb_clf.roc_auc <= 1.0
     assert 0.0 <= lgb_clf.pr_auc <= 1.0
     assert len(lgb_clf.feature_importances) == 3
 
-    # 2. XGBoost Classifier
+    # XGBoost 분류기
     xgb_clf = BoostingAnalyticsEngine.train_churn_classifier(X, y_clf, algorithm="xgboost")
     assert 0.0 <= xgb_clf.roc_auc <= 1.0
     assert 0.0 <= xgb_clf.accuracy <= 1.0
 
-    # 3. Model comparison table
+    # 모형 비교표
     comp = BoostingAnalyticsEngine.compare_models(X, y_clf)
     assert len(comp) == 2
     assert "ROC-AUC" in comp.columns
 
-    # 4. LightGBM CLV Regressor
+    # LightGBM 고객 생애가치 회귀기
     y_reg = pd.Series(X["feature_1"] * 10000 + X["feature_2"] * 5000 + np.random.normal(0, 1000, n))
     lgb_reg = BoostingAnalyticsEngine.train_clv_regressor(X, y_reg, algorithm="lightgbm")
     assert lgb_reg.rmse > 0
@@ -106,7 +106,7 @@ def test_bayesian_tuner() -> None:
 
 def test_advanced_statistical_testing() -> None:
     np.random.seed(42)
-    # 1. Bayesian t-test
+    # 베이지안 t 검정
     a = np.random.normal(100, 10, 80)
     b = np.random.normal(110, 10, 80)
     bf_res = AdvancedStatisticalAnalyzer.bayesian_ttest(a, b)
@@ -114,7 +114,7 @@ def test_advanced_statistical_testing() -> None:
     assert bf_res.p_value < 0.05
     assert len(bf_res.evidence_interpretation) > 0
 
-    # 2. Two-Way ANOVA
+    # 이원 분산분석
     n = 120
     df_anova = pd.DataFrame(
         {
@@ -127,7 +127,7 @@ def test_advanced_statistical_testing() -> None:
     assert len(anova_res.anova_table) >= 3
     assert len(anova_res.insights) >= 3
 
-    # 3. Partial correlation
+    # 부분 상관분석
     df_corr = pd.DataFrame(
         {
             "x": np.random.normal(10, 2, n),
@@ -142,7 +142,7 @@ def test_advanced_statistical_testing() -> None:
 
 
 def test_numba_monte_carlo() -> None:
-    # 1. Revenue Risk simulation
+    # 매출 위험 모의실험
     risk_res = NumbaMonteCarloEngine.simulate_revenue_risk(
         current_mrr=10000000.0,
         monthly_churn_rate=0.03,
@@ -154,9 +154,9 @@ def test_numba_monte_carlo() -> None:
     assert risk_res.mean_projected_arr > 10000000.0
     assert risk_res.var_95 >= 0
     assert risk_res.cvar_95 >= risk_res.var_95
-    assert risk_res.execution_time_ms < 2000.0  # Numba runs in < 200ms
+    assert risk_res.execution_time_ms < 2000.0  # Numba 실행 시간은 200ms 미만
 
-    # 2. CLV simulation
+    # 고객 생애가치 모의실험
     clv_res = NumbaMonteCarloEngine.simulate_clv_distribution(
         avg_monthly_arpu=50000.0,
         monthly_retention_rate=0.95,
@@ -169,14 +169,14 @@ def test_numba_monte_carlo() -> None:
 
 def test_pandera_data_contracts(sample_datasets: tuple[pd.DataFrame, pd.DataFrame]) -> None:
     users, tx = sample_datasets
-    # Valid data passes
+    # 유효한 데이터는 통과해야 함
     v_users = validate_users_df(users)
     assert len(v_users) == len(users)
 
     v_tx = validate_transactions_df(tx)
     assert len(v_tx) == len(tx)
 
-    # Invalid data fails validation
+    # 잘못된 데이터는 검증에 실패해야 함
     corrupted_users = users.copy()
     corrupted_users.loc[0, "initial_plan"] = "InvalidPlanNonExistent"
     ok, _, errors = DataValidator.validate_users(corrupted_users)

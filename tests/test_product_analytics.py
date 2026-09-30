@@ -1,4 +1,4 @@
-"""Unit tests for Product Analytics Engine."""
+"""제품 분석 엔진 테스트"""
 
 import numpy as np
 import pandas as pd
@@ -23,7 +23,7 @@ def _make_usage_df(n: int = 500, seed: int = 0) -> pd.DataFrame:
 
 
 def test_stickiness_habit_forming():
-    """High DAU/MAU should yield habit-forming rating."""
+    """DAU/MAU가 높으면 습관 형성 평가가 높게 나오는지 확인함"""
     engine = ProductAnalyticsEngine()
     mau = np.array([10000.0] * 30)
     wau = mau * 0.65
@@ -34,7 +34,7 @@ def test_stickiness_habit_forming():
 
 
 def test_stickiness_low_engagement():
-    """Low DAU/MAU should yield low engagement."""
+    """DAU/MAU가 낮으면 참여도가 낮게 평가되는지 확인함"""
     engine = ProductAnalyticsEngine()
     mau = np.array([10000.0] * 30)
     wau = mau * 0.30
@@ -45,7 +45,7 @@ def test_stickiness_low_engagement():
 
 
 def test_feature_adoption_scurve_fit():
-    """S-curve should fit synthetic logistic data with R² > 0.90."""
+    """S곡선이 합성 로지스틱 데이터에 R² > 0.90으로 적합되는지 확인함"""
     rng = np.random.default_rng(0)
     t = np.arange(1, 31, dtype=float)
     true_curve = 5000 / (1 + np.exp(-0.20 * (t - 10)))
@@ -61,20 +61,20 @@ def test_feature_adoption_scurve_fit():
 
 
 def test_power_user_segmentation():
-    """All users should be classified into segments with correct totals."""
+    """모든 사용자가 올바른 합계로 각 세그먼트에 분류되는지 확인함"""
     df = _make_usage_df(n=1000, seed=42)
     engine = ProductAnalyticsEngine()
     segments = engine.segment_power_users(df)
 
     total_users = sum(s.n_users for s in segments)
     assert total_users == 1000
-    # All pcts should sum to ~100%
+    # 비율 합계는 약 100%여야 함
     total_pct = sum(s.pct_of_users for s in segments)
     assert total_pct == pytest.approx(100.0, abs=0.5)
 
 
 def test_product_health_score_world_class():
-    """High stickiness + deep sessions + strong retention = world-class."""
+    """고착도, 세션 깊이, 리텐션이 모두 높을 때 최상급 평가가 나오는지 확인함"""
     engine = ProductAnalyticsEngine()
     health = engine.compute_product_health(
         dau_mau_ratio=0.45,
@@ -87,7 +87,7 @@ def test_product_health_score_world_class():
 
 
 def test_product_health_score_at_risk():
-    """Low engagement + shallow sessions + poor retention = at-risk."""
+    """참여도, 세션 깊이, 리텐션이 낮을 때 위험 평가가 나오는지 확인함"""
     engine = ProductAnalyticsEngine()
     health = engine.compute_product_health(
         dau_mau_ratio=0.05,
@@ -100,7 +100,7 @@ def test_product_health_score_at_risk():
 
 
 def test_full_analysis_pipeline():
-    """Full product analytics should complete with valid structured output."""
+    """제품 분석 전체가 유효한 구조의 결과를 반환하는지 확인함"""
     usage_df, dau, wau, mau, feature_curves = generate_synthetic_product_usage(n_users=1000, seed=7)
     engine = ProductAnalyticsEngine()
     report = engine.full_analysis(

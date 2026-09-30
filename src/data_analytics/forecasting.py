@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Time-Series Decomposition and Revenue Forecasting Engine."""
+"""시계열 분해 및 매출 예측 엔진"""
 
 from __future__ import annotations
 
@@ -23,16 +23,16 @@ logger = logging.getLogger("data_analytics.forecasting")
 
 
 class ForecastResult(NamedTuple):
-    """지수평활 기반 시계열 예측치, 상/하한 신뢰구간 및 추세 방향을 저장함."""
+    """지수평활 기반 시계열 예측치, 상/하한 신뢰구간 및 추세 방향을 저장함"""
     historical_series: pd.DataFrame
     forecast_series: pd.DataFrame
-    mape: float  # Mean Absolute Percentage Error
-    rmse: float  # Root Mean Squared Error
+    mape: float  # 평균 절대 백분율 오차
+    rmse: float  # 평균 제곱근 오차
     trend_direction: str
 
 
 class TimeSeriesForecaster:
-    """Holt-Winters 지수평활 및 가법 분해를 적용하여 매출 및 수요 지표를 예측함."""
+    """Holt-Winters 지수평활 및 가법 분해를 적용하여 매출 및 수요 지표를 예측함"""
 
     @classmethod
     def decompose_series(
@@ -42,12 +42,12 @@ class TimeSeriesForecaster:
         value_col: str = "mrr",
         period: int = 12,
     ) -> pd.DataFrame:
-        """Decompose time series into Trend, Seasonality, and Residual components."""
+        """시계열을 추세, 계절성, 잔차 요소로 분해함"""
         temp = df.copy()
         temp[date_col] = pd.to_datetime(temp[date_col])
         temp = temp.sort_values(date_col).set_index(date_col)
 
-        # Require at least 2 full periods for seasonal decomposition
+        # 계절성 분해에는 최소 2개 전체 주기 필요
         if len(temp) < period * 2:
             period = max(2, len(temp) // 2)
 
@@ -72,7 +72,7 @@ class TimeSeriesForecaster:
         date_col: str = "period",
         value_col: str = "mrr",
     ) -> ForecastResult:
-        """Fit Exponential Smoothing model and project future values with confidence bounds."""
+        """지수 평활 모형을 적합하고 신뢰구간과 함께 미래 값을 예측함"""
         temp = df.copy()
         temp[date_col] = pd.to_datetime(temp[date_col])
         temp = temp.sort_values(date_col).reset_index(drop=True)
@@ -83,29 +83,29 @@ class TimeSeriesForecaster:
         if n < 4:
             raise ValueError("Time series forecasting requires at least 4 historical periods.")
 
-        # Fit Holt-Winters Exponential Smoothing (additive trend)
+        # Holt-Winters 지수평활(가산 추세) 적합
         try:
             model = ExponentialSmoothing(series, trend="add", initialization_method="estimated")
             fitted_model = model.fit(smoothing_level=0.4, smoothing_trend=0.2)
             fitted_values = fitted_model.fittedvalues
             predictions = fitted_model.forecast(periods_ahead)
         except Exception:
-            # Fallback to simple moving average trend
+            # 단순 이동평균 추세로 대체
             growth_rate = series.pct_change().dropna().mean()
             last_val = series.iloc[-1]
             predictions = pd.Series([last_val * ((1 + growth_rate) ** i) for i in range(1, periods_ahead + 1)])
             fitted_values = series.shift(1).bfill()
 
-        # In-sample error metrics
+        # 표본 내 오차 지표
         errors = (series - fitted_values).dropna()
         rmse = float(np.sqrt(np.mean(errors**2)))
         mape = float(np.mean(np.abs(errors / series.replace(0, np.nan)).dropna()) * 100.0)
 
-        # Future period dates
+        # 미래 기간 날짜
         last_dt = temp[date_col].max()
         future_dates = [last_dt + pd.DateOffset(months=i) for i in range(1, periods_ahead + 1)]
 
-        # 95% Confidence Bounds (+/- 1.96 * RMSE)
+        # 95% 신뢰구간(+/- 1.96 * RMSE)
         forecast_df = pd.DataFrame(
             {
                 "period": future_dates,
@@ -118,7 +118,7 @@ class TimeSeriesForecaster:
         hist_df = temp[[date_col, value_col]].copy()
         hist_df["fitted_value"] = np.round(fitted_values, 2)
 
-        # Overall trend direction
+        # 전체 추세 방향
         trend_direction = "UPWARD" if predictions.iloc[-1] > series.iloc[-1] else "DOWNWARD"
 
         return ForecastResult(

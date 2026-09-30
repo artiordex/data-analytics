@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Statistical Data Profiling & Multivariate Anomaly Detection Engine."""
+"""통계 데이터 프로파일링 및 다변량 이상 탐지 엔진"""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ logger = logging.getLogger("data_analytics.profiling")
 
 
 class ProfileReport(NamedTuple):
-    """수치형 및 범주형 데이터 프로파일링 통계와 고상관 특성 쌍을 저장함."""
+    """수치형 및 범주형 데이터 프로파일링 통계와 고상관 특성 쌍을 저장함"""
     numeric_summary: pd.DataFrame
     categorical_summary: pd.DataFrame
     high_correlations: list[dict[str, Any]]
@@ -32,7 +32,7 @@ class ProfileReport(NamedTuple):
 
 
 class DataProfiler:
-    """데이터셋의 요약 통계, 결측율, 왜도 및 다변량 특성 간 상관관계를 점검함."""
+    """데이터셋의 요약 통계, 결측율, 왜도 및 다변량 특성 간 상관관계를 점검함"""
 
     @classmethod
     def profile_dataset(
@@ -40,8 +40,8 @@ class DataProfiler:
         df: pd.DataFrame,
         anomaly_contamination: float = 0.02,
     ) -> ProfileReport:
-        """Run complete statistical profile across numeric and categorical variables."""
-        # 1. Numeric Profiles
+        """수치형 및 범주형 변수의 통계 프로파일을 생성함"""
+        # 수치형 변수 프로파일
         num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
         num_stats = []
 
@@ -71,7 +71,7 @@ class DataProfiler:
 
         num_df = pd.DataFrame(num_stats)
 
-        # 2. Categorical Profiles
+        # 범주형 변수 프로파일
         cat_cols = df.select_dtypes(include=["object", "category", "string"]).columns.tolist()
         cat_stats = []
         for col in cat_cols:
@@ -89,7 +89,7 @@ class DataProfiler:
             )
         cat_df = pd.DataFrame(cat_stats)
 
-        # 3. High Correlation Detection (|r| >= 0.80)
+        # 높은 상관 탐지(|r| >= 0.80)
         high_corr = []
         if len(num_cols) >= 2:
             corr_mat = df[num_cols].corr()
@@ -107,7 +107,7 @@ class DataProfiler:
                             }
                         )
 
-        # 4. Multivariate Anomaly Detection via Isolation Forest
+        # Isolation Forest 기반 다변량 이상 탐지
         anomalies_df = pd.DataFrame()
         if len(num_cols) >= 1 and len(df) >= 20:
             X_num = df[num_cols].fillna(df[num_cols].median())

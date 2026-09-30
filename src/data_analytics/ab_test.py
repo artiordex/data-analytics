@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Statistical A/B Testing & Hypothesis Testing Engine."""
+"""통계적 A/B 및 가설 검정 엔진"""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ logger = logging.getLogger("data_analytics.ab_test")
 
 
 class ABTestResult(NamedTuple):
-    """통계적 가설 검정 및 신뢰구간 분석 결과를 저장함."""
+    """통계적 가설 검정 및 신뢰구간 분석 결과를 저장함"""
     metric_type: str
     group_a_size: int
     group_b_size: int
@@ -42,7 +42,7 @@ class ABTestResult(NamedTuple):
 
 
 class ABTestingEngine:
-    """모비율 및 모평균 차이에 대한 통계적 가설 검정 및 표본 크기 계산을 수행함."""
+    """모비율 및 모평균 차이에 대한 통계적 가설 검정 및 표본 크기 계산을 수행함"""
 
     @classmethod
     def test_proportions(
@@ -54,7 +54,7 @@ class ABTestingEngine:
         alpha: float = 0.05,
         alternative: str = "two-sided",
     ) -> ABTestResult:
-        """Run two-proportion Z-test and Chi-Square test for conversion rate experiments."""
+        """전환 실험의 두 비율 Z 검정과 카이제곱 검정을 수행함"""
         if nobs_a <= 0 or nobs_b <= 0:
             raise ValueError("Sample sizes must be strictly positive.")
 
@@ -63,14 +63,14 @@ class ABTestingEngine:
         abs_diff = rate_b - rate_a
         relative_lift = ((rate_b - rate_a) / rate_a * 100.0) if rate_a > 0 else 0.0
 
-        # Statsmodels two-proportion Z-test
+        # statsmodels 두 비율 Z 검정
         z_stat, p_val = proportions_ztest(
             count=[count_b, count_a],
             nobs=[nobs_b, nobs_a],
             alternative=alternative,
         )
 
-        # 95% Confidence Interval for difference of proportions
+        # 두 비율 차이의 95% 신뢰구간
         ci_lower, ci_upper = confint_proportions_2indep(
             count1=count_b,
             nobs1=nobs_b,
@@ -116,7 +116,7 @@ class ABTestingEngine:
         data_b: np.ndarray | list[float] | pd.Series,
         alpha: float = 0.05,
     ) -> ABTestResult:
-        """Run hypothesis testing on continuous metrics (Revenue, ARPU, Time on Page)."""
+        """연속형 지표(매출, ARPU, 페이지 체류 시간)의 가설 검정을 수행함"""
         arr_a = np.asarray(data_a, dtype=float)
         arr_b = np.asarray(data_b, dtype=float)
         arr_a = arr_a[~np.isnan(arr_a)]
@@ -130,31 +130,31 @@ class ABTestingEngine:
         abs_diff = mean_b - mean_a
         relative_lift = ((mean_b - mean_a) / mean_a * 100.0) if mean_a != 0 else 0.0
 
-        # Check normality via Shapiro-Wilk (on subsample if n > 5000)
+        # Shapiro-Wilk 정규성 검정 (5,000개 초과 시 일부 표본 사용)
         sub_a = arr_a[: min(n_a, 1000)]
         sub_b = arr_b[: min(n_b, 1000)]
         _, p_norm_a = stats.shapiro(sub_a)
         _, p_norm_b = stats.shapiro(sub_b)
 
-        # Non-parametric vs Parametric selection
+        # 비모수·모수 검정 선택
         if p_norm_a < 0.01 or p_norm_b < 0.01:
-            # Skewed distribution (e.g. monetary revenue) -> Mann-Whitney U Test
+            # 비대칭 분포(예: 매출)에는 Mann-Whitney U 검정
             u_res = stats.mannwhitneyu(arr_b, arr_a, alternative="two-sided")
             test_name = "Mann-Whitney U Test (Non-parametric)"
             t_stat = float(np.asarray(u_res.statistic).item())
             p_val = float(np.asarray(u_res.pvalue).item())
         else:
-            # Normal distribution -> Welch's t-test (unequal variances assumed)
+            # 정규분포에는 Welch t 검정 (등분산을 가정하지 않음)
             t_res = stats.ttest_ind(arr_b, arr_a, equal_var=False)
             test_name = "Welch's Two-Sample t-Test"
             t_stat = float(np.asarray(t_res.statistic).item())
             p_val = float(np.asarray(t_res.pvalue).item())
 
-        # Effect Size: Cohen's d
+        # 효과 크기: Cohen의 d
         s_pooled = math.sqrt(((n_a - 1) * np.var(arr_a, ddof=1) + (n_b - 1) * np.var(arr_b, ddof=1)) / (n_a + n_b - 2))
         cohens_d = (mean_b - mean_a) / s_pooled if s_pooled > 0 else 0.0
 
-        # 95% CI of difference of means
+        # 평균 차이의 95% 신뢰구간
         se_diff = math.sqrt(np.var(arr_a, ddof=1) / n_a + np.var(arr_b, ddof=1) / n_b)
         ci_lower = abs_diff - (1.96 * se_diff)
         ci_upper = abs_diff + (1.96 * se_diff)
@@ -187,11 +187,11 @@ class ABTestingEngine:
     def calculate_required_sample_size(
         cls,
         baseline_rate: float,
-        min_detectable_effect_relative: float = 0.10,  # 10% lift
+        min_detectable_effect_relative: float = 0.10,  # 상승 효과 10%
         alpha: float = 0.05,
         power: float = 0.80,
     ) -> int:
-        """Calculate minimum required sample size per variant for a conversion experiment."""
+        """전환 실험에서 각 그룹에 필요한 최소 표본 크기를 계산함"""
         p1 = baseline_rate
         p2 = baseline_rate * (1 + min_detectable_effect_relative)
         z_alpha = stats.norm.ppf(1 - alpha / 2)

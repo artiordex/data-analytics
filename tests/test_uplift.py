@@ -1,4 +1,4 @@
-"""Unit tests for Heterogeneous Treatment Effect (HTE) & Uplift Modeling Engine."""
+"""이질적 처치 효과(HTE) 및 업리프트 분석 엔진 테스트"""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def test_uplift_x_learner_and_evaluation() -> None:
 
     assert eval_res.sample_size == 800
     assert len(eval_res.decile_table) == 10
-    # Top decile lift should be higher than overall ATE due to model sorting
+    # 모형 정렬 효과로 상위 10분위 상승률은 전체 ATE보다 높아야 함
     assert eval_res.top_decile_lift >= eval_res.overall_ate - 0.05
     assert len(eval_res.segment_counts) == 4
     assert sum(eval_res.segment_counts.values()) == 800

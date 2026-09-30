@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Production Batch Data Analytics Pipeline Orchestrator.
+"""운영용 배치 데이터 분석 파이프라인 오케스트레이터
 
-Chains ingestion, schema validation, feature engineering, partitioned storage,
-model scoring (BTYD, Churn, Clustering), drift monitoring, and executive summaries.
+데이터 수집, 스키마 검증, 특성 생성, 파티션 저장, 모형 점수화(BTYD·이탈·군집화), 데이터 변화 감시, 경영진 요약을 연결함
 """
 
 from __future__ import annotations
@@ -46,16 +45,16 @@ logger = logging.getLogger("data_analytics.pipeline")
 
 @dataclass
 class PipelineStepResult:
-    """배치 분석 파이프라인 내 개별 실행 단계의 상태 및 소요 시간을 저장함."""
+    """배치 분석 파이프라인 내 개별 실행 단계의 상태 및 소요 시간을 저장함"""
     step_name: str
-    status: str  # SUCCESS, WARNING, FAILED
+    status: str  # 성공, 경고, 실패 상태
     duration_seconds: float
     details: dict[str, Any]
 
 
 @dataclass
 class PipelineRunReport:
-    """전체 파이프라인 실행 결과, 산출물 경로 및 성공 여부 요약을 저장함."""
+    """전체 파이프라인 실행 결과, 산출물 경로 및 성공 여부 요약을 저장함"""
     run_id: str
     start_time: str
     end_time: str
@@ -66,7 +65,7 @@ class PipelineRunReport:
 
 
 class BatchAnalyticsPipeline:
-    """계약 검증, 레이크 파티셔닝, 피처 엔지니어링, 모델 스코어링 파이프라인을 자동 오케스트레이션함."""
+    """계약 검증, 레이크 파티셔닝, 피처 엔지니어링, 모델 스코어링 파이프라인을 자동 오케스트레이션함"""
 
     def __init__(self, output_dir: Path | None = None) -> None:
         self.output_dir = output_dir or OUTPUTS_DIR
@@ -74,7 +73,7 @@ class BatchAnalyticsPipeline:
         self.steps: list[PipelineStepResult] = []
 
     def run(self, dry_run: bool = False) -> PipelineRunReport:
-        """Executes full data ingestion, validation, scoring, and metrics aggregation pipeline."""
+        """데이터 수집, 검증, 점수화, 지표 집계를 처음부터 끝까지 수행함"""
         start_ts = datetime.now()
         run_id = f"RUN_{start_ts.strftime('%Y%m%d_%H%M%S')}"
         logger.info(f"[*] Starting Batch Analytics Pipeline: {run_id}")
@@ -82,7 +81,7 @@ class BatchAnalyticsPipeline:
         self.steps = []
         overall_success = True
 
-        # Step 1: Ingestion & Contract Validation
+        # 1단계: 데이터 수집 및 계약 검증
         t0 = time.perf_counter()
         try:
             users_df = DataLoader.load_sample_users()
@@ -113,7 +112,7 @@ class BatchAnalyticsPipeline:
             )
             return self._build_report(run_id, start_ts, overall_success)
 
-        # Step 2: Storage Partitioning (Hive Parquet)
+        # 2단계: 저장소 파티셔닝(Hive Parquet)
         t0 = time.perf_counter()
         try:
             lake_dir = SemanticMetricsEngine.partition_parquet_dataset()
@@ -135,7 +134,7 @@ class BatchAnalyticsPipeline:
                 )
             )
 
-        # Step 3: Feature Engineering (RFM)
+        # 3단계: 특성 생성(RFM)
         t0 = time.perf_counter()
         try:
             rfm_df = RFMAnalyzer.calculate_rfm(tx_df)
@@ -159,15 +158,15 @@ class BatchAnalyticsPipeline:
                 )
             )
 
-        # Step 4: Machine Learning & Econometric Scoring (BTYD CLV & Clustering)
+        # 4단계: 머신러닝·계량 점수 산출(BTYD LTV 및 군집화)
         t0 = time.perf_counter()
         try:
-            # BTYD
+            # BTYD 모형
             btyd_res = BTYDEngine.run_full_clv_analysis(tx_df, forward_days=365)
             clv_out = PROCESSED_DATA_DIR / "btyd_clv_predictions.parquet"
             btyd_res.customer_predictions.to_parquet(clv_out, index=False)
 
-            # Clustering
+            # 군집화
             cluster_res = CustomerClusteringEngine.fit_optimal_kmeans(
                 rfm_df, feature_cols=["recency", "frequency", "monetary", "tenure_days"]
             )
@@ -196,7 +195,7 @@ class BatchAnalyticsPipeline:
                 )
             )
 
-        # Step 5: Data Drift Diagnostics
+        # 5단계: 데이터 드리프트 진단
         t0 = time.perf_counter()
         try:
             tx_copy = tx_df.copy()
@@ -227,7 +226,7 @@ class BatchAnalyticsPipeline:
                 )
             )
 
-        # Step 6: Semantic Metrics Layer Aggregation
+        # 6단계: 시맨틱 지표 계층 집계
         t0 = time.perf_counter()
         try:
             mrr_decomp = SemanticMetricsEngine.query_mrr_decomposition()
@@ -281,7 +280,7 @@ class BatchAnalyticsPipeline:
             summary=summary,
         )
 
-        # Save manifest to disk
+        # 매니페스트를 파일로 저장
         manifest_path = self.output_dir / "pipeline_manifest.json"
         with open(manifest_path, "w", encoding="utf-8") as f:
             json.dump(asdict(report), f, indent=2, ensure_ascii=False)

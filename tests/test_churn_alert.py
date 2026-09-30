@@ -1,4 +1,4 @@
-"""Unit tests for B2B SaaS Customer Health Scoring & Churn Early Warning Engine."""
+"""B2B SaaS 고객 건강도 점수 및 이탈 조기 경보 엔진 테스트"""
 
 from data_analytics.churn_alert import (
     ChurnEarlyWarningEngine,
@@ -14,8 +14,8 @@ def test_health_scoring_healthy_and_expansion():
         "company_name": "HyperScale Corp",
         "mrr": 5000.0,
         "contracted_seats": 50,
-        "active_seats": 48,  # 96% utilization
-        "wow_activity_change": 0.20,  # +20% WoW growth
+        "active_seats": 48,  # 사용률 96%
+        "wow_activity_change": 0.20,  # 주간 20% 성장
         "adopted_features": 5,
         "total_features": 5,
         "open_tickets": 0,
@@ -44,11 +44,11 @@ def test_involuntary_churn_dunning_playbook():
         "total_features": 5,
         "open_tickets": 0,
         "avg_csat": 4.5,
-        "failed_payment_retries": 3,  # severe billing failure
+        "failed_payment_retries": 3,  # 심각한 결제 실패
     }
 
     res = engine.evaluate_account(dunning_account)
-    # Failed payment should lower health score and trigger dunning recovery playbook
+    # 결제 실패 시 건강 점수가 낮아지고 미수금 회수 절차가 실행되어야 함
     assert any("[DUNNING_RECOVERY]" in p for p in res.playbooks)
     billing_factor = next(f for f in res.factor_scores if f.name == "billing_health")
     assert billing_factor.score == 0.0
@@ -61,11 +61,11 @@ def test_severe_cliff_critical_tier():
         "company_name": "Failing Client",
         "mrr": 4000.0,
         "contracted_seats": 100,
-        "active_seats": 15,  # 15% shelfware
-        "wow_activity_change": -0.55,  # -55% drop
+        "active_seats": 15,  # 미사용 라이선스 15%
+        "wow_activity_change": -0.55,  # 55% 감소
         "adopted_features": 1,
         "total_features": 5,
-        "open_tickets": 4,  # high friction
+        "open_tickets": 4,  # 마찰이 큼
         "avg_csat": 2.0,
         "failed_payment_retries": 1,
     }
@@ -95,12 +95,12 @@ def test_portfolio_analysis_and_priority_sorting():
     assert 0.0 <= summary.avg_health_score <= 100.0
     assert sum(summary.tier_distribution.values()) == 40
 
-    # Ensure critical queue is sorted by revenue at risk descending
+    # 위험 매출이 큰 순서로 긴급 목록이 정렬되는지 확인
     if len(summary.critical_queue) >= 2:
         for idx in range(len(summary.critical_queue) - 1):
             assert summary.critical_queue[idx].revenue_at_risk >= summary.critical_queue[idx + 1].revenue_at_risk
 
-    # Test dictionary export format
+    # 딕셔너리 내보내기 형식 확인
     summary_dict = summary.to_dict()
     assert "risk_pct_of_mrr" in summary_dict
     assert "critical_count" in summary_dict

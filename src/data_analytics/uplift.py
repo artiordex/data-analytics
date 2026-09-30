@@ -7,12 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Heterogeneous Treatment Effect (HTE) & Uplift Modeling Engine.
+"""이질적 처치 효과(HTE) 및 업리프트 모델링 엔진
 
-Implements S-Learner, T-Learner, and X-Learner meta-learners (Künzel et al. 2019)
-to estimate Conditional Average Treatment Effects (CATE) / Individual Treatment Effects (ITE),
-calculate Qini Curve / AUUC, and classify customer cohorts into Persuadables, Sure Things,
-Lost Causes, and Sleeping Dogs.
+Künzel 외(2019)의 S 학습기, T 학습기, X 학습기 메타 학습기로 조건부 평균 처치 효과(CATE)와 개인별 처치 효과(ITE)를 추정함. Qini 곡선과 AUUC를 계산하고 고객 코호트를 설득 가능층, 확실한 반응층, 반응 가능성 낮은 층, 비활성층으로 분류함
 """
 
 from __future__ import annotations
@@ -32,7 +29,7 @@ logger = logging.getLogger("data_analytics.uplift")
 
 @dataclass
 class UpliftDecileSummary:
-    """예측된 업리프트 분위수별 전환율 및 처치군/대조군 인원 요약을 저장함."""
+    """예측된 업리프트 분위수별 전환율 및 처치군/대조군 인원 요약을 저장함"""
     decile: int
     n_treated: int
     n_control: int
@@ -44,7 +41,7 @@ class UpliftDecileSummary:
 
 @dataclass
 class UpliftEvaluationResult:
-    """Qini 곡선 면적(AUUC) 및 Qini 스코어 등 업리프트 모델 평가 결과를 저장함."""
+    """Qini 곡선 면적(AUUC) 및 Qini 스코어 등 업리프트 모델 평가 결과를 저장함"""
     meta_learner: str
     sample_size: int
     overall_ate: float
@@ -56,7 +53,7 @@ class UpliftEvaluationResult:
 
 
 class UpliftEngine:
-    """S-Learner, T-Learner, X-Learner 메타러너 기법으로 개별 사용자별 조건부 평균 처치 효과(CATE)를 추정함."""
+    """S-Learner, T-Learner, X-Learner 메타러너 기법으로 개별 사용자별 조건부 평균 처치 효과(CATE)를 추정함"""
 
     @classmethod
     def fit_s_learner(
@@ -68,7 +65,7 @@ class UpliftEngine:
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
         random_state: int = 42,
     ) -> np.ndarray:
-        """S-Learner (Single Model): Fits Y ~ f(X, T) and evaluates f(X, 1) - f(X, 0)."""
+        """S 학습기(단일 모형): Y ~ f(X, T)를 적합하고 f(X, 1) - f(X, 0)을 계산함"""
         X = df[feature_cols].copy()
         T = df[treatment_col].values.astype(int)
         y = df[outcome_col].values.astype(float)
@@ -104,7 +101,7 @@ class UpliftEngine:
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
         random_state: int = 42,
     ) -> np.ndarray:
-        """T-Learner (Two Models): Fits f1(X) on treated and f0(X) on control."""
+        """T 학습기(두 모형): 처치군에서 f1(X), 대조군에서 f0(X)를 각각 적합함"""
         treated_mask = df[treatment_col] == 1
         control_mask = df[treatment_col] == 0
 
@@ -141,7 +138,7 @@ class UpliftEngine:
         model_type: Literal["lightgbm", "sklearn"] = "lightgbm",
         random_state: int = 42,
     ) -> np.ndarray:
-        """X-Learner (Cross-Learner): Superior performance in unbalanced treatment regimes."""
+        """X 학습기(교차 학습기): 처치군과 대조군의 크기가 불균형한 경우에 적합함"""
         treated_mask = df[treatment_col] == 1
         control_mask = df[treatment_col] == 0
 
@@ -151,7 +148,7 @@ class UpliftEngine:
         X_c = df.loc[control_mask, feature_cols]
         y_c = df.loc[control_mask, outcome_col].values.astype(float)
 
-        # Stage 1: Fit base models
+        # 1단계: 기본 모형 적합
         if model_type == "lightgbm":
             base_t = LGBMRegressor(n_estimators=80, learning_rate=0.05, random_state=random_state, verbose=-1)
             base_c = LGBMRegressor(n_estimators=80, learning_rate=0.05, random_state=random_state, verbose=-1)
@@ -162,13 +159,13 @@ class UpliftEngine:
         base_t.fit(X_t, y_t)
         base_c.fit(X_c, y_c)
 
-        # Stage 2: Impute counterfactuals
-        # D_1 = Y_1 - base_c(X_1)
-        # D_0 = base_t(X_0) - Y_0
+        # 2단계: 반사실 결과 대치
+        # 처리군 조정값: D_1 = Y_1 - base_c(X_1)
+        # 대조군 조정값: D_0 = base_t(X_0) - Y_0
         d_1 = y_t - base_c.predict(X_t)
         d_0 = base_t.predict(X_c) - y_c
 
-        # Stage 3: Fit effect models
+        # 3단계: 효과 모형 적합
         if model_type == "lightgbm":
             effect_t = LGBMRegressor(n_estimators=80, learning_rate=0.05, random_state=random_state, verbose=-1)
             effect_c = LGBMRegressor(n_estimators=80, learning_rate=0.05, random_state=random_state, verbose=-1)
@@ -179,14 +176,14 @@ class UpliftEngine:
         effect_t.fit(X_t, d_1)
         effect_c.fit(X_c, d_0)
 
-        # Stage 4: Propensity score model e(X) = P(T=1 | X)
+        # 4단계: 성향 점수 모형 e(X) = P(T=1 | X)
         all_X = df[feature_cols]
         all_T = df[treatment_col].values.astype(int)
         prop_model = LogisticRegression(random_state=random_state, max_iter=500)
         prop_model.fit(all_X, all_T)
         propensity = prop_model.predict_proba(all_X)[:, 1]
 
-        # Stage 5: Weighted CATE: e(X) * effect_c(X) + (1 - e(X)) * effect_t(X)
+        # 5단계: 가중 CATE 계산: e(X) * effect_c(X) + (1 - e(X)) * effect_t(X)
         pred_tau_c = effect_c.predict(all_X)
         pred_tau_t = effect_t.predict(all_X)
 
@@ -202,10 +199,10 @@ class UpliftEngine:
         outcome_col: str,
         meta_learner_name: str = "X-Learner",
     ) -> UpliftEvaluationResult:
-        """Evaluates Uplift model using Qini Curve, AUUC, and Decile Lift decomposition."""
+        """Qini 곡선, AUUC, 십분위 상승률 분해로 업리프트 모형을 평가함"""
         eval_df = df[[treatment_col, outcome_col]].copy()
         eval_df["pred_uplift"] = predicted_cate
-        # Sort descending by predicted uplift (best targeting first)
+        # 예측 상승 효과 내림차순 정렬(우선 대상부터)
         eval_df = eval_df.sort_values("pred_uplift", ascending=False).reset_index(drop=True)
 
         n = len(eval_df)
@@ -216,7 +213,7 @@ class UpliftEngine:
 
         overall_ate = (total_conv_treated / max(total_treated, 1)) - (total_conv_control / max(total_control, 1))
 
-        # 10 Decile Analysis
+        # 10분위 분석
         eval_df["decile"] = pd.qcut(eval_df.index, q=10, labels=range(1, 11))
         decile_list: list[UpliftDecileSummary] = []
 
@@ -241,7 +238,7 @@ class UpliftEngine:
             cum_treated += n_t
             cum_control += n_c
 
-            # Qini cumulative gain: Y_t - (Y_c * N_t / N_c)
+            # Qini 누적 이득: Y_t - (Y_c * N_t / N_c)
             scale = (cum_treated / cum_control) if cum_control > 0 else 1.0
             cum_gain = cum_treated_conv - (cum_control_conv * scale)
 
@@ -257,8 +254,8 @@ class UpliftEngine:
                 )
             )
 
-        # AUUC (Area Under Uplift Curve) and Qini Score
-        # Qini curve coordinates: (n_t / total_t, cum_gain)
+        # AUUC(상승도 곡선 아래 면적)와 Qini 점수
+        # Qini 곡선 좌표: (n_t / total_t, cum_gain)
         qini_curve = [0.0] + [row.cumulative_gain for row in decile_list]
         random_baseline = np.linspace(0, qini_curve[-1], 11)
         qini_score = float(np.sum(np.array(qini_curve) - random_baseline))
@@ -266,12 +263,12 @@ class UpliftEngine:
         auuc = float(np.mean(qini_curve[1:]))
         top_decile_lift = decile_list[0].uplift
 
-        # Quadrant segmentation
-        # High uplift (> 0.03): Persuadables
-        # Negative uplift (< -0.01): Sleeping Dogs
-        # Remainder:
-        #   If outcome_rate high -> Sure Things
-        #   Else -> Lost Causes
+        # 사분면별 고객 분류
+        # 상승 효과가 0.03 초과하면 설득 가능 고객
+        # 상승 효과가 -0.01 미만이면 오히려 반응이 나빠지는 고객
+        # 나머지 고객:
+        # 결과 비율이 높으면 확신형으로 분류
+        # 그 외 → 전환 가능성 낮음
         segment_counts = {
             "Persuadables (적극 타겟팅 추천)": int(np.sum(predicted_cate >= 0.03)),
             "Sure Things (자연 전환군 / 비용 절감)": int(
@@ -301,7 +298,7 @@ class UpliftEngine:
         treatment_ratio: float = 0.5,
         random_state: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic marketing campaign data with known heterogeneous treatment effects."""
+        """이질적 처치 효과가 알려진 마케팅 캠페인 데이터를 생성함"""
         np.random.seed(random_state)
 
         age = np.random.normal(34, 8, n_samples).clip(19, 65)
@@ -311,14 +308,14 @@ class UpliftEngine:
 
         T = (np.random.random(n_samples) < treatment_ratio).astype(int)
 
-        # Baseline conversion propensity (without treatment)
-        # Higher spend & logins -> naturally higher baseline
+        # 처리 전 기준 전환 성향
+        # 지출과 로그인 횟수가 많을수록 기본 전환 성향이 높음
         base_logit = -2.5 + 0.05 * (age - 34) + 0.04 * recent_logins + 0.000005 * past_spend
         p_base = 1.0 / (1.0 + np.exp(-base_logit))
 
-        # Heterogeneous treatment effect (Lift tau):
-        # High uplift for younger users with high recent logins (Persuadables)
-        # Negative uplift for older users with very high tenure (Sleeping Dogs: annoyed by push)
+        # 처리 효과의 사용자별 차이(Lift tau):
+        # 최근 로그인 잦은 젊은 사용자는 상승 효과가 높음(설득 가능 고객)
+        # 이용 기간이 긴 고연령층은 푸시로 반응이 악화될 수 있음
         tau = 0.15 * (recent_logins > 16) - 0.08 * (age > 48) + 0.05
 
         p_treated = np.clip(p_base + tau, 0.01, 0.99)

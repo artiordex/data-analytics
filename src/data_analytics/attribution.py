@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Multi-Touch Marketing Attribution Engine using Markov Chains & Heuristics.
+"""마르코프 체인 및 휴리스틱 기반 다중 접점 마케팅 기여도 분석 엔진
 
-Calculates channel attribution weights using First-Touch, Last-Touch, Linear,
-Time-Decay, Position-Based, and probabilistic Markov Chain Removal Effects.
+최초 접점, 최종 접점, 선형, 시간 감쇠, 위치 기반 방식과 마르코프 체인 제거 효과를 이용해 채널별 기여도를 계산함
 """
 
 from __future__ import annotations
@@ -27,19 +26,19 @@ logger = logging.getLogger("data_analytics.attribution")
 
 @dataclass
 class AttributionResult:
-    """마르코프 체인 및 휴리스틱 기반 채널별 전환 기여도 분석 결과를 저장함."""
+    """마르코프 체인 및 휴리스틱 기반 채널별 전환 기여도 분석 결과를 저장함"""
     total_conversions: int
     total_journey_paths: int
-    markov_attribution: dict[str, float]  # Channel -> attribution share %
-    markov_conversions: dict[str, float]  # Channel -> credited conversions
-    removal_effects: dict[str, float]  # Channel -> removal effect index
-    comparison_table: pd.DataFrame  # Comparing First, Last, Linear, Markov
-    transition_matrix: pd.DataFrame  # State transition probability matrix
+    markov_attribution: dict[str, float]  # 채널별 기여율
+    markov_conversions: dict[str, float]  # 채널별 기여 전환 수
+    removal_effects: dict[str, float]  # 채널별 제거 효과 지수
+    comparison_table: pd.DataFrame  # 최초·최종·선형·마르코프 방식 비교
+    transition_matrix: pd.DataFrame  # 상태 전이 확률 행렬
     key_insights: list[str]
 
 
 class MultiTouchAttributionEngine:
-    """고객 여정 데이터를 기반으로 마르코프 전이 행렬 및 제거 효과(Removal Effect) 기여도를 계산함."""
+    """고객 여정 데이터를 기반으로 마르코프 전이 행렬 및 제거 효과(Removal Effect) 기여도를 계산함"""
 
     @classmethod
     def fit_markov_attribution(
@@ -49,15 +48,15 @@ class MultiTouchAttributionEngine:
         conversion_col: str = "converted",
         revenue_col: str | None = "revenue",
     ) -> AttributionResult:
-        """Computes Markov Chain attribution weights via Removal Effects on journey paths.
+        """고객 여정 경로의 제거 효과를 이용해 마르코프 체인 기여도를 계산함
 
-        `paths_df` expects:
-        - `path`: List[str] of touchpoint channels (e.g. ['SEO', 'Content', 'Ads']) or '>' separated string.
-        - `converted`: 1 if path ended in conversion, 0 if drop-off.
+        `paths_df` 형식:
+        - `path`: 접점 채널 목록(예: ['SEO', 'Content', 'Ads']) 또는 `>`로 구분한 문자열
+        - `converted`: 전환으로 끝난 경로는 1, 이탈 경로는 0
         """
         df = paths_df.copy()
 
-        # Normalize path strings to lists
+        # 경로 문자열을 목록으로 정규화
         parsed_paths: list[list[str]] = []
         for val in df[path_col]:
             if isinstance(val, list):
@@ -73,7 +72,7 @@ class MultiTouchAttributionEngine:
         conversions = int(df[conversion_col].sum())
         total_paths = len(df)
 
-        # 1. Build Transition Matrix
+        # 전이 행렬 구성
         transitions: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
         channels_set = set()
 
@@ -84,14 +83,14 @@ class MultiTouchAttributionEngine:
             for ch in path:
                 channels_set.add(ch)
 
-            # Start -> First Touch
+            # 시작 → 첫 접점
             transitions["(start)"][path[0]] += 1
 
-            # Intermediate touchpoint transitions
+            # 중간 접점 간 전이
             for i in range(len(path) - 1):
                 transitions[path[i]][path[i + 1]] += 1
 
-            # Last Touch -> Conversion or Null
+            # 마지막 접점 → 전환 또는 이탈
             last_ch = path[-1]
             if is_conv:
                 transitions[last_ch]["(conversion)"] += 1
@@ -101,11 +100,11 @@ class MultiTouchAttributionEngine:
         channels = sorted(list(channels_set))
         all_states = ["(start)"] + channels + ["(conversion)", "(null)"]
 
-        # Convert count matrix to probability matrix
+        # 건수 행렬을 확률 행렬로 변환
         trans_prob = pd.DataFrame(0.0, index=all_states, columns=all_states)
         for s_from in all_states:
             if s_from in ["(conversion)", "(null)"]:
-                trans_prob.loc[s_from, s_from] = 1.0  # Absorbing states
+                trans_prob.loc[s_from, s_from] = 1.0  # 흡수 상태
                 continue
             total_out = sum(transitions[s_from].values())
             if total_out > 0:
@@ -114,8 +113,8 @@ class MultiTouchAttributionEngine:
             else:
                 trans_prob.loc[s_from, "(null)"] = 1.0
 
-        # 2. Compute Baseline Conversion Probability using Markov Absorbing Chain or Simulation
-        # P(Start -> Conversion) = (I - Q)^-1 * R
+        # 마르코프 흡수 사슬 또는 시뮬레이션으로 기준 전환 확률 계산
+        # P(시작→전환) = (I - Q)^-1 * R
         transient_states = ["(start)"] + channels
         absorbing_states = ["(conversion)", "(null)"]
 
@@ -126,15 +125,15 @@ class MultiTouchAttributionEngine:
         try:
             N_fund = np.linalg.inv(eye_mat - Q)
             B = N_fund @ R
-            baseline_conv_prob = float(B[0, 0])  # (start) to (conversion)
+            baseline_conv_prob = float(B[0, 0])  # 시작에서 전환까지
         except Exception:
             baseline_conv_prob = conversions / max(total_paths, 1)
 
-        # 3. Calculate Removal Effect for each channel
+        # 채널별 제거 효과 계산
         removal_effects: dict[str, float] = {}
 
         for ch in channels:
-            # Construct modified Q and R where ch transitions are removed (redirected to null)
+            # 채널 전이를 제거하고 이탈로 보내도록 Q와 R 수정
             trans_mod = trans_prob.copy()
             trans_mod.loc[ch, :] = 0.0
             trans_mod.loc[ch, "(null)"] = 1.0
@@ -149,7 +148,7 @@ class MultiTouchAttributionEngine:
             except Exception:
                 mod_conv_prob = 0.0
 
-            # Removal Effect = 1 - (Modified P / Baseline P)
+            # 제거 효과 = 1 - (수정 후 전환 확률 / 기준 전환 확률)
             if baseline_conv_prob > 1e-6:
                 re = max(0.0, 1.0 - (mod_conv_prob / baseline_conv_prob))
             else:
@@ -164,7 +163,7 @@ class MultiTouchAttributionEngine:
 
         markov_convs = {ch: round(w * conversions, 2) for ch, w in markov_weights.items()}
 
-        # 4. Compute Heuristic Benchmarks (First, Last, Linear)
+        # 비교 기준(최초·최종·선형) 계산
         first_touch_counts: dict[str, float] = defaultdict(float)
         last_touch_counts: dict[str, float] = defaultdict(float)
         linear_counts: dict[str, float] = defaultdict(float)
@@ -178,7 +177,7 @@ class MultiTouchAttributionEngine:
                 for ch in path:
                     linear_counts[ch] += step_weight
 
-        # Comparison DataFrame
+        # 비교 데이터프레임
         comp_records = []
         for ch in channels:
             m_pct = markov_weights[ch] * 100.0
@@ -200,7 +199,7 @@ class MultiTouchAttributionEngine:
 
         comp_df = pd.DataFrame(comp_records).sort_values("Markov Share (%)", ascending=False).reset_index(drop=True)
 
-        # 5. Extract Insights
+        # 분석 요약 추출
         top_channel = comp_df.iloc[0]["Channel"]
         top_share = comp_df.iloc[0]["Markov Share (%)"]
         insights = [
@@ -208,7 +207,7 @@ class MultiTouchAttributionEngine:
             f"기준 경로 전체 전환 확률은 {baseline_conv_prob * 100:.2f}%입니다.",
         ]
 
-        # Highlight divergence between Last-Touch and Markov
+        # 최종 접점과 마르코프 결과의 차이 강조
         for _, row in comp_df.iterrows():
             ch = row["Channel"]
             m_s = row["Markov Share (%)"]

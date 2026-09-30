@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Causal Inference & Quasi-Experimental Evaluation Engine.
+"""인과 추론 및 준실험 평가 엔진
 
-Implements Difference-in-Differences (DiD) and Propensity Score Matching (PSM)
-for causal effect estimation when randomized A/B testing is unfeasible.
+무작위 A/B 검정이 어려운 경우 인과 효과를 추정하기 위해 이중차분법(DiD)과 성향점수 매칭(PSM)을 구현함
 """
 
 from __future__ import annotations
@@ -29,8 +28,8 @@ logger = logging.getLogger("data_analytics.causal")
 
 @dataclass
 class DiDResult:
-    """이중차분법(Difference-in-Differences) 추정치 및 회귀 분석 통계량을 저장함."""
-    treatment_effect_estimate: float  # beta_3 (DiD estimator)
+    """이중차분법(Difference-in-Differences) 추정치 및 회귀 분석 통계량을 저장함"""
+    treatment_effect_estimate: float  # beta_3 (이중차분 추정치)
     standard_error: float
     t_stat: float
     p_value: float
@@ -46,20 +45,20 @@ class DiDResult:
 
 @dataclass
 class PSMResult:
-    """성향점수 매칭(PSM) 분석 및 공변량 균형도(SMD) 검증 결과를 저장함."""
-    att: float  # Average Treatment Effect on the Treated
+    """성향점수 매칭(PSM) 분석 및 공변량 균형도(SMD) 검증 결과를 저장함"""
+    att: float  # 처치군 평균 처치 효과
     p_value: float
     n_treated_matched: int
     n_control_matched: int
-    covariate_balance: pd.DataFrame  # Standardized Mean Differences before and after
+    covariate_balance: pd.DataFrame  # 매칭 전후 표준화 평균 차이
     treatment_mean: float
     matched_control_mean: float
-    is_balanced: bool  # max post-match SMD < 0.10
+    is_balanced: bool  # 매칭 후 최대 SMD < 0.10
     summary_text: str
 
 
 class CausalInferenceEngine:
-    """관측 데이터 기반 이중차분법 및 성향점수 매칭으로 처치 효과(ATT)를 편향 없이 추정함."""
+    """관측 데이터 기반 이중차분법 및 성향점수 매칭으로 처치 효과(ATT)를 편향 없이 추정함"""
 
     @classmethod
     def difference_in_differences(
@@ -70,15 +69,15 @@ class CausalInferenceEngine:
         post_col: str,
         covariate_cols: list[str] | None = None,
     ) -> DiDResult:
-        """Estimates Average Treatment Effect via Difference-in-Differences OLS regression.
+        """이중차분 OLS 회귀로 평균 처치 효과를 추정함
 
-        Model: Y = b0 + b1*Treatment + b2*Post + b3*(Treatment * Post) + gamma*X + e
-        The causal impact is captured by b3.
+        모형: Y = b0 + b1*Treatment + b2*Post + b3*(Treatment * Post) + gamma*X + e
+        인과 효과는 b3에 해당함
         """
         data = df.dropna(subset=[outcome_col, treatment_col, post_col]).copy()
         data["did_interaction"] = data[treatment_col] * data[post_col]
 
-        # Calculate sample means
+        # 표본 평균 계산
         y = data[outcome_col].to_numpy(dtype=float)
         t_arr = data[treatment_col].to_numpy(dtype=float)
         p_arr = data[post_col].to_numpy(dtype=float)
@@ -88,11 +87,11 @@ class CausalInferenceEngine:
         ctrl_pre = float(np.mean(y[(t_arr == 0) & (p_arr == 0)]))
         ctrl_post = float(np.mean(y[(t_arr == 0) & (p_arr == 1)]))
 
-        # Basic 2x2 DiD formula: (Treat_Post - Treat_Pre) - (Ctrl_Post - Ctrl_Pre)
+        # 기본 2×2 이중차분식: (처치군 사후 - 사전) - (대조군 사후 - 사전)
         raw_did = (treat_post - treat_pre) - (ctrl_post - ctrl_pre)
         counterfactual = treat_pre + (ctrl_post - ctrl_pre)
 
-        # Regression estimation for standard errors and p-values
+        # 표준오차와 p값을 위한 회귀 추정
         x_features = ["did_interaction", treatment_col, post_col]
         if covariate_cols:
             x_features.extend(covariate_cols)
@@ -100,7 +99,7 @@ class CausalInferenceEngine:
         X = data[x_features].copy()
         X.insert(0, "intercept", 1.0)
 
-        # OLS Normal Equation: (X'X)^-1 X'y
+        # OLS 정규방정식: (X'X)^-1 X'y
         X_mat = X.to_numpy(dtype=float)
         try:
             beta = np.linalg.pinv(X_mat.T @ X_mat) @ (X_mat.T @ y)
@@ -109,7 +108,7 @@ class CausalInferenceEngine:
             dof = max(n - k, 1)
             sigma2 = np.sum(residuals**2) / dof
             cov_matrix = sigma2 * np.linalg.pinv(X_mat.T @ X_mat)
-            # did_interaction is at column index 1
+            # did_interaction은 열 인덱스 1에 위치
             se_b3 = float(np.sqrt(cov_matrix[1, 1]))
             b3 = float(beta[1])
             t_stat = b3 / se_b3 if se_b3 > 0 else 0.0
@@ -154,10 +153,10 @@ class CausalInferenceEngine:
         feature_cols: list[str],
         caliper: float | None = 0.05,
     ) -> PSMResult:
-        """Estimates Average Treatment Effect on Treated (ATT) using 1:1 Nearest-Neighbor Propensity Score Matching."""
+        """1:1 최근접 이웃 성향점수 매칭으로 처치 집단 평균 처치 효과(ATT)를 추정함"""
         clean_df = df.dropna(subset=[outcome_col, treatment_col] + feature_cols).copy()
 
-        # 1. Fit Propensity Score Model
+        # 성향점수 모형 적합
         X = clean_df[feature_cols]
         t = clean_df[treatment_col].values
 
@@ -172,7 +171,7 @@ class CausalInferenceEngine:
         if len(treated) == 0 or len(control) == 0:
             raise ValueError("Treatment or control group has 0 samples.")
 
-        # 2. 1:1 Nearest Neighbor matching on propensity score
+        # 성향점수 기반 1:1 최근접 이웃 매칭
         nn = NearestNeighbors(n_neighbors=1, algorithm="ball_tree")
         nn.fit(control[["propensity_score"]])
 
@@ -192,13 +191,13 @@ class CausalInferenceEngine:
         matched_t = treated.iloc[matched_treated_indices].reset_index(drop=True)
         matched_c = control.iloc[matched_control_indices].reset_index(drop=True)
 
-        # 3. Calculate ATT
+        # ATT 계산
         diffs = np.asarray(matched_t[outcome_col], dtype=float) - np.asarray(matched_c[outcome_col], dtype=float)
         att = float(np.mean(diffs))
         ttest_res = stats.ttest_1samp(diffs, popmean=0.0)
         p_val = float(np.asarray(getattr(ttest_res, "pvalue", ttest_res[1])).item())
 
-        # 4. Check Covariate Balance (Standardized Mean Difference: SMD)
+        # 공변량 균형 확인 (표준화 평균 차이: SMD)
         balance_records = []
         is_balanced = True
 

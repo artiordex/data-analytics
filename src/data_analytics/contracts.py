@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Data Contracts and Schema Validation with Pandera."""
+"""Pandera를 이용한 데이터 계약 및 스키마 검증"""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ except ImportError:
 
 logger = logging.getLogger("data_analytics.contracts")
 
-# 1. Transaction Data Schema Contract
+# 거래 데이터 스키마 계약
 TransactionSchema = DataFrameSchema(
     columns={
         "transaction_id": Column(pa.String, nullable=False),
@@ -33,11 +33,11 @@ TransactionSchema = DataFrameSchema(
         "plan": Column(pa.String, Check.isin(["Starter", "Pro", "Enterprise", "Free"]), nullable=False),
         "amount": Column(pa.Float, Check.greater_than(0), nullable=False),
     },
-    strict=False,  # Allow additional metadata columns
+    strict=False,  # 추가 메타데이터 열 허용
     coerce=True,
 )
 
-# 2. User Signups Schema Contract
+# 사용자 가입 데이터 스키마 계약
 UserSignupSchema = DataFrameSchema(
     columns={
         "user_id": Column(pa.String, nullable=False),
@@ -49,7 +49,7 @@ UserSignupSchema = DataFrameSchema(
     coerce=True,
 )
 
-# 3. Funnel Event Schema Contract
+# 퍼널 이벤트 스키마 계약
 FunnelEventSchema = DataFrameSchema(
     columns={
         "user_id": Column(pa.String, nullable=False),
@@ -59,18 +59,18 @@ FunnelEventSchema = DataFrameSchema(
     coerce=True,
 )
 
-# Class-level model aliases
+# 클래스 수준 모델 별칭
 TransactionModel = TransactionSchema
 UserSignupModel = UserSignupSchema
 FunnelEventModel = FunnelEventSchema
 
 
 class DataValidator:
-    """Pandera 스키마 계약을 통해 트랜잭션, 사용자, 퍼널 데이터셋의 정합성을 검증함."""
+    """Pandera 스키마 계약을 통해 트랜잭션, 사용자, 퍼널 데이터셋의 정합성을 검증함"""
 
     @classmethod
     def validate_transactions(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
-        """Validate transaction DataFrame against TransactionSchema."""
+        """거래 데이터프레임을 TransactionSchema로 검증함"""
         errors: list[str] = []
         try:
             validated_df = TransactionSchema.validate(df, lazy=True)
@@ -84,7 +84,7 @@ class DataValidator:
 
     @classmethod
     def validate_users(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
-        """Validate user signups DataFrame against UserSignupSchema."""
+        """사용자 가입 데이터프레임을 UserSignupSchema로 검증함"""
         errors: list[str] = []
         try:
             validated_df = UserSignupSchema.validate(df, lazy=True)
@@ -98,7 +98,7 @@ class DataValidator:
 
     @classmethod
     def validate_funnel(cls, df: pd.DataFrame) -> tuple[bool, pd.DataFrame, list[str]]:
-        """Validate funnel events DataFrame against FunnelEventSchema."""
+        """퍼널 이벤트 데이터프레임을 FunnelEventSchema로 검증함"""
         errors: list[str] = []
         try:
             validated_df = FunnelEventSchema.validate(df, lazy=True)
@@ -112,15 +112,15 @@ class DataValidator:
 
 
 def validate_users_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Convenience validation returning validated DataFrame."""
+    """검증된 데이터프레임을 반환하는 간편 검증 함수"""
     return UserSignupSchema.validate(df)
 
 
 def validate_transactions_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Convenience validation returning validated DataFrame."""
+    """검증된 데이터프레임을 반환하는 간편 검증 함수"""
     return TransactionSchema.validate(df)
 
 
 def validate_funnel_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Convenience validation returning validated DataFrame."""
+    """검증된 데이터프레임을 반환하는 간편 검증 함수"""
     return FunnelEventSchema.validate(df)

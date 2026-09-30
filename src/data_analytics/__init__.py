@@ -7,31 +7,31 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Data Analytics Package (Pure High-Performance Data Analysis & Machine Learning).
+"""데이터 분석 패키지(고성능 데이터 분석 및 머신러닝)
 
-Core modules:
-- DataLoader: Fast multi-format loading with Pandas, Polars, DuckDB, and NAS integration
-- BatchAnalyticsPipeline: Automated batch pipeline orchestrator
-- SequentialTestingEngine: mSPRT sequential A/B testing and Thompson Sampling MAB
-- TimeSeriesEconometricsEngine: ADF/KPSS unit root testing, Granger causality, and auto-ARIMA
-- DataExporter: Parquet, Arrow IPC, JSONL, Gzip CSV, and DuckDB multi-format export
-- CausalInferenceEngine: Difference-in-Differences (DiD) and Propensity Score Matching (PSM)
-- BTYDEngine: BG/NBD and Gamma-Gamma non-contractual customer lifetime value models
-- MultiTouchAttributionEngine: Markov Chain removal effects and heuristic attribution models
-- DataDriftDetector: Population Stability Index (PSI) and distribution shift tracking
-- CustomerClusteringEngine: Automated K-Means, Silhouette scoring, GMM, and PCA
-- SemanticMetricsEngine: DuckDB vectorized MRR decomposition and unit economics
-- CustomerSurvivalAnalyzer: Kaplan-Meier retention curves and Cox Proportional Hazards regression (Lifelines)
-- BoostingAnalyticsEngine: LightGBM and XGBoost for CLV regression and imbalanced churn prediction
-- BayesianModelTuner: Optuna Bayesian TPE hyperparameter optimization with stratified CV
-- AdvancedStatisticalAnalyzer: Pingouin Bayesian hypothesis testing (BF10), Two-Way ANOVA, and partial correlation
-- NumbaMonteCarloEngine: JIT-compiled 100k-iteration financial path & Value-at-Risk (VaR / CVaR) simulation
-- RFMAnalyzer: Customer RFM scoring, segmentation, and lifetime value insights
-- ABTestingEngine: Hypothesis testing, conversion rate lift, and sample size power calculator
-- ChurnPredictor: Random forest customer churn risk scoring and behavioral driver ranking
-- TimeSeriesForecaster: Statistical time-series decomposition and Holt-Winters forecasting
-- DataProfiler: Statistical distribution health, skewness, and multivariate anomaly detection
-- DataContracts: Pandera runtime schema validation contracts
+주요 모듈:
+- DataLoader: Pandas, Polars, DuckDB, NAS를 활용한 다양한 형식의 고속 데이터 로딩
+- BatchAnalyticsPipeline: 배치 분석 파이프라인 자동화
+- SequentialTestingEngine: mSPRT 순차 A/B 검정 및 Thompson Sampling 다중 슬롯머신
+- TimeSeriesEconometricsEngine: ADF/KPSS 단위근 검정, Granger 인과성 분석, 자동 ARIMA
+- DataExporter: Parquet, Arrow IPC, JSONL, Gzip CSV, DuckDB 형식으로 내보내기
+- CausalInferenceEngine: 이중차분법(DiD) 및 성향점수 매칭(PSM)
+- BTYDEngine: 비계약형 고객 생애 가치 추정을 위한 BG/NBD 및 Gamma-Gamma 모형
+- MultiTouchAttributionEngine: 마르코프 체인 제거 효과 및 휴리스틱 기여도 분석
+- DataDriftDetector: PSI 기반 분포 변화 추적
+- CustomerClusteringEngine: K-Means, 실루엣 점수, GMM, PCA 기반 고객 군집화
+- SemanticMetricsEngine: DuckDB 기반 MRR 분해 및 단위 경제성 분석
+- CustomerSurvivalAnalyzer: Kaplan-Meier 리텐션 곡선 및 Cox 비례위험 회귀
+- BoostingAnalyticsEngine: CLV 회귀 및 불균형 이탈 예측을 위한 LightGBM·XGBoost
+- BayesianModelTuner: 층화 교차 검증을 활용한 Optuna 베이지안 TPE 최적화
+- AdvancedStatisticalAnalyzer: Pingouin 베이지안 검정(BF10), 이원 분산분석, 부분 상관분석
+- NumbaMonteCarloEngine: Numba JIT 기반 10만 회 재무 경로 및 VaR/CVaR 모의실험
+- RFMAnalyzer: 고객 RFM 점수화, 세분화, 생애 가치 분석
+- ABTestingEngine: 가설 검정, 전환율 상승률, 검정력 기반 표본 크기 계산
+- ChurnPredictor: 랜덤 포레스트 기반 이탈 위험 점수화 및 행동 요인 순위화
+- TimeSeriesForecaster: 통계적 시계열 분해 및 Holt-Winters 예측
+- DataProfiler: 분포 건전성, 왜도, 다변량 이상 탐지
+- DataContracts: Pandera 런타임 스키마 검증 계약
 """
 
 from data_analytics.ab_test import ABTestingEngine, ABTestResult

@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Customer Survival & Retention Analysis Engine using Lifelines.
+"""Lifelines 기반 고객 생존 및 리텐션 분석 엔진
 
-Implements Kaplan-Meier survival curves and Cox Proportional Hazards regression
-for right-censored customer lifetime and churn duration data.
+우측 중도절단된 고객 생애 기간과 이탈 기간 데이터에 Kaplan-Meier 생존 곡선 및 Cox 비례위험 회귀를 적용함
 """
 
 from __future__ import annotations
@@ -29,9 +28,9 @@ logger = logging.getLogger("data_analytics.survival")
 
 @dataclass
 class SurvivalKMResult:
-    """카플란-마이어 생존 확률 추정치 및 중위 잔존 기간을 저장함."""
+    """카플란-마이어 생존 확률 추정치 및 중위 잔존 기간을 저장함"""
     median_survival_days: float | None
-    summary_milestones: dict[int, dict[str, float]]  # {day: {survival_prob, ci_lower, ci_upper}}
+    summary_milestones: dict[int, dict[str, float]]  # {일수: 생존 확률, 신뢰구간 하한, 신뢰구간 상한}
     total_samples: int
     observed_churn_events: int
     censored_samples: int
@@ -39,26 +38,26 @@ class SurvivalKMResult:
 
 @dataclass
 class CohortComparisonResult:
-    """코호트 집단 간 생존 곡선 차이에 대한 로그순위(Log-rank) 검정 결과를 저장함."""
+    """코호트 집단 간 생존 곡선 차이에 대한 로그순위(Log-rank) 검정 결과를 저장함"""
     cohort_column: str
     group_medians: dict[str, float | None]
     group_90d_retention: dict[str, float]
     logrank_test_p_value: float
-    is_statistically_significant: bool  # p < 0.05
+    is_statistically_significant: bool  # p값 < 0.05
 
 
 @dataclass
 class CoxHazardResult:
-    """Cox 비례위험 회귀계수 및 위험비(Hazard Ratio) 분석 결과를 저장함."""
+    """Cox 비례위험 회귀계수 및 위험비(Hazard Ratio) 분석 결과를 저장함"""
     concordance_index: float
-    hazard_ratios: dict[str, float]  # exp(coef)
+    hazard_ratios: dict[str, float]  # 계수의 지수값
     p_values: dict[str, float]
     summary_df: pd.DataFrame
     insights: list[str]
 
 
 class CustomerSurvivalAnalyzer:
-    """고객 계약 기간 및 이탈 사건에 대한 비모수/준모수 생존 분석을 수행함."""
+    """고객 계약 기간 및 이탈 사건에 대한 비모수/준모수 생존 분석을 수행함"""
 
     @classmethod
     def prepare_duration_data(
@@ -72,7 +71,7 @@ class CustomerSurvivalAnalyzer:
         reference_date: datetime | None = None,
         churn_inactivity_days: int = 60,
     ) -> pd.DataFrame:
-        """Constructs right-censored duration (T) and churn event indicator (E) per customer."""
+        """고객별 우측 중도절단 기간(T)과 이탈 사건 표시값(E)을 구성함"""
         users = signups_df.copy()
         tx = transactions_df.copy()
 
@@ -86,7 +85,7 @@ class CustomerSurvivalAnalyzer:
         else:
             ref_dt = pd.to_datetime(reference_date)
 
-        # Aggregate transaction statistics per user
+        # 사용자별 거래 통계 집계
         tx_agg = (
             tx.groupby(user_col)
             .agg(
@@ -111,7 +110,7 @@ class CustomerSurvivalAnalyzer:
             last_tx = row["last_tx_date"]
 
             if pd.isna(last_tx):
-                # Never made a paid purchase: duration is days observed or 1, event=1 if registered > churn threshold
+                # 유료 구매가 없으면 관측 일수(최소 1일)를 기간으로 사용하고, 등록 기간이 이탈 기준을 넘으면 event=1
                 days_since_reg = (ref_dt - signup_dt).days
                 dur = max(days_since_reg, 1)
                 evt = 1 if days_since_reg >= churn_inactivity_days else 0
@@ -120,11 +119,11 @@ class CustomerSurvivalAnalyzer:
                 total_lifespan = (last_tx - signup_dt).days
 
                 if days_since_last_tx >= churn_inactivity_days:
-                    # Churned: last transaction marks the event
+                    # 이탈 고객: 마지막 거래일을 이탈 시점으로 설정
                     dur = max(total_lifespan, 1)
                     evt = 1
                 else:
-                    # Right-censored: user is still active as of ref_dt
+                    # 우측 중도절단: ref_dt 기준 사용자가 여전히 활성 상태
                     dur = max((ref_dt - signup_dt).days, 1)
                     evt = 0
 
@@ -132,7 +131,7 @@ class CustomerSurvivalAnalyzer:
             events.append(evt)
 
         merged["duration"] = durations
-        merged["event"] = events  # 1 = Churned, 0 = Censored (Active)
+        merged["event"] = events  # 1은 이탈, 0은 관측 중단(활성)
         return merged
 
     @classmethod
@@ -143,7 +142,7 @@ class CustomerSurvivalAnalyzer:
         event_col: str = "event",
         milestone_days: list[int] | None = None,
     ) -> SurvivalKMResult:
-        """Fits Kaplan-Meier survival estimator to quantify customer retention over time."""
+        """시간에 따른 고객 리텐션을 측정하기 위해 Kaplan-Meier 생존 추정기를 적합함"""
         if milestone_days is None:
             milestone_days = [30, 60, 90, 180, 365]
 
@@ -153,12 +152,12 @@ class CustomerSurvivalAnalyzer:
         median_val = kmf.median_survival_time_
         median_survival = float(median_val) if np.isfinite(median_val) else None
 
-        # Calculate survival probabilities at target milestone days
+        # 목표 기간별 생존 확률 계산
         milestones: dict[int, dict[str, float]] = {}
         for day in milestone_days:
-            # Query point survival probability
+            # 조회 시점의 생존 확률
             prob = float(kmf.predict(day))
-            # Extract confidence intervals
+            # 신뢰구간 추출
             ci_row = kmf.confidence_interval_survival_function_.loc[
                 kmf.confidence_interval_survival_function_.index <= day
             ].iloc[-1]
@@ -192,7 +191,7 @@ class CustomerSurvivalAnalyzer:
         duration_col: str = "duration",
         event_col: str = "event",
     ) -> CohortComparisonResult:
-        """Compares retention curves across customer segments using the Log-Rank test."""
+        """로그순위 검정으로 고객 세그먼트별 리텐션 곡선을 비교함"""
         clean_df = df.dropna(subset=[cohort_col, duration_col, event_col])
         groups = clean_df[cohort_col].unique()
 
@@ -209,7 +208,7 @@ class CustomerSurvivalAnalyzer:
             group_medians[str(grp)] = float(m) if np.isfinite(m) else None
             group_90d[str(grp)] = round(float(kmf.predict(90)) * 100, 2)
 
-        # Run log-rank statistical test
+        # 로그순위 통계 검정 실행
         if len(groups) == 2:
             g1, g2 = groups[0], groups[1]
             sub1 = clean_df[clean_df[cohort_col] == g1]
@@ -248,11 +247,11 @@ class CustomerSurvivalAnalyzer:
         event_col: str = "event",
         penalizer: float = 0.01,
     ) -> CoxHazardResult:
-        """Fits Cox Proportional Hazards regression to identify drivers of customer churn risk."""
+        """고객 이탈 위험 요인을 찾기 위해 Cox 비례위험 회귀를 적합함"""
         cols = list(set(covariate_cols + [duration_col, event_col]))
         sub_df = df[cols].copy().dropna()
 
-        # One-hot encode categorical covariates
+        # 범주형 공변량을 원-핫 인코딩
         encoded_df = pd.get_dummies(sub_df, drop_first=True, dtype=float)
 
         cph = CoxPHFitter(penalizer=penalizer)

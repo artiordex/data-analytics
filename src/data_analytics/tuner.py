@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Bayesian Hyperparameter Optimization Engine using Optuna.
+"""Optuna 기반 베이지안 하이퍼파라미터 최적화 엔진
 
-Finds optimal hyperparameters for LightGBM and XGBoost via Tree-structured
-Parzen Estimators (TPE) with Stratified Cross-Validation.
+층화 교차 검증과 트리 구조 Parzen 추정기(TPE)를 이용해 LightGBM 및 XGBoost의 최적 하이퍼파라미터를 찾음
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ import xgboost as xgb
 from sklearn.base import BaseEstimator
 from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
 
-# Silence verbose Optuna logs unless set to DEBUG
+# DEBUG가 아니면 Optuna 상세 로그 숨김
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 logger = logging.getLogger("data_analytics.tuner")
@@ -35,7 +34,7 @@ logger = logging.getLogger("data_analytics.tuner")
 
 @dataclass
 class TuningResult:
-    """베이지안 하이퍼파라미터 최적화 결과, 최적 점수 및 최적 파라미터를 저장함."""
+    """베이지안 하이퍼파라미터 최적화 결과, 최적 점수 및 최적 파라미터를 저장함"""
     algorithm: str
     target_metric: str
     best_score: float
@@ -45,7 +44,7 @@ class TuningResult:
 
 
 class BayesianModelTuner:
-    """Optuna TPE 샘플러를 활용하여 LightGBM 및 XGBoost 모형의 최적 하이퍼파라미터를 탐색함."""
+    """Optuna TPE 샘플러를 활용하여 LightGBM 및 XGBoost 모형의 최적 하이퍼파라미터를 탐색함"""
 
     @classmethod
     def tune_churn_classifier(
@@ -57,7 +56,7 @@ class BayesianModelTuner:
         cv_folds: int = 3,
         random_state: int = 42,
     ) -> TuningResult:
-        """Optimizes ROC-AUC for churn classification via Bayesian search."""
+        """베이지안 탐색으로 이탈 분류 ROC-AUC를 최적화함"""
         skf = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
 
         neg_count = (y == 0).sum()
@@ -125,7 +124,7 @@ class BayesianModelTuner:
         cv_folds: int = 3,
         random_state: int = 42,
     ) -> TuningResult:
-        """Minimizes RMSE for CLV revenue regression via Bayesian search."""
+        """베이지안 탐색으로 CLV 매출 회귀 RMSE를 최소화함"""
         kf = KFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
 
         def objective(trial: optuna.Trial) -> float:
@@ -159,7 +158,7 @@ class BayesianModelTuner:
                 }
                 model = xgb.XGBRegressor(**params)
 
-            # neg_root_mean_squared_error is maximized by sklearn
+            # scikit-learn은 neg_root_mean_squared_error를 최대화함
             scores = cross_val_score(cast(BaseEstimator, model), X, y, cv=kf, scoring="neg_root_mean_squared_error", n_jobs=1)
             return float(np.mean(scores))
 

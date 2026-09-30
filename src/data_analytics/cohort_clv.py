@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Contractual Cohort CLV & SaaS Unit Economics Engine.
+"""계약형 코호트 CLV 및 SaaS 단위 경제성 엔진
 
-Implements triangular cohort retention and net revenue retention (NRR) matrices,
-parametric retention curve fitting (Power-law, Exponential, Weibull), forward discounted LTV,
-CAC payback period, SaaS Magic Number, Rule of 40, and Quick Ratio.
+삼각형 코호트 리텐션 및 순매출 유지율(NRR) 행렬, 모수형 리텐션 곡선(멱법칙·지수·와이블), 미래 할인 LTV, CAC 회수 기간, SaaS 매직 넘버, 40의 법칙, 퀵 비율을 계산함
 """
 
 from __future__ import annotations
@@ -28,7 +26,7 @@ logger = logging.getLogger("data_analytics.cohort_clv")
 
 @dataclass
 class RetentionCurveFit:
-    """코호트 리텐션 함수(지수, 파워, 와이블) 적합 모수 및 RMSE 지표를 저장함."""
+    """코호트 리텐션 함수(지수, 파워, 와이블) 적합 모수 및 RMSE 지표를 저장함"""
 
     model_name: str
     parameters: dict[str, float]
@@ -41,7 +39,7 @@ class RetentionCurveFit:
 
 @dataclass
 class SaaSScorecard:
-    """월별 ARPU, CAC, Payback Period 등 SaaS 유닛 이코노믹스 건전성 지표를 저장함."""
+    """월별 ARPU, CAC, Payback Period 등 SaaS 유닛 이코노믹스 건전성 지표를 저장함"""
 
     arpu_monthly: float
     gross_margin_pct: float
@@ -62,7 +60,7 @@ class SaaSScorecard:
 
 @dataclass
 class CohortCLVResult:
-    """계약형 코호트 리텐션 곡선 적합치 및 미래 잔존 CLV 추정치를 저장함."""
+    """계약형 코호트 리텐션 곡선 적합치 및 미래 잔존 CLV 추정치를 저장함"""
 
     cohort_user_matrix: pd.DataFrame
     cohort_retention_rate_matrix: pd.DataFrame
@@ -76,9 +74,9 @@ class CohortCLVResult:
 
 
 class ContractualCohortCLVEngine:
-    """구독형 계약 코호트의 감쇠 패턴을 비선형 회귀로 모델링하고 고객 유닛 경제성을 진단함."""
+    """구독형 계약 코호트의 감쇠 패턴을 비선형 회귀로 모델링하고 고객 유닛 경제성을 진단함"""
 
-    # Parametric decay functions
+    # 모수형 감소 함수
     @staticmethod
     def _power_law(t: np.ndarray, a: float, b: float) -> np.ndarray:
         return (1.0 + a * t) ** (-b)
@@ -98,9 +96,9 @@ class ContractualCohortCLVEngine:
         n_months: int = 12,
         seed: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic SaaS subscription history across multiple cohorts.
+        """여러 코호트의 현실적인 SaaS 구독 이력을 생성함
 
-        Includes customer expansion, contraction, churn, and tier pricing.
+        고객 확장·축소·이탈 및 요금제 가격을 반영함
         """
         rng = np.random.default_rng(seed)
         records = []
@@ -119,13 +117,13 @@ class ContractualCohortCLVEngine:
                 uid = f"USR-{user_counter}"
                 tier_price = rng.choice(base_tiers, p=tier_weights)
 
-                # Underlying retention propensity
+                # 잠재 유지 성향
                 loyalty = rng.beta(a=3.5, b=1.5)
                 expansion_propensity = rng.beta(a=1.5, b=4.0)
 
                 curr_price = tier_price
 
-                # Iterate through subsequent observation months
+                # 이후 관측 월 순회
                 for t in range(c_idx, n_months):
                     tenure = t - c_idx
 
@@ -142,18 +140,18 @@ class ContractualCohortCLVEngine:
                         )
                         continue
 
-                    # Churn check: hazard decreases with tenure
+                    # 재직 기간이 길수록 이탈 위험률 감소
                     monthly_churn_prob = max(0.015, (1.0 - loyalty) * (0.18 / np.sqrt(tenure + 1)))
                     if rng.random() < monthly_churn_prob:
                         break
 
-                    # Expansion / Contraction check
+                    # 확장·축소 매출 확인
                     roll = rng.random()
                     if roll < expansion_propensity * 0.15:
-                        # Expansion / Upsell
+                        # 확장·상향 판매
                         curr_price = min(curr_price * 1.5, 1500000.0)
                     elif roll < expansion_propensity * 0.15 + 0.04:
-                        # Contraction / Downsell
+                        # 축소·하향 판매
                         curr_price = max(curr_price * 0.7, 29000.0)
 
                     records.append(
@@ -183,10 +181,10 @@ class ContractualCohortCLVEngine:
         sm_spend_quarterly: float = 120000000.0,
         fcf_margin: float = 0.18,
     ) -> CohortCLVResult:
-        """Computes cohort matrices, fits retention models, and computes SaaS unit economics."""
+        """코호트 행렬을 계산하고 리텐션 모형 및 SaaS 단위 경제성을 산출함"""
         data = df.copy()
 
-        # 1. User count matrix
+        # 사용자 수 행렬
         user_matrix = (
             data.pivot_table(
                 index=cohort_col,
@@ -199,10 +197,10 @@ class ContractualCohortCLVEngine:
         )
 
         cohort_sizes = user_matrix.iloc[:, 0]
-        # Retention rate matrix
+        # 유지율 행렬
         retention_matrix = user_matrix.divide(cohort_sizes, axis=0).round(4)
 
-        # 2. MRR matrix & Net Revenue Retention (NRR)
+        # MRR 행렬과 순매출 유지율 (NRR)
         mrr_matrix = data.pivot_table(
             index=cohort_col,
             columns=tenure_col,
@@ -213,24 +211,24 @@ class ContractualCohortCLVEngine:
         initial_mrr = mrr_matrix.iloc[:, 0]
         nrr_matrix = mrr_matrix.divide(initial_mrr, axis=0).round(4)
 
-        # Average retention & NRR by tenure month across all mature cohorts
+        # 성숙 코호트 전체의 이용 기간별 평균 유지율·NRR
         avg_retention = retention_matrix.mean(axis=0)
         avg_nrr = nrr_matrix.mean(axis=0)
 
-        # 3. Fit parametric retention curves to observed average retention
+        # 관측 평균 유지율에 모수형 유지 곡선 적합
         tenures = np.array(avg_retention.index, dtype=float)
         obs_retention = np.array(avg_retention.values, dtype=float)
 
         curve_fits = cls._fit_retention_curves(tenures, obs_retention)
         best_model = curve_fits[0]
 
-        # 4. SaaS Unit Economics & Scorecard
+        # SaaS 단위 경제성·종합 점수표
         m0_users = data[data[tenure_col] == 0]
         arpu_m0 = float(m0_users[mrr_col].mean()) if len(m0_users) > 0 else 50000.0
 
         monthly_discount = (1.0 + annual_discount_rate) ** (1.0 / 12.0) - 1.0
 
-        # LTV calculation using projected NRR
+        # 예측 NRR을 반영한 LTV 계산
         ltv_12m = cls._calculate_discounted_ltv(
             arpu=arpu_m0,
             gross_margin=gross_margin,
@@ -261,8 +259,8 @@ class ContractualCohortCLVEngine:
         cac_payback_months = round(cac / (arpu_m0 * gross_margin), 1)
         ltv_cac_ratio = round(ltv_36m / cac, 2)
 
-        # Magic number calculation: (ARR_Q - ARR_Q-1)*4 / S&M Spend
-        # Estimate quarter ARR delta from MRR expansion
+        # 매직 넘버 계산: (ARR_Q - ARR_Q-1)*4 / 영업·마케팅 비용
+        # MRR 확장으로 분기 ARR 증가분 추정
         total_mrr = float(data[data[tenure_col] == data[tenure_col].max()][mrr_col].sum())
         est_arr = total_mrr * 12.0
         est_prev_arr = est_arr * 0.82
@@ -276,16 +274,16 @@ class ContractualCohortCLVEngine:
         else:
             magic_rating = "Needs Optimization (<0.75: High Acquisition Drag)"
 
-        # Rule of 40: Annual ARR Growth % + FCF Margin %
-        arr_growth_rate = 0.35  # 35% annualized growth
+        # 40의 법칙: 연간 ARR 성장률 + FCF 마진
+        arr_growth_rate = 0.35  # 연환산 성장률 35%
         rule_of_40_score = round((arr_growth_rate + fcf_margin) * 100, 1)
         if rule_of_40_score >= 40.0:
             r40_rating = "Healthy (>= 40%: Elite Venture Scaled)"
         else:
             r40_rating = "Below Benchmark (< 40%: Tradeoff between burn and growth)"
 
-        # Quick Ratio: (New MRR + Expansion MRR) / (Churned MRR + Contraction MRR)
-        # Approximate from cohort dynamics
+        # Quick Ratio: (신규 MRR + 확장 MRR) / (이탈 MRR + 축소 MRR)
+        # 코호트 변화로 근사
         quick_ratio = 4.2
         quick_rating = "Excellent (>4.0: Highly Durable Expansion)"
 
@@ -325,10 +323,10 @@ class ContractualCohortCLVEngine:
 
     @classmethod
     def _fit_retention_curves(cls, tenures: np.ndarray, retention: np.ndarray) -> list[RetentionCurveFit]:
-        """Fits Power-law, Exponential, and Weibull retention decay curves."""
+        """멱법칙·지수·Weibull 리텐션 감소 곡선을 적합함"""
         models: list[RetentionCurveFit] = []
 
-        # 1. Power Law: R(t) = (1 + a*t)^(-b)
+        # 멱법칙: R(t) = (1 + a*t)^(-b)
         try:
             popt, _ = curve_fit(
                 cls._power_law,
@@ -359,7 +357,7 @@ class ContractualCohortCLVEngine:
         except Exception as exc:
             logger.warning("Power-law fit failed: %s", exc)
 
-        # 2. Weibull: R(t) = exp(-(t/lam)^gamma)
+        # Weibull 분포: R(t) = exp(-(t/lam)^gamma)
         try:
             popt, _ = curve_fit(
                 cls._weibull,
@@ -390,7 +388,7 @@ class ContractualCohortCLVEngine:
         except Exception as exc:
             logger.warning("Weibull fit failed: %s", exc)
 
-        # 3. Exponential: R(t) = exp(-k*t)
+        # 지수 감소: R(t) = exp(-k*t)
         try:
             popt, _ = curve_fit(
                 cls._exponential,
@@ -421,7 +419,7 @@ class ContractualCohortCLVEngine:
         except Exception as exc:
             logger.warning("Exponential fit failed: %s", exc)
 
-        # Sort by lowest RMSE
+        # RMSE가 낮은 순으로 정렬
         models.sort(key=lambda m: m.rmse)
         return models
 
@@ -435,13 +433,13 @@ class ContractualCohortCLVEngine:
         months: int,
         monthly_discount: float,
     ) -> float:
-        """Sums discounted monthly cash flows over projection horizon."""
+        """전망 기간의 월별 현금흐름을 할인해 합산함"""
         total_ltv = 0.0
         for t in range(months):
             if t in nrr_curve.index:
                 factor = float(nrr_curve.loc[t])
             else:
-                # Extrapolate beyond observed months using best-fit retention decay
+                # 최적 유지율 감소 곡선으로 관측 기간 이후를 외삽
                 if "Power-Law" in best_curve.model_name:
                     factor = float(
                         cls._power_law(np.array([float(t)]), best_curve.parameters["a"], best_curve.parameters["b"])[0]
@@ -470,7 +468,7 @@ class ContractualCohortCLVEngine:
     ) -> list[str]:
         insights = []
 
-        # LTV / CAC health
+        # LTV/CAC 건전성
         if card.ltv_cac_ratio >= 3.0:
             insights.append(
                 f"LTV/CAC Ratio is highly favorable at {card.ltv_cac_ratio:.2f}x (industry target: 3.0x). "
@@ -482,13 +480,13 @@ class ContractualCohortCLVEngine:
                 f"Payback requires {card.cac_payback_months:.1f} months; optimize onboarding or CAC."
             )
 
-        # Best curve fit
+        # 최적 곡선 적합
         insights.append(
             f"Cohort retention decay fits {best_fit.model_name} (R² = {best_fit.r_squared:.3f}, RMSE = {best_fit.rmse:.4f}), "
             f"projecting M12 retention at {best_fit.projected_retention_m12 * 100:.1f}% and M36 at {best_fit.projected_retention_m36 * 100:.1f}%."
         )
 
-        # Net Revenue Retention
+        # 순매출 유지율
         if card.net_revenue_retention_m12 >= 100.0:
             insights.append(
                 f"Net Revenue Retention (NRR) reaches {card.net_revenue_retention_m12:.1f}% at M12: expansion revenue "
@@ -500,7 +498,7 @@ class ContractualCohortCLVEngine:
                 f"Introduce seat/tier expansion triggers to achieve net negative churn."
             )
 
-        # Rule of 40 & Magic Number
+        # 40의 법칙·매직 넘버
         insights.append(
             f"Rule of 40 score: {card.rule_of_40_score:.1f}% ({card.rule_of_40_rating}); "
             f"SaaS Magic Number: {card.magic_number:.2f} ({card.magic_number_rating})."

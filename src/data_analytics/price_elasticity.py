@@ -7,14 +7,14 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Price Elasticity & Demand Shock Simulation Engine.
+"""가격 탄력성 및 수요 충격 모의실험 엔진
 
-Multi-dimensional own-price and cross-price elasticity estimation via:
-- Log-log OLS regression (constant elasticity model)
-- Robust WLS with huber weighting (outlier-resistant)
-- Price tier segmentation elasticity (by plan / cohort)
-- Demand shock impulse response simulation (price -> volume trajectory)
-- Revenue optimization: iso-revenue curve, optimal price point under demand curve
+다음 방법을 활용해 자가·교차 가격 탄력성을 추정함:
+- 로그-로그 OLS 회귀(탄력성 일정 모형)
+- Huber 가중 강건 WLS(이상치 영향 완화)
+- 요금제 및 코호트별 가격 구간 탄력성 분석
+- 가격 변동 후 수요량 추이 모의실험
+- 등매출 곡선과 수요 곡선을 이용한 최적 가격 산출
 """
 
 from __future__ import annotations
@@ -29,38 +29,38 @@ from sklearn.linear_model import HuberRegressor
 
 @dataclass
 class ElasticityEstimate:
-    """단일 상품/세그먼트의 가격 탄력성 계수 및 통계적 유의도를 저장함."""
+    """단일 상품/세그먼트의 가격 탄력성 계수 및 통계적 유의도를 저장함"""
 
-    segment: str  # "overall" or plan-tier name
-    own_price_elasticity: float  # dln(Q)/dln(P)
+    segment: str  # 전체 또는 요금제 이름
+    own_price_elasticity: float  # 가격에 대한 수요의 로그 탄력성
     se: float
     t_stat: float
     p_value: float
     r_squared: float
     n_obs: int
-    is_elastic: bool  # |e| > 1
+    is_elastic: bool  # 가격탄력성 절댓값이 1 초과
     interpretation: str
 
 
 @dataclass
 class CrossElasticityEstimate:
-    """두 상품 간 교차 가격 탄력성 및 대체재/보완재 판정 결과를 저장함."""
+    """두 상품 간 교차 가격 탄력성 및 대체재/보완재 판정 결과를 저장함"""
 
     product_a: str
     product_b: str
-    cross_elasticity: float  # dln(Q_A)/dln(P_B)
-    relationship: str  # "substitute", "complement", "independent"
+    cross_elasticity: float  # B 가격에 대한 A 수요의 교차 로그 탄력성
+    relationship: str  # 대체재·보완재·독립 관계
 
 
 @dataclass
 class DemandShockSimulation:
-    """가격 변동 시나리오에 따른 수요 및 매출 변화 시뮬레이션 결과를 저장함."""
+    """가격 변동 시나리오에 따른 수요 및 매출 변화 시뮬레이션 결과를 저장함"""
 
     initial_price: float
     new_price: float
     price_change_pct: float
     periods: int
-    # Time series of (period, simulated_volume, simulated_revenue)
+    # (기간, 모의 판매량, 모의 매출) 시계열
     trajectory: pd.DataFrame
     immediate_volume_change_pct: float
     steady_state_volume_change_pct: float
@@ -70,7 +70,7 @@ class DemandShockSimulation:
 
 @dataclass
 class RevenueOptimizationResult:
-    """추정된 수요 곡선 하에서 매출을 극대화하는 최적 가격을 저장함."""
+    """추정된 수요 곡선 하에서 매출을 극대화하는 최적 가격을 저장함"""
 
     optimal_price: float
     optimal_quantity: float
@@ -84,7 +84,7 @@ class RevenueOptimizationResult:
 
 @dataclass
 class PriceElasticityResult:
-    """가격 탄력성 회귀, 교차 탄력성 및 최적화 종합 결과를 저장함."""
+    """가격 탄력성 회귀, 교차 탄력성 및 최적화 종합 결과를 저장함"""
 
     overall: ElasticityEstimate
     by_segment: list[ElasticityEstimate]
@@ -95,7 +95,7 @@ class PriceElasticityResult:
 
 
 class PriceElasticityEngine:
-    """로그-로그 회귀 모형을 통해 가격 민감도를 추정하고 최적 수익 가격을 도출함."""
+    """로그-로그 회귀 모형을 통해 가격 민감도를 추정하고 최적 수익 가격을 도출함"""
 
     def __init__(self, random_state: int = 42):
         self.random_state = random_state
@@ -108,9 +108,9 @@ class PriceElasticityEngine:
         segment_name: str = "overall",
         use_robust: bool = False,
     ) -> ElasticityEstimate:
-        """Estimate constant price elasticity via log-log OLS (or robust Huber).
+        """로그-로그 OLS 또는 강건 Huber 회귀로 일정 가격 탄력성을 추정함
 
-        Model: ln(Q) = α + ε·ln(P) + u
+        모형: ln(Q) = α + ε·ln(P) + u
         """
         valid_mask = (prices > 0) & (quantities > 0)
         ln_p = np.log(prices[valid_mask])
@@ -135,15 +135,15 @@ class PriceElasticityEngine:
             model = HuberRegressor(epsilon=1.35, max_iter=300)
             model.fit(X, ln_q)
             elasticity = float(model.coef_[0])
-            # Approximate R² from robust predictions
+            # 강건 예측으로 R² 근사
             ln_q_hat = model.predict(X)
             ss_res = np.sum((ln_q - ln_q_hat) ** 2)
             ss_tot = np.sum((ln_q - ln_q.mean()) ** 2)
             r2 = 1.0 - ss_res / (ss_tot + 1e-12)
-            # Bootstrap SE for Huber
+            # Huber 추정량의 부트스트랩 표준오차
             se = self._bootstrap_se(ln_p, ln_q, n_boot=300)
         else:
-            # OLS via numpy lstsq
+            # numpy lstsq를 이용한 OLS
             X = np.column_stack([np.ones(n), ln_p])
             coeffs, residuals, rank, sv = np.linalg.lstsq(X, ln_q, rcond=None)
             _, elasticity = coeffs[0], coeffs[1]
@@ -201,11 +201,11 @@ class PriceElasticityEngine:
         new_price: float,
         elasticity: float,
         periods: int = 12,
-        adjustment_speed: float = 0.7,  # fraction of full adjustment per period
+        adjustment_speed: float = 0.7,  # 기간별 전체 조정분의 비율
     ) -> DemandShockSimulation:
-        """Simulate volume and revenue trajectory after a price change.
+        """가격 변경 후 수요량과 매출 추이를 모의실험함
 
-        Uses partial-adjustment model: partial adjustment toward long-run quantity.
+        장기 수요량을 향해 점진적으로 조정되는 부분 조정 모형을 사용함
         """
         price_change_pct = (new_price - current_price) / current_price * 100
         long_run_qty = current_quantity * ((new_price / current_price) ** elasticity)
@@ -217,7 +217,7 @@ class PriceElasticityEngine:
             if t == 0:
                 rows.append({"period": 0, "price": current_price, "quantity": qty, "revenue": current_price * qty})
             else:
-                # Geometric decay toward long-run equilibrium
+                # 장기 균형값을 향해 기하급수적으로 감소
                 qty = long_run_qty + (qty - long_run_qty) * (1 - adjustment_speed)
                 rows.append(
                     {"period": t, "price": new_price, "quantity": round(qty, 2), "revenue": round(new_price * qty, 2)}
@@ -247,12 +247,12 @@ class PriceElasticityEngine:
         elasticity: float,
         price_bounds: tuple[float, float] | None = None,
     ) -> RevenueOptimizationResult:
-        """Find revenue-maximizing price under constant elasticity demand.
+        """일정 탄력성 수요 모형에서 매출을 극대화하는 가격을 찾음
 
         Q(P) = Q0 * (P/P0)^ε
         R(P) = P * Q(P) = Q0 * P0^(-ε) * P^(1+ε)
-        dR/dP = 0 → P* = P0 when ε = -1 (unit elastic boundary)
-        For |ε| > 1: optimal P_opt derived from FOC or via scipy.minimize_scalar.
+        dR/dP = 0 → ε = -1이면 P* = P0(단위 탄력 경계)
+        |ε| > 1이면 1차 조건 또는 scipy.minimize_scalar로 최적 가격 P_opt를 구함
         """
         if price_bounds is None:
             price_bounds = (current_price * 0.3, current_price * 3.0)
@@ -293,21 +293,21 @@ class PriceElasticityEngine:
     def full_analysis(
         self, df: pd.DataFrame, price_col: str, quantity_col: str, segment_col: str | None = None
     ) -> PriceElasticityResult:
-        """Run full price elasticity analysis pipeline.
+        """가격 탄력성 분석 파이프라인 전체를 실행함
 
-        Args:
-            df: DataFrame with price and quantity columns.
-            price_col: Column name for price.
-            quantity_col: Column name for quantity.
-            segment_col: Optional categorical column for per-segment elasticity.
+        인자:
+            df: 가격 및 수량 열이 있는 데이터프레임
+            price_col: 가격 열 이름
+            quantity_col: 수량 열 이름
+            segment_col: 세그먼트별 탄력성 계산에 사용할 선택적 범주형 열
         """
         prices = df[price_col].values.astype(float)
         quantities = df[quantity_col].values.astype(float)
 
-        # Overall elasticity (robust=True for resilience to outliers)
+        # 전체 탄력성(이상치에 강건하게 계산)
         overall = self.estimate_log_log_elasticity(prices, quantities, "overall", use_robust=True)
 
-        # Per-segment elasticity
+        # 세그먼트별 탄력성
         by_segment: list[ElasticityEstimate] = []
         if segment_col and segment_col in df.columns:
             for seg, grp in df.groupby(segment_col):
@@ -319,10 +319,10 @@ class PriceElasticityEngine:
                 )
                 by_segment.append(seg_est)
 
-        # Cross-price elasticity placeholder (requires multi-product data)
+        # 교차 가격탄력성 자리표시자(다중 제품 데이터 필요)
         cross_elasticities: list[CrossElasticityEstimate] = []
 
-        # Demand shock: +10% price increase
+        # 수요 충격: 가격 10% 인상
         avg_price = float(np.median(prices[prices > 0]))
         avg_qty = float(np.median(quantities[quantities > 0]))
         shock = self.simulate_demand_shock(
@@ -333,14 +333,14 @@ class PriceElasticityEngine:
             periods=12,
         )
 
-        # Revenue optimization
+        # 매출 최적화
         rev_opt = self.optimize_price(
             current_price=avg_price,
             current_quantity=avg_qty,
             elasticity=overall.own_price_elasticity,
         )
 
-        # Insights
+        # 분석 인사이트
         e = overall.own_price_elasticity
         insights = [
             f"전체 가격 탄력성: ε = {e:.3f} — {'탄력적 (|ε|>1): 가격 인하 시 수익 증가 가능' if abs(e) > 1 else '비탄력적 (|ε|<1): 가격 인상이 수익에 유리'}.",
@@ -368,9 +368,9 @@ def generate_saas_pricing_dataset(
     n_segments: int = 3,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate synthetic SaaS pricing experiment dataset.
+    """합성 SaaS 가격 실험 데이터셋을 생성함
 
-    Simulates price variation across time periods with known ground-truth elasticity.
+    시기별 가격 변동과 실제 탄력성 값을 모의실험함
     """
     rng = np.random.default_rng(seed)
     segments = ["Starter", "Growth", "Enterprise"]
@@ -382,9 +382,9 @@ def generate_saas_pricing_dataset(
         seg = segments[seg_idx]
         seg_e = segment_elasticities[seg_idx]
 
-        # Simulate price variation: ±30% around base
+        # 기준 가격의 ±30% 범위에서 변동 모의
         price = base_price * rng.uniform(0.7, 1.4)
-        # Log-log demand with noise
+        # 잡음을 포함한 로그-로그 수요
         noise = rng.normal(0, 0.12)
         quantity = base_quantity * (price / base_price) ** seg_e * np.exp(noise)
         quantity = max(1.0, quantity)

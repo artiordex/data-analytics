@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Automated Business Analytics & Executive Report Generator."""
+"""비즈니스 분석 및 경영진 보고서 자동 생성기"""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ logger = logging.getLogger("data_analytics.reports")
 
 
 class ReportGenerator:
-    """분석 산출물을 바탕으로 정형화된 Markdown 및 요약 리포트를 발행함."""
+    """분석 산출물을 바탕으로 정형화된 Markdown 및 요약 리포트를 발행함"""
 
     def __init__(self, output_dir: Path | None = None):
         self.output_dir = output_dir or REPORTS_DIR
@@ -39,7 +39,7 @@ class ReportGenerator:
         figures: dict[str, Path],
         report_title: str = "2026년 스타트업 비즈니스 성장 및 핵심 지표 분석 보고서",
     ) -> tuple[Path, Path]:
-        """Generate Markdown and HTML reports and optionally sync to Internal-NAS."""
+        """Markdown 및 HTML 보고서를 만들고, 필요한 경우 내부 NAS와 동기화함"""
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         latest_mrr = mrr_df.iloc[-1]["mrr"]
         latest_arr = latest_mrr * 12
@@ -47,7 +47,7 @@ class ReportGenerator:
         latest_arpu = mrr_df.iloc[-1]["arpu"]
         mom_growth = mrr_df.iloc[-1]["mrr_growth_pct"]
 
-        # 1. Build Markdown Content
+        # Markdown 본문 생성
         md_lines = [
             f"# 📊 {report_title}",
             f"> **작성 일시**: {now_str} | **분석 엔진**: `data-analytics` (Pandas, Seaborn, Polars, DuckDB)",
@@ -72,7 +72,7 @@ class ReportGenerator:
             fig_rel = figures["mrr_chart"].name
             md_lines.append(f"![MRR 성장 추이]({fig_rel})\n")
 
-        # Table of recent 6 months MRR
+        # 최근 6개월 MRR 표
         recent_mrr = mrr_df.tail(6).copy()
         recent_mrr["period_str"] = recent_mrr["period"].dt.strftime("%Y-%m")
         recent_mrr["mrr_fmt"] = recent_mrr["mrr"].apply(lambda v: f"{v:,.0f} 원")
@@ -122,11 +122,11 @@ class ReportGenerator:
 
         md_content = "\n".join(md_lines)
 
-        # Write Markdown file
+        # Markdown 파일 작성
         md_file = self.output_dir / "business_analytics_report.md"
         md_file.write_text(md_content, encoding="utf-8")
 
-        # 2. Build Modern HTML Version
+        # 최신 HTML 보고서 생성
         html_file = self.output_dir / "business_analytics_report.html"
         html_content = f"""<!DOCTYPE html>
 <html lang="ko">
@@ -186,7 +186,7 @@ class ReportGenerator:
 </html>"""
         html_file.write_text(html_content, encoding="utf-8")
 
-        # 3. Synchronize with Internal-NAS if available
+        # 사용 가능하면 내부 NAS와 동기화
         nas_dept = NAS_STORAGE_DIR / "departments" / "경영기획팀"
         if nas_dept.exists():
             try:

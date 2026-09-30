@@ -7,15 +7,15 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Bayesian A/B Testing Engine.
+"""베이지안 A/B 검정 엔진
 
-Full Bayesian Beta-Binomial and Normal-Normal conjugate A/B testing with:
-- Beta-Binomial: Closed-form posterior Beta distribution for conversion rates
-- Expected Loss (EOL): Decision-theoretic stopping rule
-- Probability of Being Best (PBB): Monte Carlo credible superiority
-- Minimum Detectable Effect (MDE) at target power via prior predictive simulation
-- Multi-variant (K-arm) Bayesian comparison with Thompson sampling allocation
-- Sequential monitoring with ROPE (Region of Practical Equivalence) guardrail
+다음 기능을 포함한 베타-이항 및 정규-정규 켤레 베이지안 A/B 검정:
+- 베타-이항: 전환율의 사후 베타 분포를 닫힌 형태로 계산
+- 기대 손실(EOL): 의사결정 기반 중단 기준
+- 최선 확률(PBB): 몬테카를로 기반 우위 확률
+- 최소 검출 효과(MDE): 사전 예측 모의실험으로 목표 검정력 산출
+- 다중 그룹(K군) 비교 및 Thompson Sampling 할당
+- ROPE 기준을 반영한 순차 모니터링
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from scipy import stats
 
 @dataclass
 class BayesianVariantResult:
-    """베이지안 A/B 테스트 개별 변형군의 사후 분포 및 위험도 지표를 저장함."""
+    """베이지안 A/B 테스트 개별 변형군의 사후 분포 및 위험도 지표를 저장함"""
 
     name: str
     n_obs: int
@@ -45,11 +45,11 @@ class BayesianVariantResult:
 
 @dataclass
 class BayesianABResult:
-    """베타-이항 모델 기반 A/B 테스트 사후 평가 및 의사결정 결론을 저장함."""
+    """베타-이항 모델 기반 A/B 테스트 사후 평가 및 의사결정 결론을 저장함"""
 
     variants: list[BayesianVariantResult]
     winner: str | None
-    rope_conclusion: str  # "CONTROL_PREFERRED", "TREATMENT_PREFERRED", "INCONCLUSIVE", "ROPE"
+    rope_conclusion: str  # "CONTROL_PREFERRED", "TREATMENT_PREFERRED", "INCONCLUSIVE", "ROPE" 상태
     prob_treatment_better: float
     relative_uplift_pct: float
     relative_uplift_ci_95: tuple[float, float]
@@ -61,7 +61,7 @@ class BayesianABResult:
 
 @dataclass
 class BayesianMDEResult:
-    """사전 분포 및 표본 크기에 따른 최소 탐지 가능 효과(MDE) 계산 결과를 저장함."""
+    """사전 분포 및 표본 크기에 따른 최소 탐지 가능 효과(MDE) 계산 결과를 저장함"""
 
     baseline_rate: float
     mde_absolute: float
@@ -74,19 +74,19 @@ class BayesianMDEResult:
 
 @dataclass
 class MultiArmBayesianResult:
-    """다중 암(K-Arm) 베이지안 A/B/n 테스트 및 승자 판정 결과를 저장함."""
+    """다중 암(K-Arm) 베이지안 A/B/n 테스트 및 승자 판정 결과를 저장함"""
 
     n_arms: int
     arm_names: list[str]
     prob_best: dict[str, float]
     expected_losses: dict[str, float]
     winner: str | None
-    thompson_allocation: dict[str, float]  # Recommended traffic split
+    thompson_allocation: dict[str, float]  # 권장 트래픽 배분
     insights: list[str] = field(default_factory=list)
 
 
 class BayesianABEngine:
-    """베타-이항 켤레 사후분포, 실질적 동등 구간(ROPE), 기대 손실(EOL) 기반 베이지안 실험 평가를 수행함."""
+    """베타-이항 켤레 사후분포, 실질적 동등 구간(ROPE), 기대 손실(EOL) 기반 베이지안 실험 평가를 수행함"""
 
     def __init__(
         self,
@@ -96,13 +96,12 @@ class BayesianABEngine:
         n_mc_samples: int = 100_000,
         random_state: int = 42,
     ):
-        """
-        Args:
-            prior_alpha: Beta prior alpha (default: uniform Jeffreys-like prior).
-            prior_beta: Beta prior beta.
-            rope_half_width: ROPE half-width in absolute conversion rate (e.g. 0.005 = ±0.5pp).
-            n_mc_samples: Monte Carlo samples for posterior integration.
-            random_state: RNG seed.
+        """인자:
+            prior_alpha: 베타 사전분포의 alpha 모수(기본값: 균등 Jeffreys 유사 사전분포)
+            prior_beta: 베타 사전분포의 beta 모수
+            rope_half_width: 전환율 절대값 기준 ROPE 반폭(예: 0.005는 ±0.5%p)
+            n_mc_samples: 사후분포 적분에 사용할 몬테카를로 표본 수
+            random_state: 난수 생성기 시드
         """
         self.prior_alpha = prior_alpha
         self.prior_beta = prior_beta
@@ -111,13 +110,13 @@ class BayesianABEngine:
         self.rng = np.random.default_rng(random_state)
 
     def _posterior_params(self, n_obs: int, n_successes: int) -> tuple[float, float]:
-        """Beta posterior parameters given observations."""
+        """관측값을 바탕으로 베타 사후분포의 모수를 계산함"""
         alpha_post = self.prior_alpha + n_successes
         beta_post = self.prior_beta + (n_obs - n_successes)
         return alpha_post, beta_post
 
     def _credible_interval(self, alpha: float, beta: float, ci: float = 0.95) -> tuple[float, float]:
-        """Return equal-tailed credible interval for Beta(alpha, beta)."""
+        """Beta(alpha, beta) 분포의 양측 신용구간을 반환함"""
         lo = (1 - ci) / 2
         hi = 1 - lo
         return (
@@ -133,35 +132,35 @@ class BayesianABEngine:
         treatment_successes: int,
         variant_names: tuple[str, str] = ("Control", "Treatment"),
     ) -> BayesianABResult:
-        """Run Bayesian Beta-Binomial A/B test.
+        """베타-이항 베이지안 A/B 검정을 수행함
 
-        Args:
-            control_n: Control arm total observations.
-            control_successes: Control arm successes (conversions).
-            treatment_n: Treatment arm total observations.
-            treatment_successes: Treatment arm successes.
-            variant_names: Names for (control, treatment).
+        인자:
+            control_n: 대조군 전체 관측 수
+            control_successes: 대조군 성공(전환) 수
+            treatment_n: 실험군 전체 관측 수
+            treatment_successes: 실험군 성공 수
+            variant_names: 대조군과 실험군의 이름
         """
-        # Posterior parameters
+        # 사후분포 모수
         ctrl_a, ctrl_b = self._posterior_params(control_n, control_successes)
         trt_a, trt_b = self._posterior_params(treatment_n, treatment_successes)
 
-        # Monte Carlo samples
+        # 몬테카를로 표본
         ctrl_samples = self.rng.beta(ctrl_a, ctrl_b, self.n_mc_samples)
         trt_samples = self.rng.beta(trt_a, trt_b, self.n_mc_samples)
 
-        # Probability treatment > control
+        # 처리군이 대조군보다 나을 확률
         prob_trt_better = float(np.mean(trt_samples > ctrl_samples))
 
-        # Expected Loss (regret-minimizing decision rule)
+        # 기대 손실 (후회 최소화 의사결정 기준)
         loss_ctrl = float(np.mean(np.maximum(trt_samples - ctrl_samples, 0)))
         loss_trt = float(np.mean(np.maximum(ctrl_samples - trt_samples, 0)))
 
-        # ROPE analysis: P(|trt - ctrl| < rope_half_width)
+        # ROPE 분석: P(|처리군 - 대조군| < ROPE 반폭)
         delta_samples = trt_samples - ctrl_samples
         in_rope = float(np.mean(np.abs(delta_samples) < self.rope_half_width))
 
-        # Relative uplift posterior stats
+        # 상대 상승률의 사후 통계
         uplift_samples = (trt_samples - ctrl_samples) / (ctrl_samples + 1e-9)
         rel_uplift_mean = float(np.mean(uplift_samples)) * 100
         uplift_ci = (
@@ -169,7 +168,7 @@ class BayesianABEngine:
             float(np.percentile(uplift_samples, 97.5)) * 100,
         )
 
-        # Posterior summary stats
+        # 사후분포 요약 통계
         def _variant_result(name, n_obs, n_succ, a, b, prob_best, exp_loss) -> BayesianVariantResult:
             cr = n_succ / max(n_obs, 1)
             ci = self._credible_interval(a, b)
@@ -194,7 +193,7 @@ class BayesianABEngine:
             variant_names[1], treatment_n, treatment_successes, trt_a, trt_b, prob_trt_better, loss_trt
         )
 
-        # Conclusion
+        # 결론
         if in_rope > 0.80:
             rope_conclusion = "ROPE"
             winner = None
@@ -212,7 +211,7 @@ class BayesianABEngine:
             winner = None
             action = f"Inconclusive (P={prob_trt_better:.1%}). Continue accumulating data."
 
-        # Insights
+        # 분석 요약
         ctrl_cr = control_successes / max(control_n, 1)
         trt_cr = treatment_successes / max(treatment_n, 1)
         insights = [
@@ -243,10 +242,9 @@ class BayesianABEngine:
         target_power: float = 0.80,
         n_sim: int = 5000,
     ) -> BayesianMDEResult:
-        """Estimate MDE via prior predictive simulation.
+        """사전 예측 모의실험으로 MDE를 추정함
 
-        Finds minimum absolute lift such that Bayesian power (P(treatment better) > 0.95)
-        achieves target_power fraction of simulations.
+        실험군이 더 나을 확률이 0.95를 넘는 베이지안 검정력이 목표 검정력에 도달하도록 최소 절대 상승률을 찾음
         """
         mde_candidates = np.arange(0.001, 0.10, 0.001)
         for mde in mde_candidates:
@@ -257,7 +255,7 @@ class BayesianABEngine:
                 trt_s = int(self.rng.binomial(n_per_arm, treatment_rate))
                 ca, cb = self._posterior_params(n_per_arm, ctrl_s)
                 ta, tb = self._posterior_params(n_per_arm, trt_s)
-                # Approximate P(B>A) via beta distribution CDF
+                # 베타분포 누적분포함수로 P(B>A) 근사
                 p_b_better = _prob_b_greater_a_beta(ta, tb, ca, cb)
                 if p_b_better >= 0.95:
                     wins += 1
@@ -272,7 +270,7 @@ class BayesianABEngine:
                     prior_alpha=self.prior_alpha,
                     prior_beta=self.prior_beta,
                 )
-        # If no MDE found, return last
+        # 최소검출효과를 찾지 못하면 마지막 값을 반환
         return BayesianMDEResult(
             baseline_rate=baseline_rate,
             mde_absolute=0.10,
@@ -285,12 +283,12 @@ class BayesianABEngine:
 
     def multi_arm_compare(
         self,
-        arm_data: dict[str, tuple[int, int]],  # name -> (n_obs, n_successes)
+        arm_data: dict[str, tuple[int, int]],  # 이름 → (관측 수, 성공 수)
     ) -> MultiArmBayesianResult:
-        """K-arm Bayesian comparison using Monte Carlo draws.
+        """몬테카를로 추출을 이용해 K개 그룹을 비교함
 
-        Args:
-            arm_data: Dict mapping arm name to (total_obs, successes).
+        인자:
+            arm_data: 그룹 이름을 (전체 관측 수, 성공 수)에 대응시키는 사전
         """
         arm_names = list(arm_data.keys())
         k = len(arm_names)
@@ -300,21 +298,21 @@ class BayesianABEngine:
             a, b = self._posterior_params(n, s)
             samples[name] = self.rng.beta(a, b, self.n_mc_samples)
 
-        sample_matrix = np.stack([samples[n] for n in arm_names], axis=1)  # (N, k)
+        sample_matrix = np.stack([samples[n] for n in arm_names], axis=1)  # (전체 표본 수, 성공 수)
         best_arm_per_draw = np.argmax(sample_matrix, axis=1)
 
         prob_best = {}
         expected_losses = {}
         for i, name in enumerate(arm_names):
             prob_best[name] = round(float(np.mean(best_arm_per_draw == i)), 4)
-            # Expected loss: E[max_j(sample_j) - sample_i]
+            # 기대 손실: E[max_j(표본_j) - 표본_i]
             max_vals = np.max(sample_matrix, axis=1)
             expected_losses[name] = round(float(np.mean(max_vals - sample_matrix[:, i])), 6)
 
         winner_idx = int(np.argmax([prob_best[n] for n in arm_names]))
         winner = arm_names[winner_idx] if prob_best[arm_names[winner_idx]] >= 0.80 else None
 
-        # Thompson allocation proportional to P(best)
+        # 최선일 확률에 비례해 Thompson 표본 배분
         total_pbb = sum(prob_best.values())
         thompson_allocation = {n: round(p / total_pbb, 4) for n, p in prob_best.items()}
 
@@ -338,7 +336,7 @@ class BayesianABEngine:
 def _prob_b_greater_a_beta(
     a_alpha: float, a_beta: float, b_alpha: float, b_beta: float, n_samples: int = 10_000
 ) -> float:
-    """Fast MC estimate of P(Beta(a_alpha,a_beta) > Beta(b_alpha,b_beta))."""
+    """P(Beta(a_alpha, a_beta) > Beta(b_alpha, b_beta))를 빠르게 몬테카를로 추정함"""
     rng = np.random.default_rng()
     sa = rng.beta(a_alpha, a_beta, n_samples)
     sb = rng.beta(b_alpha, b_beta, n_samples)

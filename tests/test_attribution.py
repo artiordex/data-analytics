@@ -1,4 +1,4 @@
-"""Unit tests for Multi-Touch Attribution Engine."""
+"""다중 접점 기여도 분석 엔진 테스트"""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def test_markov_attribution() -> None:
     res = MultiTouchAttributionEngine.fit_markov_attribution(df)
     assert res.total_conversions == 60
     assert len(res.markov_attribution) == 4
-    # Weights sum to approx 100%
+    # 가중치 합은 약 100%여야 함
     total_share = sum(res.markov_attribution.values())
     assert 99.0 <= total_share <= 101.0
     assert "Direct" in res.removal_effects

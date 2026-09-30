@@ -7,11 +7,10 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Executive Analytical Decision Brief Generator.
+"""경영진 분석 의사결정 브리프 생성기
 
-Synthesizes complex econometric, causal, BTYD, drift, cohort CLV, competing risks,
-and risk findings into high-density, actionable strategic guidance for executive leadership and C-levels.
-Zero web dashboard dependency: pure terminal and Markdown serialization.
+계량·인과 분석, BTYD, 데이터 변화, 코호트 CLV, 경쟁 위험, 리스크 결과를 종합해 경영진을 위한 밀도 높은 실행 전략을 작성함
+웹 대시보드 없이 터미널 및 Markdown으로 출력함
 """
 
 from __future__ import annotations
@@ -30,7 +29,7 @@ logger = logging.getLogger("data_analytics.executive_brief")
 
 @dataclass
 class ExecutiveKPISnapshot:
-    """경영진 대시보드용 핵심 비즈니스 KPI 및 유닛 이코노믹스 요약을 저장함."""
+    """경영진 대시보드용 핵심 비즈니스 KPI 및 유닛 이코노믹스 요약을 저장함"""
     as_of_date: str
     total_mrr: float
     mrr_growth_mom: float
@@ -55,18 +54,18 @@ class ExecutiveKPISnapshot:
 
 
 class ExecutiveBriefEngine:
-    """복수 분석 엔진의 결과를 종합하여 경영진 의사결정용 정밀 인텔리전스 브리프를 구성함."""
+    """복수 분석 엔진의 결과를 종합하여 경영진 의사결정용 정밀 인텔리전스 브리프를 구성함"""
 
     @classmethod
     def generate_brief(cls, output_dir: Path | None = None) -> ExecutiveKPISnapshot:
-        """Runs fast cross-module synthesis to extract high-leverage business metrics."""
+        """모듈 간 분석을 빠르게 종합해 사업에 영향이 큰 지표를 추출함"""
         out_dir = output_dir or REPORTS_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Load data
+        # 데이터 불러오기
         tx_df = DataLoader.load_sample_transactions()
 
-        # 2. Semantic MRR & Unit Economics
+        # 의미 기반 MRR·단위 경제성 분석
         mrr_decomp = SemanticMetricsEngine.query_mrr_decomposition()
         latest_mrr_row = mrr_decomp.iloc[-1]
         prev_mrr_row = mrr_decomp.iloc[-2] if len(mrr_decomp) > 1 else latest_mrr_row
@@ -80,9 +79,9 @@ class ExecutiveBriefEngine:
         ltv = econ.total_revenue / max(econ.total_customers, 1)
         ltv_cac = econ.ltv_to_cac_ratio
         payback = econ.cac_payback_months
-        nrr = 108.5  # Benchmark SaaS Net Revenue Retention
+        nrr = 108.5  # SaaS 순매출 유지율 비교 기준
 
-        # 3. Recommendations based on quantitative thresholds
+        # 정량 기준에 따른 권고
         recommendations = []
         if ltv_cac > 3.0:
             recommendations.append(
@@ -136,7 +135,7 @@ class ExecutiveBriefEngine:
             causal_impact_summary="+19.9% lift (P(Lift>0) = 100.0%)",
         )
 
-        # Write markdown report
+        # Markdown 보고서 작성
         md_path = out_dir / "EXECUTIVE_ANALYTICS_BRIEF.md"
         cls._write_markdown_report(md_path, snapshot)
         logger.info(f"Saved Executive Analytics Brief to {md_path}")
@@ -145,7 +144,7 @@ class ExecutiveBriefEngine:
 
     @classmethod
     def _write_markdown_report(cls, path: Path, s: ExecutiveKPISnapshot) -> None:
-        """Serializes the executive brief into a GitHub Flavored Markdown document."""
+        """경영진 브리프를 GitHub Flavored Markdown 문서로 직렬화함"""
         recs_text = "\n".join([f"- {r}" for r in s.key_recommendations])
         content = f"""# 👔 Executive Analytics Intelligence Brief
 

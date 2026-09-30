@@ -1,4 +1,4 @@
-"""Unit and integration tests for Competing Risks Survival Engine."""
+"""경쟁 위험 생존 분석 엔진 단위·통합 테스트"""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ def test_generate_saas_churn_dataset():
     assert "event_label" in df.columns
 
     event_codes = set(df["event_code"].unique())
-    # Should contain censored (0) and multiple causes (1, 2, etc.)
+    # 중도절단(0)과 여러 원인(1, 2 등)을 포함해야 함
     assert 0 in event_codes
     assert 1 in event_codes
     assert 2 in event_codes
@@ -38,23 +38,23 @@ def test_competing_risks_fit_and_cif_estimation():
     assert result.censored_count > 0
     assert len(result.causes) >= 2
 
-    # Check cumulative incidence values
+    # 누적 발생률 확인
     for cause_id, summary in result.causes.items():
         assert summary.total_events > 0
         assert 0.0 <= summary.percentage <= 100.0
-        # CIF must be monotonic non-decreasing with respect to time
+        # CIF는 시간에 따라 감소하지 않아야 함
         prev_cif = 0.0
         for m in (30, 90, 180, 365):
             cif_val = summary.cif_milestones[m]
             assert cif_val >= prev_cif - 1e-5
             prev_cif = cif_val
 
-            # In competing risks, Naive KM always >= True CIF (due to competing risks bias)
+            # 경쟁 위험에서는 경쟁 위험 편향으로 단순 KM이 실제 CIF 이상임
             naive_val = summary.naive_km_milestones[m]
             assert naive_val >= cif_val - 1e-4
             assert summary.bias_gap_pct[m] >= -1e-4
 
-    # Check cause-specific Cox fits
+    # 원인별 Cox 모형 적합 확인
     assert len(result.cause_specific_hazards) >= 2
     for cause_id, cph_res in result.cause_specific_hazards.items():
         assert cph_res.concordance_index > 0.0
@@ -63,11 +63,11 @@ def test_competing_risks_fit_and_cif_estimation():
             assert cph_res.hazard_ratios[cov] > 0.0
             assert 0.0 <= cph_res.p_values[cov] <= 1.0
 
-    # Check milestone comparison dataframe
+    # 주요 시점 비교 데이터프레임 확인
     assert not result.milestone_comparison_df.empty
     assert "true_cif_pct" in result.milestone_comparison_df.columns
     assert "naive_km_pct" in result.milestone_comparison_df.columns
 
-    # Check insights
+    # 분석 인사이트 확인
     assert len(result.insights) >= 2
     assert any("competing" in ins.lower() or "bias" in ins.lower() for ins in result.insights)

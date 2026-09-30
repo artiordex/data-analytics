@@ -7,14 +7,11 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Competing Risks Survival Engine for Multi-Cause Churn & Failure Modes.
+"""다중 원인 이탈 및 실패 모드 경쟁 위험 생존 분석 엔진
 
-Implements Cumulative Incidence Function (CIF) via the Aalen-Johansen estimator
-and Cause-Specific Cox Proportional Hazards regression.
+Aalen-Johansen 추정량으로 누적발생함수(CIF)를 계산하고 원인별 Cox 비례위험 회귀를 수행함
 
-Addresses competing risks bias where standard Kaplan-Meier estimates overestimate
-churn risk by treating alternative failure modes (e.g., involuntary payment failure,
-fraud suspension) as independent right-censoring.
+다른 실패 원인(예: 결제 실패, 사기 정지)을 독립 우측 중도절단으로 처리하면 Kaplan-Meier가 이탈 위험을 과대 추정하는 경쟁 위험 편향을 다룸
 """
 
 from __future__ import annotations
@@ -39,7 +36,7 @@ DEFAULT_EVENT_NAMES = {
 
 @dataclass
 class CauseSummary:
-    """개별 경쟁 위험 원인별 발생 건수 및 최종 누적 발현율(CIF)을 저장함."""
+    """개별 경쟁 위험 원인별 발생 건수 및 최종 누적 발현율(CIF)을 저장함"""
 
     cause_id: int
     cause_name: str
@@ -47,18 +44,18 @@ class CauseSummary:
     percentage: float
     cif_milestones: dict[int, float]
     naive_km_milestones: dict[int, float]
-    bias_gap_pct: dict[int, float]  # (Naive KM - True CIF) in percentage points
+    bias_gap_pct: dict[int, float]  # (단순 KM - 실제 CIF), 단위는 %p
 
 
 @dataclass
 class CauseHazardRatio:
-    """원인특이적 Cox 비례위험 모형의 위험비(Hazard Ratio) 및 신뢰구간을 저장함."""
+    """원인특이적 Cox 비례위험 모형의 위험비(Hazard Ratio) 및 신뢰구간을 저장함"""
 
     cause_id: int
     cause_name: str
     concordance_index: float
     coefficients: dict[str, float]
-    hazard_ratios: dict[str, float]  # exp(coef)
+    hazard_ratios: dict[str, float]  # exp(계수)
     p_values: dict[str, float]
     ci_95: dict[str, tuple[float, float]]
     summary_df: pd.DataFrame
@@ -66,7 +63,7 @@ class CauseHazardRatio:
 
 @dataclass
 class CompetingRisksResult:
-    """Aalen-Johansen 누적 발현 함수 및 다원인 이탈 분석 종합 결과를 저장함."""
+    """Aalen-Johansen 누적 발현 함수 및 다원인 이탈 분석 종합 결과를 저장함"""
 
     total_subjects: int
     censored_count: int
@@ -79,7 +76,7 @@ class CompetingRisksResult:
 
 
 class CompetingRisksEngine:
-    """다양한 이탈 원인이 상호 경쟁하는 환경에서 Aalen-Johansen 기법으로 비모수적 발현율을 계산함."""
+    """다양한 이탈 원인이 상호 경쟁하는 환경에서 Aalen-Johansen 기법으로 비모수적 발현율을 계산함"""
 
     @classmethod
     def generate_saas_churn_dataset(
@@ -87,13 +84,13 @@ class CompetingRisksEngine:
         n_samples: int = 2000,
         seed: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic synthetic SaaS cohort data with competing churn causes.
+        """이탈 원인이 구분된 현실적인 합성 SaaS 코호트 데이터를 생성함
 
-        Events:
-        - 0: Active / Censored (Retained)
-        - 1: Voluntary Churn (Cancelled via UI, competitor switch)
-        - 2: Involuntary Churn (Payment card failed, dunning exhaustion)
-        - 3: Fraud / Terms Suspension (API abuse, suspicious activity)
+        사건 코드:
+        - 0: 이용 중 또는 중도절단(유지)
+        - 1: 자발적 이탈(UI 취소, 경쟁사 이동)
+        - 2: 비자발적 이탈(결제 실패, 연체 절차 종료)
+        - 3: 사기 또는 약관 위반 정지(API 악용, 의심 활동)
         """
         rng = np.random.default_rng(seed)
 
@@ -105,8 +102,8 @@ class CompetingRisksEngine:
         card_retries = rng.poisson(lam=0.4, size=n_samples)
         has_discount = rng.choice([0, 1], size=n_samples, p=[0.75, 0.25])
 
-        # Underlying latent hazard rates
-        # Voluntary churn risk: higher when low sessions, 1 seat, high tickets, discount
+        # 잠재 위험률
+        # 자발적 이탈 위험: 세션·좌석이 적고 문의·할인이 많을수록 증가
         vol_risk = (
             0.003
             - 0.00015 * np.log1p(weekly_sessions)
@@ -116,14 +113,14 @@ class CompetingRisksEngine:
         )
         vol_risk = np.clip(vol_risk, 0.0005, 0.05)
 
-        # Involuntary payment failure risk: driven heavily by card retries and low team seats
+        # 비자발적 결제 실패 위험: 카드 재시도 증가와 팀 좌석 감소에 큰 영향
         inv_risk = 0.001 + 0.0040 * card_retries + 0.0003 * (mrr > 100).astype(float) - 0.00015 * np.log1p(team_seats)
         inv_risk = np.clip(inv_risk, 0.0002, 0.04)
 
-        # Suspension risk: rare, small baseline + high API/ticket anomaly
+        # 이용 정지 위험: 기본 발생률은 낮고 API·문의 이상이 크면 증가
         susp_risk = 0.0003 + 0.0002 * (support_tickets > 4).astype(float)
 
-        # Observation window up to 365 days
+        # 관측 기간은 최대 365일
         max_days = 365
         t_vol = rng.exponential(scale=1.0 / vol_risk)
         t_inv = rng.exponential(scale=1.0 / inv_risk)
@@ -182,7 +179,7 @@ class CompetingRisksEngine:
         covariates: Sequence[str] | None = None,
         milestones: Sequence[int] = (30, 60, 90, 180, 365),
     ) -> CompetingRisksResult:
-        """Fits multi-cause Aalen-Johansen CIF and Cause-Specific Cox Regressions."""
+        """다중 원인 Aalen-Johansen CIF 및 원인별 Cox 회귀를 적합함"""
         data = df.copy()
         names = {**DEFAULT_EVENT_NAMES, **(event_names or {})}
 
@@ -194,12 +191,12 @@ class CompetingRisksEngine:
         censored_count = int(np.sum(events == 0))
         censored_pct = round((censored_count / n_total) * 100, 2)
 
-        # 1. Fit Aalen-Johansen CIF for each competing event cause
+        # 경쟁 사건 원인별 Aalen-Johansen 누적발생함수 적합
         aj_fitters: dict[int, AalenJohansenFitter] = {}
         km_fitters: dict[int, KaplanMeierFitter] = {}
         cause_summaries: dict[int, CauseSummary] = {}
 
-        # Collect union of event times for master CIF timeline
+        # 기준 CIF 시간축에 사용할 전체 사건 시점 수집
         all_event_times = sorted(np.unique(np.concatenate(([0.0], durations))))
         timeline_df = pd.DataFrame({"time": all_event_times})
 
@@ -208,7 +205,7 @@ class CompetingRisksEngine:
             count = int(np.sum(events == cause_id))
             pct = round((count / n_total) * 100, 2)
 
-            # Aalen-Johansen CIF
+            # Aalen-Johansen 누적발생함수
             aj = AalenJohansenFitter(calculate_variance=True)
             import warnings
 
@@ -217,12 +214,12 @@ class CompetingRisksEngine:
                 aj.fit(durations, events, event_of_interest=cause_id)
             aj_fitters[cause_id] = aj
 
-            # Naive Kaplan-Meier (treating other causes as ordinary right-censoring)
+            # 단순 Kaplan-Meier (다른 원인은 일반 우측 중도절단으로 처리)
             km = KaplanMeierFitter()
             km.fit(durations, event_observed=(events == cause_id).astype(int))
             km_fitters[cause_id] = km
 
-            # Extract step-wise CIF and Naive KM at milestones
+            # 주요 시점별 CIF·단순 KM 값 추출
             cif_series = aj.cumulative_density_.iloc[:, 0]
             naive_km_series = 1.0 - km.survival_function_.iloc[:, 0]
 
@@ -247,25 +244,25 @@ class CompetingRisksEngine:
                 bias_gap_pct=bias_ms,
             )
 
-            # Interpolate onto master timeline
+            # 기준 시간축에 맞춰 보간
             timeline_vals = [cls._query_step_function(cif_series, t) for t in all_event_times]
             timeline_df[f"cif_{cause_id}_{c_name.lower().replace(' ', '_')}"] = timeline_vals
 
-        # Cumulative incidence sum
+        # 누적 발생률 합계
         cif_cols = [c for c in timeline_df.columns if c.startswith("cif_")]
         timeline_df["cif_total_all_causes"] = timeline_df[cif_cols].sum(axis=1)
 
-        # 2. Fit Cause-Specific Cox Proportional Hazards for each event
+        # 사건별 원인 특이 Cox 비례위험 모형 적합
         cox_results: dict[int, CauseHazardRatio] = {}
         if covariates is not None and len(covariates) > 0:
             for cause_id in unique_events:
                 c_name = names.get(cause_id, f"Cause {cause_id}")
                 cols_to_use = [duration_col] + list(covariates)
                 cox_df = data[cols_to_use].copy()
-                # Target: 1 if this cause occurred, 0 if censored or any OTHER cause occurred
+                # 목표값: 해당 원인이면 1, 중도절단 또는 다른 원인이면 0
                 cox_df["event_target"] = (events == cause_id).astype(int)
 
-                # Remove invariant columns to avoid singularity
+                # 특이행렬을 막기 위해 상수 열 제거
                 valid_covars = [c for c in covariates if cox_df[c].nunique() > 1]
                 if not valid_covars:
                     continue
@@ -303,7 +300,7 @@ class CompetingRisksEngine:
                 except Exception as exc:
                     logger.warning("Cause-Specific Cox fit failed for cause %s (%s): %s", cause_id, c_name, exc)
 
-        # 3. Build Milestone Comparison Table
+        # 주요 시점 비교표 구성
         comparison_rows = []
         for cause_id, cs in cause_summaries.items():
             for m in milestones:
@@ -319,7 +316,7 @@ class CompetingRisksEngine:
                 )
         milestone_df = pd.DataFrame(comparison_rows)
 
-        # 4. Generate Strategic Insights
+        # 전략적 분석 결과 생성
         insights = cls._generate_insights(
             n_total=n_total,
             censored_pct=censored_pct,
@@ -341,7 +338,7 @@ class CompetingRisksEngine:
 
     @staticmethod
     def _query_step_function(series: pd.Series, t: float) -> float:
-        """Finds right-continuous step-function value at time t."""
+        """시각 t에서 우연속 계단 함수 값을 찾음"""
         sub = series[series.index <= t]
         if len(sub) == 0:
             return 0.0
@@ -362,7 +359,7 @@ class CompetingRisksEngine:
             f"{censored_pct:.1f}% remained active/censored."
         )
 
-        # Check maximum competing risk bias
+        # 경쟁 위험 편향의 최댓값 확인
         max_bias = 0.0
         max_bias_cause = ""
         max_bias_m = 0
@@ -379,7 +376,7 @@ class CompetingRisksEngine:
                 f"+{max_bias:.2f}% points at day {max_bias_m} due to treating other terminal events as uninformative censoring."
             )
 
-        # Highlight cause-specific hazard drivers
+        # 원인별 위험 요인 강조
         for cid, chr_res in cox_results.items():
             top_protective = []
             top_risk = []

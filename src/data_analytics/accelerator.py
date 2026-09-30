@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""High-Speed Monte Carlo Simulation & Quantitative Risk Accelerator using Numba JIT.
+"""Numba JIT 기반 고속 몬테카를로 모의실험 및 정량적 위험 가속기
 
-Accelerates stochastic customer financial path simulations and Value-at-Risk (VaR / CVaR)
-risk estimations by compiling numerical loops into native machine code via LLVM.
+고객의 확률적 재무 경로와 VaR/CVaR 위험을 추정함. 수치 반복문을 LLVM으로 네이티브 기계어 컴파일해 계산을 가속함
 """
 
 from __future__ import annotations
@@ -27,15 +26,15 @@ logger = logging.getLogger("data_analytics.accelerator")
 
 @dataclass
 class MonteCarloRiskResult:
-    """Numba 기반 몬테카를로 VaR 및 CVaR 리스크 추정 결과를 저장함."""
+    """Numba 기반 몬테카를로 VaR 및 CVaR 리스크 추정 결과를 저장함"""
     n_simulations: int
     horizon_months: int
     mean_projected_arr: float
     median_projected_arr: float
     std_projected_arr: float
-    var_95: float  # Value at Risk 95% (Downside shortfall vs Mean)
-    var_99: float  # Value at Risk 99%
-    cvar_95: float  # Conditional Value at Risk (Expected Shortfall in worst 5%)
+    var_95: float  # 95% VaR (평균 대비 하방 손실)
+    var_99: float  # 99% 신뢰수준 VaR
+    cvar_95: float  # CVaR (최악의 5% 구간 평균 손실)
     percentiles: dict[str, float]
     execution_time_ms: float
     risk_summary: str
@@ -43,7 +42,7 @@ class MonteCarloRiskResult:
 
 @dataclass
 class MonteCarloCLVResult:
-    """Numba 가속화 고객 생애 가치(CLV) 시뮬레이션 결과를 저장함."""
+    """Numba 가속화 고객 생애 가치(CLV) 시뮬레이션 결과를 저장함"""
     n_simulations: int
     horizon_months: int
     mean_clv: float
@@ -63,25 +62,25 @@ def _simulate_arr_core(
     growth_vol: float,
     months: int,
 ) -> np.ndarray:
-    """Numba-compiled JIT loop for 100,000+ stochastic business cashflow paths."""
+    """Numba로 JIT 컴파일한 사업 현금흐름 10만 개 이상 확률 경로 계산 루프"""
     results = np.zeros(n_sims, dtype=np.float64)
 
     for i in range(n_sims):
         mrr = mrr_0
         accumulated_revenue = 0.0
         for _ in range(months):
-            # Stochastic monthly churn rate shock (Gaussian bounded below by 0.001)
+            # 월별 이탈률의 확률 충격 (정규분포, 최솟값 0.001)
             churn = base_churn + np.random.normal(0.0, churn_vol)
             if churn < 0.001:
                 churn = 0.001
             elif churn > 0.99:
                 churn = 0.99
 
-            # Stochastic monthly new acquisition / expansion growth shock
+            # 월별 신규 고객·확장 성장률의 확률 충격
             growth = growth_mean + np.random.normal(0.0, growth_vol)
             growth = max(growth, -0.50)
 
-            # Evolve MRR
+            # MRR 갱신
             mrr = mrr * (1.0 - churn) * (1.0 + growth)
             accumulated_revenue += mrr
 
@@ -98,7 +97,7 @@ def _simulate_clv_core(
     monthly_discount_rate: float,
     max_months: int,
 ) -> np.ndarray:
-    """Numba-compiled stochastic customer lifespan and discounted cashflow simulation."""
+    """Numba로 JIT 컴파일한 고객 생애 기간 및 할인 현금흐름 확률 모의실험"""
     results = np.zeros(n_sims, dtype=np.float64)
 
     for i in range(n_sims):
@@ -107,16 +106,16 @@ def _simulate_clv_core(
         for m in range(1, max_months + 1):
             if not alive:
                 break
-            # Churn check: customer retains with probability monthly_retention
+            # 월별 유지율 확률에 따라 고객 잔존 여부 결정
             if np.random.random() > monthly_retention:
                 alive = False
                 continue
 
-            # Stochastic spend variation around ARPU (lognormal variation)
+            # ARPU 주변 지출 변동 (로그정규분포)
             spend_shock = np.random.normal(0.0, 0.20)
             spend = base_arpu * np.exp(spend_shock)
 
-            # Discount factor
+            # 할인 계수
             discount_factor = 1.0 / ((1.0 + monthly_discount_rate) ** m)
             discounted_ltv += spend * discount_factor
 
@@ -126,13 +125,13 @@ def _simulate_clv_core(
 
 
 class NumbaMonteCarloEngine:
-    """Numba JIT 컴파일을 활용하여 대규모 몬테카를로 시뮬레이션 및 포트폴리오 리스크 연산을 가속함."""
+    """Numba JIT 컴파일을 활용하여 대규모 몬테카를로 시뮬레이션 및 포트폴리오 리스크 연산을 가속함"""
 
     _warmed_up = False
 
     @classmethod
     def _warmup_jit(cls) -> None:
-        """Trigger JIT compilation with dummy inputs on initial invocation."""
+        """최초 실행 시 더미 입력값으로 JIT 컴파일을 수행함"""
         if not cls._warmed_up:
             _ = _simulate_arr_core(10, 1000.0, 0.05, 0.01, 0.05, 0.02, 3)
             _ = _simulate_clv_core(10, 50000.0, 0.95, 0.01, 6)
@@ -149,7 +148,7 @@ class NumbaMonteCarloEngine:
         horizon_months: int = 12,
         n_simulations: int = 100000,
     ) -> MonteCarloRiskResult:
-        """Runs 100k-iteration Monte Carlo simulation to project forward ARR and downside Value-at-Risk."""
+        """10만 회 몬테카를로 모의실험으로 향후 ARR과 하방 VaR를 추정함"""
         cls._warmup_jit()
 
         t0 = time.perf_counter()
@@ -168,7 +167,7 @@ class NumbaMonteCarloEngine:
         median_val = float(np.median(sim_arr))
         std_val = float(np.std(sim_arr))
 
-        # Downside Risk calculations
+        # 하방 위험 계산
         p5 = float(np.percentile(sim_arr, 5))
         p1 = float(np.percentile(sim_arr, 1))
         p10 = float(np.percentile(sim_arr, 10))
@@ -178,11 +177,11 @@ class NumbaMonteCarloEngine:
         p90 = float(np.percentile(sim_arr, 90))
         p95 = float(np.percentile(sim_arr, 95))
 
-        # VaR (Value at Risk): Difference between Expected Mean and 5th/1st Percentile
+        # VaR: 기댓값과 5·1 백분위수의 차이
         var_95 = max(0.0, mean_val - p5)
         var_99 = max(0.0, mean_val - p1)
 
-        # CVaR (Expected Shortfall 95%): Mean loss conditional on being below 5th percentile
+        # CVaR (95%): 5 백분위수 이하 구간의 평균 손실
         tail_5 = sim_arr[sim_arr <= p5]
         cvar_95 = max(0.0, mean_val - float(np.mean(tail_5))) if len(tail_5) > 0 else var_95
 
@@ -225,7 +224,7 @@ class NumbaMonteCarloEngine:
         horizon_months: int = 36,
         n_simulations: int = 50000,
     ) -> MonteCarloCLVResult:
-        """Simulates empirical CLV distribution with stochastic tenure and spend shocks."""
+        """확률적 이용 기간과 지출 충격을 반영해 경험적 CLV 분포를 모의실험함"""
         cls._warmup_jit()
 
         monthly_discount = (1.0 + annual_discount_rate) ** (1.0 / 12.0) - 1.0

@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Customer Churn Risk Predictive Modeling Engine."""
+"""고객 이탈 위험 예측 모형"""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ logger = logging.getLogger("data_analytics.churn_model")
 
 
 class ChurnModelEvaluation(NamedTuple):
-    """이탈 예측 모델의 분류 평가지표(ROC-AUC, F1, 혼동행렬)를 저장함."""
+    """이탈 예측 모델의 분류 평가지표(ROC-AUC, F1, 혼동행렬)를 저장함"""
     roc_auc: float
     precision: float
     recall: float
@@ -43,7 +43,7 @@ class ChurnModelEvaluation(NamedTuple):
 
 
 class ChurnPredictor:
-    """로지스틱 회귀 및 랜덤 포레스트 기반으로 고객 이탈 확률을 예측함."""
+    """로지스틱 회귀 및 랜덤 포레스트 기반으로 고객 이탈 확률을 예측함"""
 
     @classmethod
     def prepare_features(
@@ -55,12 +55,12 @@ class ChurnPredictor:
         amount_col: str = "amount",
         inactivity_days_threshold: int = 45,
     ) -> pd.DataFrame:
-        """Engineer user-level behavioral features from transaction history."""
+        """거래 이력에서 사용자 단위 행동 특성을 생성함"""
         df = tx_df.copy()
         df[date_col] = pd.to_datetime(df[date_col])
         reference_dt = df[date_col].max() + timedelta(days=1)
 
-        # 1. User aggregations
+        # 사용자별 집계
         grouped = (
             df.groupby(user_col)
             .agg(
@@ -77,10 +77,10 @@ class ChurnPredictor:
         grouped["tenure_days"] = (reference_dt - grouped["first_payment_date"]).dt.days
         grouped["payment_frequency_ratio"] = (grouped["transaction_count"] / (grouped["tenure_days"] + 1)).round(4)
 
-        # Churn Label: Inactive for >= threshold days
+        # 이탈 라벨: 기준 일수 이상 비활성
         grouped["is_churned"] = (grouped["days_since_last_payment"] >= inactivity_days_threshold).astype(int)
 
-        # Merge with user signups metadata if provided
+        # 가입 메타데이터가 있으면 결합
         if users_df is not None:
             u_clean = users_df[[user_col, "channel", "initial_plan"]].copy()
             grouped = pd.merge(grouped, u_clean, on=user_col, how="left")
@@ -94,7 +94,7 @@ class ChurnPredictor:
         model_type: str = "random_forest",
         user_col: str = "user_id",
     ) -> tuple[pd.DataFrame, ChurnModelEvaluation]:
-        """Train classifier and assign churn probability scores to all customers."""
+        """분류기를 학습하고 전체 고객의 이탈 확률 점수를 산출함"""
         df = feature_df.copy()
 
         feature_cols = [
@@ -105,7 +105,7 @@ class ChurnPredictor:
             "payment_frequency_ratio",
         ]
 
-        # One-hot encode categorical features if present
+        # 범주형 특성이 있으면 원-핫 인코딩
         if "channel" in df.columns:
             df = pd.get_dummies(df, columns=["channel"], drop_first=True)
         if "initial_plan" in df.columns:
@@ -118,7 +118,7 @@ class ChurnPredictor:
         X = df[feature_cols].fillna(0)
         y = df["is_churned"]
 
-        # Ensure we have both classes
+        # 두 클래스가 모두 있는지 확인
         if len(y.unique()) < 2:
             raise ValueError("Target variable requires both churned (1) and active (0) instances.")
 
@@ -137,7 +137,7 @@ class ChurnPredictor:
             model.fit(X_train, y_train)
             importances = dict(zip(feature_cols, np.round(model.feature_importances_, 4)))
 
-        # Evaluate on test set
+        # 테스트 세트에서 평가
         X_test_eval = X_test_scaled if model_type == "logistic_regression" else X_test
         y_pred = model.predict(X_test_eval)
         y_prob_test = model.predict_proba(X_test_eval)[:, 1]
@@ -147,11 +147,11 @@ class ChurnPredictor:
         rec = float(recall_score(y_test, y_pred, zero_division=0))
         f1 = float(f1_score(y_test, y_pred, zero_division=0))
 
-        # Predict probabilities across full dataset
+        # 전체 데이터의 확률 예측
         X_full = scaler.transform(X) if model_type == "logistic_regression" else X
         df["churn_probability"] = np.round(model.predict_proba(X_full)[:, 1], 4)
 
-        # Risk tier assignment
+        # 위험 등급 지정
         def assign_risk(prob: float) -> str:
             if prob >= 0.75:
                 return "CRITICAL"
@@ -175,7 +175,7 @@ class ChurnPredictor:
             high_risk_customers_count=high_risk_count,
         )
 
-        # Result dataframe with relevant columns
+        # 필요한 열로 결과 데이터프레임 구성
         cols_to_keep = [
             user_col,
             "total_spend",

@@ -1,4 +1,4 @@
-"""Unit and integration tests for Contractual Cohort CLV and SaaS Unit Economics Engine."""
+"""계약형 코호트 CLV 및 SaaS 단위 경제성 엔진 단위·통합 테스트"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def test_generate_subscription_cohorts():
     assert "tenure_month" in df.columns
     assert "mrr" in df.columns
 
-    # Verify tenure months span 0 to 5
+    # 이용 기간이 0~5개월인지 확인
     assert df["tenure_month"].min() == 0
     assert df["tenure_month"].max() <= 5
     assert (df["mrr"] > 0).all()
@@ -39,25 +39,25 @@ def test_cohort_clv_fit_and_economics():
     )
 
     assert isinstance(result, CohortCLVResult)
-    # Check user count matrix
+    # 사용자 수 행렬 확인
     assert not result.cohort_user_matrix.empty
     assert result.cohort_user_matrix.shape[0] == 12
 
-    # Check retention rate matrix
+    # 유지율 행렬 확인
     assert not result.cohort_retention_rate_matrix.empty
     assert (result.cohort_retention_rate_matrix.iloc[:, 0] == 1.0).all()
 
-    # Check NRR matrix
+    # NRR 행렬 확인
     assert not result.cohort_nrr_matrix.empty
     assert (result.cohort_nrr_matrix.iloc[:, 0] == 1.0).all()
 
-    # Check curve fitting
+    # 곡선 적합 확인
     assert isinstance(result.best_retention_model, RetentionCurveFit)
     assert result.best_retention_model.r_squared > 0.50
     assert 0.0 <= result.best_retention_model.projected_retention_m12 <= 1.0
     assert 0.0 <= result.best_retention_model.projected_retention_m36 <= 1.0
 
-    # Check SaaS scorecard
+    # SaaS 평가표 확인
     card = result.scorecard
     assert isinstance(card, SaaSScorecard)
     assert card.arpu_monthly > 0.0
@@ -70,6 +70,6 @@ def test_cohort_clv_fit_and_economics():
     assert card.rule_of_40_score != 0.0
     assert card.quick_ratio > 0.0
 
-    # Check insights
+    # 분석 인사이트 확인
     assert len(result.insights) >= 3
     assert any("LTV/CAC" in ins for ins in result.insights)

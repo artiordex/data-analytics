@@ -7,13 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Causal Mediation Analysis Engine (Direct & Indirect Mechanism Decomposition).
+"""인과 매개 분석 엔진(직접·간접 효과 분해)
 
-Decomposes the total causal effect of a product feature/intervention into:
-1. Natural Direct Effect (NDE): Effect operating directly on the outcome.
-2. Natural Indirect Effect (NIE): Effect operating through the hypothesized mediator.
-3. Proportion Mediated (PM): Percentage of the effect explained by the mechanism.
-Includes Sobel asymptotic test, delta-method standard errors, and bootstrap confidence intervals.
+제품 기능이나 개입의 전체 인과 효과를 자연 직접 효과(NDE), 매개 변수를 통한 자연 간접 효과(NIE), 매개 비율(PM)로 분해함. Sobel 점근 검정, 델타 방법 표준 오차, 부트스트랩 신뢰구간을 제공함
 """
 
 from __future__ import annotations
@@ -31,7 +27,7 @@ logger = logging.getLogger("data_analytics.mediation")
 
 @dataclass
 class MediationResult:
-    """인과 매개분석의 총 효과, 자연 직접 효과(NDE), 자연 간접 효과(NIE) 및 매개 비율을 저장함."""
+    """인과 매개분석의 총 효과, 자연 직접 효과(NDE), 자연 간접 효과(NIE) 및 매개 비율을 저장함"""
     treatment_var: str
     mediator_var: str
     outcome_var: str
@@ -40,15 +36,15 @@ class MediationResult:
     natural_direct_effect: float
     direct_effect_p_value: float
     natural_indirect_effect: float
-    indirect_effect_p_value: float  # Sobel test p-value
-    proportion_mediated: float  # NIE / Total Effect (percentage)
+    indirect_effect_p_value: float  # Sobel 검정 p값
+    proportion_mediated: float  # NIE / 총효과(비율)
     sobel_z_stat: float
     ci_95_indirect: tuple[float, float]
     summary_text: str
 
 
 class CausalMediationEngine:
-    """처치가 중간 매개자를 거쳐 결과에 미치는 직간접 인과 메커니즘을 통계적으로 분해함."""
+    """처치가 중간 매개자를 거쳐 결과에 미치는 직간접 인과 메커니즘을 통계적으로 분해함"""
 
     @classmethod
     def fit_mediation(
@@ -61,7 +57,7 @@ class CausalMediationEngine:
         n_bootstraps: int = 500,
         random_state: int = 42,
     ) -> MediationResult:
-        """Estimates direct, indirect, and proportion mediated effects using path analysis."""
+        """경로 분석으로 직접 효과, 간접 효과, 매개 비율을 추정함"""
         clean_df = df.dropna().copy()
         covariates = covariate_cols or []
 
@@ -69,7 +65,7 @@ class CausalMediationEngine:
         Y = clean_df[outcome_col].values.astype(float)
 
         # -------------------------------------------------------------
-        # 1. Total Effect Model: Y ~ T + X
+        # 총효과 모형: Y ~ T + X
         # -------------------------------------------------------------
         tot_X_cols = [treatment_col] + covariates
         tot_X = sm.add_constant(clean_df[tot_X_cols])
@@ -78,7 +74,7 @@ class CausalMediationEngine:
         tot_p = float(tot_model.pvalues[treatment_col])
 
         # -------------------------------------------------------------
-        # 2. Mediator Model: M ~ T + X  (Path a)
+        # 매개변수 모형: M ~ T + X(경로 a)
         # -------------------------------------------------------------
         med_X_cols = [treatment_col] + covariates
         med_X = sm.add_constant(clean_df[med_X_cols])
@@ -87,37 +83,37 @@ class CausalMediationEngine:
         path_a_se = float(med_model.bse[treatment_col])
 
         # -------------------------------------------------------------
-        # 3. Outcome Model: Y ~ T + M + X  (Path c' and Path b)
+        # 결과 모형: Y ~ T + M + X(경로 c'와 b)
         # -------------------------------------------------------------
         out_X_cols = [treatment_col, mediator_col] + covariates
         out_X = sm.add_constant(clean_df[out_X_cols])
         out_model = sm.OLS(Y, out_X).fit()
-        direct_effect = float(out_model.params[treatment_col])  # Path c' (NDE)
+        direct_effect = float(out_model.params[treatment_col])  # 경로 c'(직접효과 NDE)
         dir_p = float(out_model.pvalues[treatment_col])
-        path_b = float(out_model.params[mediator_col])  # Path b
+        path_b = float(out_model.params[mediator_col])  # 경로 b
         path_b_se = float(out_model.bse[mediator_col])
 
         # -------------------------------------------------------------
-        # 4. Indirect Effect (NIE) = Path a * Path b
+        # 간접효과(NIE) = 경로 a * 경로 b
         # -------------------------------------------------------------
         indirect_effect = path_a * path_b
-        # Sobel standard error: sqrt(a^2 * s_b^2 + b^2 * s_a^2)
+        # Sobel 표준오차: sqrt(a^2 * s_b^2 + b^2 * s_a^2)
         sobel_se = float(np.sqrt((path_a**2) * (path_b_se**2) + (path_b**2) * (path_a_se**2)))
         sobel_z = indirect_effect / max(sobel_se, 1e-9)
         sobel_p = float(2.0 * (1.0 - stats.norm.cdf(np.abs(sobel_z))))
 
-        # Proportion Mediated
+        # 매개 비율
         pm = (indirect_effect / total_effect) if np.abs(total_effect) > 1e-9 else 0.0
         pm = float(np.clip(pm, 0.0, 1.0))
 
-        # Bootstrap 95% Confidence Interval for indirect effect
+        # 간접효과의 부트스트랩 95% 신뢰구간
         np.random.seed(random_state)
         n = len(clean_df)
         boot_indirects = []
         for _ in range(n_bootstraps):
             idx = np.random.choice(n, size=n, replace=True)
             b_clean = clean_df.iloc[idx]
-            # Fast regressions
+            # 고속 회귀 분석
             b_med = sm.OLS(b_clean[mediator_col].values, sm.add_constant(b_clean[[treatment_col] + covariates])).fit()
             b_out = sm.OLS(
                 b_clean[outcome_col].values, sm.add_constant(b_clean[[treatment_col, mediator_col] + covariates])
@@ -161,20 +157,20 @@ class CausalMediationEngine:
         n_samples: int = 1500,
         random_state: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic SaaS feature experiment data with true causal mediation."""
+        """실제 인과 매개 효과가 설정된 SaaS 기능 실험 데이터를 생성함"""
         np.random.seed(random_state)
 
-        # Treatment T: New Onboarding Workflow (1 = New, 0 = Old)
+        # 처리 변수 T: 신규 온보딩 절차(1=신규, 0=기존)
         T = np.random.choice([0, 1], size=n_samples, p=[0.5, 0.5])
         user_tenure_days = np.random.exponential(30, size=n_samples)
 
-        # Mediator M: Number of workspace collaboration invites sent in Week 1
-        # New workflow directly boosts invites (Path a = +3.5 invites)
+        # 매개변수 M: 첫 주에 보낸 워크스페이스 협업 초대 수
+        # 새 업무 흐름이 초대 수를 직접 늘림(경로 a = +3.5회)
         M = 2.0 + 3.5 * T + 0.05 * user_tenure_days + np.random.normal(0, 1.2, size=n_samples)
         M = np.maximum(M, 0.0).round(1)
 
-        # Outcome Y: 30-Day Customer LTV / Retention Value in KRW (in thousands)
-        # Directly boosted by T (Path c' = +25k) AND mediated by M (Path b = +15k per invite)
+        # 결과 Y: 30일 고객 LTV/유지 가치(천 원 단위)
+        # T의 직접효과(경로 c' = +25k)와 M을 통한 매개효과(초대 1회당 경로 b = +15k)
         Y = 50.0 + 25.0 * T + 15.0 * M + 0.3 * user_tenure_days + np.random.normal(0, 8.0, size=n_samples)
         Y = np.maximum(Y, 10.0).round(1)
 

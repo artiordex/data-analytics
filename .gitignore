@@ -1,4 +1,4 @@
-# Python
+# Python 캐시·빌드
 __pycache__/
 *.py[cod]
 *$py.class
@@ -20,22 +20,22 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual Environments
+# 가상 환경
 .venv/
 env/
 venv/
 ENV/
 
-# Testing & Linting
+# 테스트·정적 검사
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Jupyter Notebook Checkpoints
+# Jupyter 노트북 자동 저장
 .ipynb_checkpoints/
 */.ipynb_checkpoints/*
 
-# Local data & environment
+# 로컬 데이터·환경 설정
 .env
 .env.local
 data/raw/*
@@ -43,7 +43,7 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 
-# Outputs (allow sample reports, ignore heavy exports)
+# 결과물(샘플 보고서는 유지하고 대용량 내보내기는 제외)
 outputs/figures/*
 !outputs/figures/.gitkeep
 outputs/reports/*
@@ -53,9 +53,8 @@ outputs/exports/*
 outputs/*.json
 outputs/*.duckdb
 
-# OS & Editors
+# 운영체제·편집기
 .DS_Store
 Thumbs.db
 .vscode/
 *.code-snippets
-

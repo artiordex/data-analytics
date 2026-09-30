@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Synthetic Control Method (SCM) & Interrupted Time Series (ITSA) Engine.
+"""합성통제법(SCM) 및 중단 시계열 분석(ITSA) 엔진
 
-Implements Abadie, Diamond, and Hainmueller (2010) Synthetic Control estimator
-via constrained convex optimization (w_j >= 0, sum(w_j) = 1) with in-space placebo tests
-and segmented OLS regression for quasi-experimental macro policy/intervention evaluation.
+제약 볼록 최적화(w_j >= 0, sum(w_j) = 1)를 이용한 Abadie·Diamond·Hainmueller(2010) 합성통제 추정량, 공간 내 위약 검정, 준실험 정책·개입 평가용 구간별 OLS 회귀를 구현함
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ logger = logging.getLogger("data_analytics.synthetic_control")
 
 @dataclass
 class SCMResult:
-    """합성 대조군 가중치 최적화 결과 및 플라시보 순열 검정 p-value를 저장함."""
+    """합성 대조군 가중치 최적화 결과 및 플라시보 순열 검정 p-value를 저장함"""
     treated_unit: str
     intervention_time: Any
     donor_weights: dict[str, float]
@@ -47,7 +45,7 @@ class SCMResult:
 
 @dataclass
 class ITSAResult:
-    """중단 시계열 회귀분석 기반 개입 시점의 수준 및 기울기 변화 추정치를 저장함."""
+    """중단 시계열 회귀분석 기반 개입 시점의 수준 및 기울기 변화 추정치를 저장함"""
     intervention_time: Any
     baseline_level: float
     baseline_trend: float
@@ -61,7 +59,7 @@ class ITSAResult:
 
 
 class SyntheticControlEngine:
-    """단일 처치 대상에 대해 공여군(Donor Pool)의 볼록 결합으로 반사실적 대조군을 합성함."""
+    """단일 처치 대상에 대해 공여군(Donor Pool)의 볼록 결합으로 반사실적 대조군을 합성함"""
 
     @classmethod
     def fit_synthetic_control(
@@ -73,8 +71,8 @@ class SyntheticControlEngine:
         treated_unit: str,
         intervention_time: Any,
     ) -> SCMResult:
-        """Estimates counterfactual trajectory using convex combination of unexposed donor units."""
-        # Pivot panel: Rows = time, Columns = unit, Values = outcome
+        """비노출 공여 단위의 볼록 결합으로 반사실적 추이를 추정함"""
+        # 패널 변환: 행은 시간, 열은 단위, 값은 결과 변수
         pivot = panel_df.pivot(index=time_col, columns=unit_col, values=outcome_col).dropna()
         times = pivot.index.tolist()
 
@@ -99,12 +97,12 @@ class SyntheticControlEngine:
 
         n_donors = len(donor_units)
 
-        # Objective function: min || Y1_pre - Y0_pre @ w ||^2
+        # 목적 함수: min || Y1_pre - Y0_pre @ w ||^2
         def objective(w: np.ndarray) -> float:
             diff = Y1_pre - Y0_pre @ w
             return float(np.sum(diff**2))
 
-        # Constraints: sum(w) = 1, w_j >= 0
+        # 제약조건: sum(w) = 1, w_j >= 0
         constraints = {"type": "eq", "fun": lambda w: np.sum(w) - 1.0}
         bounds = [(0.0, 1.0) for _ in range(n_donors)]
         initial_w = np.ones(n_donors) / n_donors
@@ -121,7 +119,7 @@ class SyntheticControlEngine:
 
         donor_weights = {unit: round(float(w), 4) for unit, w in zip(donor_units, optimal_w) if w > 0.001}
 
-        # Trajectories
+        # 변화 궤적
         Y0_all = pivot[donor_units].values
         synthetic_trajectory = Y0_all @ optimal_w
         factual_trajectory = pivot[treated_unit].values
@@ -136,7 +134,7 @@ class SyntheticControlEngine:
         avg_effect = float(np.mean(post_diff))
         cum_effect = float(np.sum(post_diff))
 
-        # In-space Placebo Test (Permutation p-value across donor units)
+        # 공여 단위 간 순열 p값을 이용한 공간 위약 검정
         placebo_ratios: list[float] = []
         for donor in donor_units:
             other_donors = [d for d in donor_units if d != donor]
@@ -164,7 +162,7 @@ class SyntheticControlEngine:
             p_ratio = p_post_rmspe / max(p_pre_rmspe, 1e-6)
             placebo_ratios.append(p_ratio)
 
-        # p-value = fraction of placebo ratios >= treated ratio
+        # p값은 위약 비율이 처리 비율 이상인 비율
         if placebo_ratios:
             p_val = float(np.mean([1.0 if pr >= rmspe_ratio else 0.0 for pr in placebo_ratios]))
         else:
@@ -193,14 +191,14 @@ class SyntheticControlEngine:
         outcome_col: str,
         intervention_time: Any,
     ) -> ITSAResult:
-        """Segmented OLS regression to test immediate level change and trend alteration."""
+        """즉각적인 수준 변화와 추세 변화를 검정하는 구간별 OLS 회귀"""
         sorted_df = df.sort_values(time_col).reset_index(drop=True)
 
         n = len(sorted_df)
         t_seq = np.arange(n)
         d_step = (sorted_df[time_col] >= intervention_time).astype(int).values
 
-        # Time since intervention
+        # 개입 후 경과 시간
         post_idx = np.where(d_step == 1)[0]
         t_since = np.zeros(n)
         if len(post_idx) > 0:
@@ -209,7 +207,7 @@ class SyntheticControlEngine:
 
         y = sorted_df[outcome_col].values.astype(float)
 
-        # Regress: Y = beta0 + beta1 * t_seq + beta2 * d_step + beta3 * t_since + eps
+        # 회귀식: Y = beta0 + beta1 * t_seq + beta2 * d_step + beta3 * t_since + eps
         X = pd.DataFrame(
             {
                 "const": 1.0,
@@ -260,18 +258,18 @@ class SyntheticControlEngine:
         true_effect: float = 120.0,
         random_state: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic regional or market cohort panel data."""
+        """지역 또는 시장 코호트의 현실적인 패널 데이터를 생성함"""
         np.random.seed(random_state)
         total_periods = n_pre + n_post
         times = [f"2025-M{m + 1:02d}" for m in range(total_periods)]
 
-        # Latent common factors
+        # 잠재 공통 요인
         trend = np.linspace(100, 250, total_periods)
         seasonality = 20 * np.sin(np.linspace(0, 3 * np.pi, total_periods))
 
         rows = []
 
-        # Synthetic weights: 0.5 * Region_1 + 0.3 * Region_2 + 0.2 * Region_3
+        # 가상 가중치: 0.5 * Region_1 + 0.3 * Region_2 + 0.2 * Region_3
         loadings = {
             "Region_Control_1": 1.1,
             "Region_Control_2": 0.85,
@@ -283,14 +281,14 @@ class SyntheticControlEngine:
         for t_idx, t in enumerate(times):
             base_val = trend[t_idx] + seasonality[t_idx]
 
-            # Generate controls
+            # 대조군 생성
             control_vals = {}
             for reg, factor in loadings.items():
                 val = base_val * factor + np.random.normal(0, 3)
                 control_vals[reg] = val
                 rows.append({"region": reg, "period": t, "revenue": round(val, 2)})
 
-            # Treated: Target Seoul is convex combination + noise + true_effect (in post)
+            # 처리 대상 서울은 볼록결합, 잡음, 사후 실제 효과를 더해 생성
             seoul_synth = (
                 0.5 * control_vals["Region_Control_1"]
                 + 0.3 * control_vals["Region_Control_2"]

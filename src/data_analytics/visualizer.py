@@ -7,7 +7,7 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Visualizer Module with Seaborn, Matplotlib, and Korean Font Support."""
+"""Seaborn·Matplotlib 및 한글 글꼴을 지원하는 시각화 모듈"""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ logger = logging.getLogger("data_analytics.visualizer")
 
 
 class Visualizer:
-    """Seaborn 및 Matplotlib 기반으로 한글 폰트를 지원하는 고품질 비즈니스 분석 시각화 차트를 생성함."""
+    """Seaborn 및 Matplotlib 기반으로 한글 폰트를 지원하는 고품질 비즈니스 분석 시각화 차트를 생성함"""
 
     def __init__(self, output_dir: Path | None = None):
         self.output_dir = output_dir or FIGURES_DIR
@@ -34,7 +34,7 @@ class Visualizer:
         setup_korean_font()
 
     def save_current_figure(self, filename: str) -> Path:
-        """Save active figure with high DPI and return resolved path."""
+        """활성 그림을 고해상도로 저장하고 확인된 경로를 반환함"""
         target_path = self.output_dir / filename
         plt.savefig(target_path, bbox_inches="tight")
         plt.close()
@@ -47,14 +47,14 @@ class Visualizer:
         filename: str = "mrr_growth_trend.png",
         title: str = "월간 반복 매출(MRR) 및 결제 사용자 추이",
     ) -> Path:
-        """Plot dual-axis MRR bar chart with Paying Users line overlay."""
+        """유료 사용자 선 그래프를 겹쳐 월 반복 매출 막대 그래프를 그림"""
         fig, ax1 = plt.subplots(figsize=(12, 6))
 
-        # Format dates for x-axis
+        # x축 날짜 형식 지정
         periods = mrr_df["period"].dt.strftime("%Y-%m")
         x = np.arange(len(periods))
 
-        # Bar chart for MRR
+        # MRR 막대 차트
         bars = ax1.bar(x, mrr_df["mrr"] / 10_000, width=0.55, color="#2b5c8f", alpha=0.85, label="MRR (만원)")
         ax1.set_ylabel("월간 반복 매출 (만원)", color="#2b5c8f", fontsize=11, fontweight="bold")
         ax1.set_xticks(x)
@@ -62,7 +62,7 @@ class Visualizer:
         ax1.yaxis.set_major_formatter(ticker.FuncFormatter(lambda val, _: f"{val:,.0f}"))
         ax1.grid(axis="y", linestyle="--", alpha=0.4)
 
-        # Value labels on bars
+        # 막대에 값 표시
         for bar in bars:
             height = bar.get_height()
             ax1.annotate(
@@ -77,14 +77,14 @@ class Visualizer:
                 color="#1a365d",
             )
 
-        # Line chart for Paying Users on secondary axis
+        # 보조축에 유료 사용자 수 선 그래프 표시
         ax2 = ax1.twinx()
         ax2.plot(x, mrr_df["paying_users"], color="#e67e22", marker="o", linewidth=2.5, label="유료 고객 수 (명)")
         ax2.set_ylabel("유료 고객 수 (명)", color="#e67e22", fontsize=11, fontweight="bold")
         ax2.yaxis.set_major_formatter(ticker.FuncFormatter(lambda val, _: f"{val:,.0f}"))
         ax2.grid(False)
 
-        # Title and combined legend
+        # 제목과 통합 범례
         plt.title(title, fontsize=14, fontweight="bold", pad=15)
         lines1, labels1 = ax1.get_legend_handles_labels()
         lines2, labels2 = ax2.get_legend_handles_labels()
@@ -98,13 +98,13 @@ class Visualizer:
         filename: str = "cohort_retention_heatmap.png",
         title: str = "월별 코호트 잔존율 (Cohort Retention Rate, %)",
     ) -> Path:
-        """Plot triangular cohort retention heatmap with custom color gradients."""
+        """사용자 지정 색상으로 삼각형 코호트 리텐션 히트맵을 그림"""
         fig, ax = plt.subplots(figsize=(11, 7))
 
-        # Format cohort labels
+        # 코호트 레이블 형식 지정
         y_labels = [str(idx) for idx in retention_matrix.index]
 
-        # Use Seaborn heatmap
+        # Seaborn 히트맵 사용
         sns.heatmap(
             retention_matrix,
             annot=True,
@@ -131,7 +131,7 @@ class Visualizer:
         filename: str = "funnel_conversion.png",
         title: str = "서비스 전환 퍼널 및 이탈 분석 (Funnel Conversion)",
     ) -> Path:
-        """Plot horizontal conversion funnel chart."""
+        """가로형 전환 퍼널 그래프를 그림"""
         fig, ax = plt.subplots(figsize=(10, 6))
 
         stages = funnel_df["stage"].tolist()
@@ -175,7 +175,7 @@ class Visualizer:
         filename: str = "acquisition_channel_dist.png",
         title: str = "고객 획득 채널별 유입 비중",
     ) -> Path:
-        """Plot acquisition channel donut/bar breakdown."""
+        """유입 채널 구성을 도넛형 또는 막대형 그래프로 그림"""
         fig, ax = plt.subplots(figsize=(8, 6))
         counts = df[channel_col].value_counts()
         colors = sns.color_palette("Blues_r", len(counts))

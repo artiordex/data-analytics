@@ -1,20 +1,17 @@
 # =============================================================================
 # 파일명: doubly_robust.py
 # 경로: src/data_analytics/doubly_robust.py
-# 목적: AIPW 기반 이중 강건(Doubly Robust) 인과추론 및 선택 편향을 보정함
+# 목적: AIPW 기반 이중 강건 인과추론 및 선택 편향을 보정함
 # 작성자: 개발팀
 # 작성일: 2026-09-30
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Doubly Robust Causal Estimation & Inverse Probability Weighting (AIPW / IPTW) Engine.
+"""이중 강건 인과 추정 및 역확률 가중(AIPW/IPTW) 엔진
 
-Implements Augmented Inverse Probability Weighting (AIPW), Inverse Probability
-of Treatment Weighting (IPTW), and Regression Adjustment (G-Computation).
+증강 역확률 가중(AIPW), 처치 역확률 가중(IPTW), 회귀 보정(G-계산)을 구현함
 
-AIPW possesses the 'double robustness' property: if either the propensity score
-model (treatment assignment) OR the outcome regression model is correctly specified,
-the causal treatment effect estimate remains asymptotically unbiased and efficient.
+이중 강건성에 따라 성향점수 모형(처치 할당) 또는 결과 회귀 모형 중 하나만 올바르게 설정되어도 인과 효과 추정치가 점근적으로 불편하고 효율적임
 """
 
 from __future__ import annotations
@@ -33,7 +30,7 @@ logger = logging.getLogger("data_analytics.doubly_robust")
 
 @dataclass
 class EstimatorComparison:
-    """단순 평균, 회귀 보정, 역확률 가중, 이중 강건 추정치 간의 편향 비교를 저장함."""
+    """단순 평균, 회귀 보정, 역확률 가중, 이중 강건 추정치 간의 편향 비교를 저장함"""
 
     naive_difference: float
     naive_p_value: float
@@ -45,12 +42,12 @@ class EstimatorComparison:
     aipw_se: float
     aipw_ci_95: tuple[float, float]
     aipw_p_value: float
-    confounding_bias_gap: float  # Naive - AIPW
+    confounding_bias_gap: float  # 단순 추정치 - AIPW
 
 
 @dataclass
 class DoublyRobustResult:
-    """AIPW(Augmented IPW) 기반 인과 처치 효과 및 표준오차 추정 결과를 저장함."""
+    """AIPW(Augmented IPW) 기반 인과 처치 효과 및 표준오차 추정 결과를 저장함"""
 
     total_samples: int
     treated_count: int
@@ -64,7 +61,7 @@ class DoublyRobustResult:
 
 
 class DoublyRobustEngine:
-    """성향점수 모형과 결과 예측 모형 중 하나만 올바르게 설정되어도 일치성을 보장하는 이중 강건 인과추론을 수행함."""
+    """성향점수 모형과 결과 예측 모형 중 하나만 올바르게 설정되어도 일치성을 보장하는 이중 강건 인과추론을 수행함"""
 
     @classmethod
     def generate_confounded_saas_experiment(
@@ -73,7 +70,7 @@ class DoublyRobustEngine:
         true_ate: float = 15.0,
         seed: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic observational SaaS data with strong treatment selection bias."""
+        """강한 처치 선택 편향이 포함된 현실적인 관측 SaaS 데이터를 생성함"""
         rng = np.random.default_rng(seed)
 
         user_ids = [f"USR-{1000 + i}" for i in range(n_samples)]
@@ -82,24 +79,24 @@ class DoublyRobustEngine:
         weekly_active_days = rng.integers(1, 8, size=n_samples)
         support_tickets = rng.poisson(lam=1.5, size=n_samples)
 
-        # Standardized confounders
+        # 표준화된 교란 변수
         z_spend = (prior_spend - prior_spend.mean()) / prior_spend.std()
         z_tenure = (tenure_months - tenure_months.mean()) / tenure_months.std()
         z_active = (weekly_active_days - weekly_active_days.mean()) / weekly_active_days.std()
         z_tickets = (support_tickets - support_tickets.mean()) / support_tickets.std()
 
-        # Selection bias: VIP users (high spend, high tenure) are far more likely to receive promotion
+        # 선택 편향: 지출·이용 기간이 큰 VIP 사용자는 프로모션을 받을 가능성이 높음
         selection_logit = 0.65 * z_spend + 0.40 * z_tenure + 0.30 * z_active - 0.25 * z_tickets - 0.15
         propensity = 1.0 / (1.0 + np.exp(-selection_logit))
         treatment = (rng.uniform(0, 1, size=n_samples) < propensity).astype(int)
 
-        # Outcome generation: baseline + true ATE + confounding effects + noise
+        # 결과 생성: 기준값 + 실제 ATE + 교란 효과 + 잡음
         baseline_revenue = (
             50.0 + 0.55 * prior_spend + 1.8 * tenure_months + 4.2 * weekly_active_days - 2.5 * support_tickets
         )
         noise = rng.normal(0, 8.0, size=n_samples)
 
-        # Observed revenue: receives treatment lift if treated
+        # 관측 매출: 처치군에는 처치 효과 반영
         revenue = baseline_revenue + true_ate * treatment + noise
 
         return pd.DataFrame(
@@ -123,7 +120,7 @@ class DoublyRobustEngine:
         covariate_cols: Sequence[str] | None = None,
         clip_bounds: tuple[float, float] = (0.02, 0.98),
     ) -> DoublyRobustResult:
-        """Computes AIPW Doubly Robust effect, IPTW, and Regression Adjustment."""
+        """AIPW 이중 강건 효과, IPTW, 회귀 보정 추정치를 계산함"""
         data = df.copy()
         n_total = len(data)
 
@@ -138,20 +135,20 @@ class DoublyRobustEngine:
 
         x = data[list(covariate_cols)].values.astype(float)
 
-        # 1. Naive Difference in Means
+        # 단순 평균 차이
         y1_mean = float(np.mean(y[w == 1]))
         y0_mean = float(np.mean(y[w == 0]))
         naive_diff = y1_mean - y0_mean
         tt_res = stats.ttest_ind(y[w == 1], y[w == 0], equal_var=False)
         naive_p = float(np.asarray(tt_res.pvalue).item())
 
-        # 2. Propensity Score Model e(X) = P(W = 1 | X)
+        # 성향점수 모형 e(X) = P(W = 1 | X)
         ps_model = LogisticRegression(max_iter=500)
         ps_model.fit(x, w)
         e_hat_raw = ps_model.predict_proba(x)[:, 1]
         e_hat = np.clip(e_hat_raw, clip_bounds[0], clip_bounds[1])
 
-        # Propensity score common support diagnostics
+        # 성향점수 공통 지지 영역 진단
         treated_ps = e_hat[w == 1]
         control_ps = e_hat[w == 0]
         overlap_df = pd.DataFrame(
@@ -172,19 +169,19 @@ class DoublyRobustEngine:
             }
         )
 
-        # 3. Inverse Probability of Treatment Weighting (IPTW / Horvitz-Thompson)
+        # 역확률 처치 가중 (IPTW / Horvitz-Thompson)
         iptw_weights_1 = w / e_hat
         iptw_weights_0 = (1.0 - w) / (1.0 - e_hat)
         iptw_mean_1 = np.sum(iptw_weights_1 * y) / np.sum(iptw_weights_1)
         iptw_mean_0 = np.sum(iptw_weights_0 * y) / np.sum(iptw_weights_0)
         iptw_tau = float(iptw_mean_1 - iptw_mean_0)
 
-        # IPTW standard error via influence function
+        # 영향 함수 기반 IPTW 표준오차
         iptw_psi = (iptw_weights_1 * (y - iptw_mean_1)) - (iptw_weights_0 * (y - iptw_mean_0))
         iptw_se = float(np.std(iptw_psi) / np.sqrt(n_total))
         iptw_ci = (round(iptw_tau - 1.96 * iptw_se, 2), round(iptw_tau + 1.96 * iptw_se, 2))
 
-        # 4. Outcome Regression Model (G-Computation)
+        # 결과 회귀 모형 (G-Computation)
         m1_model = Ridge(alpha=1.0)
         m0_model = Ridge(alpha=1.0)
         m1_model.fit(x[w == 1], y[w == 1])
@@ -196,7 +193,7 @@ class DoublyRobustEngine:
         g_comp_se = float(np.std(mu1_hat - mu0_hat) / np.sqrt(n_total))
         g_comp_ci = (round(g_comp_tau - 1.96 * g_comp_se, 2), round(g_comp_tau + 1.96 * g_comp_se, 2))
 
-        # 5. Augmented Inverse Probability Weighting (AIPW - Doubly Robust)
+        # 보강 역확률 가중 (AIPW, 이중 강건 추정)
         gamma = (mu1_hat - mu0_hat) + (w * (y - mu1_hat) / e_hat) - ((1.0 - w) * (y - mu0_hat) / (1.0 - e_hat))
         aipw_tau = float(np.mean(gamma))
         aipw_se = float(np.std(gamma) / np.sqrt(n_total))
@@ -222,7 +219,7 @@ class DoublyRobustEngine:
             confounding_bias_gap=round(confounding_gap, 2),
         )
 
-        # 6. Strategic Insights
+        # 전략적 분석 결과
         insights = cls._generate_insights(comp, n_total, treated_count, control_count)
         summary_text = (
             f"Doubly Robust (AIPW) causal effect is estimated at +₩{aipw_tau:.2f} "

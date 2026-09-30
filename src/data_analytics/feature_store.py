@@ -1,17 +1,15 @@
 # =============================================================================
 # 파일명: feature_store.py
 # 경로: src/data_analytics/feature_store.py
-# 목적: ASOF 결합 기반 시점 정합성(Point-in-Time) 피처 스토어를 관리함
+# 목적: ASOF 결합 기반 시점 정합 피처 저장소를 관리함
 # 작성자: 개발팀
 # 작성일: 2026-09-30
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Point-in-Time Correct Feature Store Engine with ASOF Joins.
+"""ASOF 조인 기반 시점 정합 특성 저장소 엔진
 
-Eliminates label leakage and target snooping in offline machine learning and historical analytics
-by executing vectorized ASOF joins in DuckDB/Polars to strictly match feature values
-as they existed at the exact observation timestamp.
+DuckDB/Polars의 벡터화 ASOF 조인으로 관측 시점에 존재했던 특성값만 연결해 오프라인 머신러닝 및 과거 분석에서 레이블 누출과 목표값 엿보기를 방지함
 """
 
 from __future__ import annotations
@@ -32,7 +30,7 @@ logger = logging.getLogger("data_analytics.feature_store")
 
 @dataclass
 class FeatureViewMeta:
-    """피처 뷰의 메타데이터 및 등록 정보를 저장함."""
+    """피처 뷰의 메타데이터 및 등록 정보를 저장함"""
     name: str
     entity_key: str
     timestamp_col: str
@@ -41,7 +39,7 @@ class FeatureViewMeta:
 
 
 class FeatureStoreEngine:
-    """관측 시점 이전의 최신 피처 스냅샷만을 결합하는 ASOF 조인 기반 시점 정합성 피처 스토어를 제공함."""
+    """관측 시점 이전의 최신 피처 스냅샷만을 결합하는 ASOF 조인 기반 시점 정합성 피처 스토어를 제공함"""
 
     def __init__(self, storage_dir: Path | None = None) -> None:
         self.storage_dir = storage_dir or (PROCESSED_DATA_DIR / "feature_store")
@@ -58,12 +56,12 @@ class FeatureStoreEngine:
         feature_cols: list[str],
         description: str = "",
     ) -> FeatureViewMeta:
-        """Registers and persists a feature view into columnar Parquet format."""
-        # Ensure timestamp is datetime
+        """특성 뷰를 등록하고 열 지향 Parquet 형식으로 저장함"""
+        # 타임스탬프를 datetime 형식으로 변환
         clean_df = df.copy()
         clean_df[timestamp_col] = pd.to_datetime(clean_df[timestamp_col])
 
-        # Save to Parquet
+        # Parquet으로 저장
         view_path = self.storage_dir / f"{name}.parquet"
         cols_to_save = [entity_key, timestamp_col] + feature_cols
         clean_df[cols_to_save].to_parquet(view_path, index=False, compression="snappy")
@@ -87,16 +85,15 @@ class FeatureStoreEngine:
         observation_timestamp_col: str,
         feature_view_names: list[str],
     ) -> pd.DataFrame:
-        """Executes point-in-time correct ASOF JOINs to guarantee zero future data leakage.
+        """미래 데이터 누출을 막는 시점 정합 ASOF 조인을 수행함
 
-        For each observation row, matches the latest feature record where
-        feature.timestamp <= observation.timestamp.
+        각 관측 행에서 특성 시각이 관측 시각 이하인 최신 기록을 연결함
         """
         obs = observations.copy()
         obs[observation_timestamp_col] = pd.to_datetime(obs[observation_timestamp_col])
         self.con.register("obs_df", obs)
 
-        # Build progressive DuckDB ASOF JOIN SQL
+        # 단계별 DuckDB ASOF JOIN SQL 생성
         current_table = "obs_df"
         for idx, view_name in enumerate(feature_view_names):
             if view_name not in self.registry:
@@ -105,7 +102,7 @@ class FeatureStoreEngine:
             meta = self.registry[view_name]
             joined_table = f"_step_{idx}"
 
-            # DuckDB vectorized ASOF JOIN
+            # DuckDB 벡터화 ASOF JOIN
             sql = f"""
             SELECT
                 t.*,
@@ -123,15 +120,15 @@ class FeatureStoreEngine:
 
     @classmethod
     def generate_sample_feature_streams(cls) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-        """Generates realistic entity events and asynchronous feature snapshots."""
+        """현실적인 엔터티 이벤트와 비동기 특성 스냅샷을 생성함"""
         np.random.seed(42)
         n_users = 200
 
-        # 1. Feature Stream 1: Daily User Engagement (e.g. login count, app minutes)
+        # 특성 스트림 1: 일별 이용 현황(로그인 수, 앱 사용 시간 등)
         engagement_records = []
         for uid in range(1, n_users + 1):
             base_date = datetime(2025, 1, 1)
-            for day in range(0, 90, 7):  # weekly snapshots
+            for day in range(0, 90, 7):  # 주별 스냅샷
                 ts = base_date + timedelta(days=int(day))
                 engagement_records.append(
                     {
@@ -143,11 +140,11 @@ class FeatureStoreEngine:
                 )
         df_engagement = pd.DataFrame(engagement_records)
 
-        # 2. Feature Stream 2: Monthly Credit & Financial Risk Profile
+        # 특성 스트림 2: 월별 신용·금융 위험 프로파일
         financial_records = []
         for uid in range(1, n_users + 1):
             base_date = datetime(2025, 1, 1)
-            for month in range(4):  # monthly snapshots
+            for month in range(4):  # 월별 스냅샷
                 ts = base_date + timedelta(days=int(month * 30))
                 financial_records.append(
                     {
@@ -159,7 +156,7 @@ class FeatureStoreEngine:
                 )
         df_financial = pd.DataFrame(financial_records)
 
-        # 3. Observation Table: Purchase/Conversion events at arbitrary times
+        # 관측 테이블: 임의 시점의 구매·전환 이벤트
         obs_records = []
         for uid in range(1, n_users + 1):
             n_events = int(np.random.randint(1, 4))

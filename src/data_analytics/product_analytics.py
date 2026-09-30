@@ -7,15 +7,15 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Product Analytics & User Engagement Engine.
+"""제품 분석 및 사용자 참여 엔진
 
-Core product usage intelligence:
-- DAU/MAU Stickiness ratio (engagement index)
-- Feature adoption S-curve fitting per feature
-- Session depth analysis: pages/events per session distribution
-- Power User segmentation: L28, L7, casual vs. core vs. power cohorts
-- Engagement decay: half-life of initial activation cohort
-- Product Health Score: composite metric across DAU/MAU, depth, breadth, retention
+제품 사용 현황을 다음과 같이 분석함:
+- DAU/MAU 고착도 비율(참여 지수)
+- 기능별 채택 S곡선 적합
+- 세션별 페이지·이벤트 분포 분석
+- L28·L7 활동에 따른 일반·핵심·파워 사용자 세분화
+- 초기 활성화 코호트의 참여 감소 반감기
+- DAU/MAU, 사용 깊이·범위, 리텐션을 종합한 제품 건강도 점수
 """
 
 from __future__ import annotations
@@ -29,25 +29,25 @@ from scipy import optimize
 
 @dataclass
 class StickinessMetrics:
-    """DAU, WAU, MAU 기반 사용자 제품 고착도 지표를 저장함."""
+    """DAU, WAU, MAU 기반 사용자 제품 고착도 지표를 저장함"""
 
     avg_dau: float
     avg_wau: float
     avg_mau: float
-    dau_mau_ratio: float  # 0-1; higher = stickier; >0.20 = good SaaS
+    dau_mau_ratio: float  # 0~1 범위이며 높을수록 고착도가 큼; 0.20 초과면 양호
     dau_wau_ratio: float
-    stickiness_rating: str  # "Habit-forming", "Engaging", "Casual", "Sticky but sparse"
+    stickiness_rating: str  # 습관형·몰입형·일반형·저빈도 고착형
 
 
 @dataclass
 class FeatureAdoptionCurve:
-    """S-곡선 로지스틱 모형 기반 개별 기능 채택률 추세를 저장함."""
+    """S-곡선 로지스틱 모형 기반 개별 기능 채택률 추세를 저장함"""
 
     feature_name: str
     n_users_total: int
     n_adopted: int
     adoption_rate: float
-    # Fitted logistic S-curve: saturation, growth_rate, midpoint
+    # 적합한 로지스틱 S곡선: 포화도, 성장률, 중간점
     saturation: float
     growth_rate: float
     midpoint_day: float
@@ -58,9 +58,9 @@ class FeatureAdoptionCurve:
 
 @dataclass
 class PowerUserSegment:
-    """사용 빈도 기반 파워 유저 세그먼트 분포를 저장함."""
+    """사용 빈도 기반 파워 유저 세그먼트 분포를 저장함"""
 
-    segment_name: str  # "Lurker", "Casual", "Core", "Power"
+    segment_name: str  # 잠재·일반·핵심·고활성 사용자
     n_users: int
     pct_of_users: float
     avg_sessions_l28: float
@@ -71,20 +71,20 @@ class PowerUserSegment:
 
 @dataclass
 class ProductHealthScore:
-    """고착도, 채택률, 리텐션을 종합한 제품 건강도 점수(0-100)를 저장함."""
+    """고착도, 채택률, 리텐션을 종합한 제품 건강도 점수(0-100)를 저장함"""
 
     overall_score: float
     stickiness_score: float
     depth_score: float
     breadth_score: float
     retention_score: float
-    rating: str  # "World-Class", "Strong", "Developing", "At-Risk"
+    rating: str  # 최상·우수·성장 중·위험
     component_weights: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
 class ProductAnalyticsReport:
-    """제품 사용성, 기능별 채택 곡선 및 유저 참여도 종합 리포트를 저장함."""
+    """제품 사용성, 기능별 채택 곡선 및 유저 참여도 종합 리포트를 저장함"""
 
     stickiness: StickinessMetrics
     feature_adoption: list[FeatureAdoptionCurve]
@@ -95,7 +95,7 @@ class ProductAnalyticsReport:
 
 
 class ProductAnalyticsEngine:
-    """사용자 세션 로그를 바탕으로 기능별 채택도 및 습관 형성 지수를 분석함."""
+    """사용자 세션 로그를 바탕으로 기능별 채택도 및 습관 형성 지수를 분석함"""
 
     def compute_stickiness(
         self,
@@ -103,7 +103,7 @@ class ProductAnalyticsEngine:
         wau_series: np.ndarray,
         mau_series: np.ndarray,
     ) -> StickinessMetrics:
-        """Compute DAU/WAU/MAU stickiness ratios."""
+        """DAU/WAU/MAU 고착도 비율을 계산함"""
         avg_dau = float(np.mean(dau_series))
         avg_wau = float(np.mean(wau_series))
         avg_mau = float(np.mean(mau_series))
@@ -135,9 +135,9 @@ class ProductAnalyticsEngine:
         daily_adopters_cumulative: np.ndarray,
         n_users_total: int,
     ) -> FeatureAdoptionCurve:
-        """Fit logistic S-curve to cumulative feature adoption data.
+        """누적 기능 채택 데이터에 로지스틱 S곡선을 적합함
 
-        Model: A(t) = L / (1 + exp(-k * (t - t0)))
+        모형: A(t) = L / (1 + exp(-k * (t - t0)))
         """
         n = len(daily_adopters_cumulative)
         t = np.arange(1, n + 1, dtype=float)
@@ -166,7 +166,7 @@ class ProductAnalyticsEngine:
         ss_tot = np.sum((y - y.mean()) ** 2)
         r2 = 1.0 - ss_res / (ss_tot + 1e-12)
 
-        # Time to adoption targets
+        # 채택 목표 도달 기간
         def t_at_pct(pct: float) -> float:
             target = L_fit * pct
             if target <= 0 or k_fit <= 0:
@@ -201,13 +201,13 @@ class ProductAnalyticsEngine:
         event_col: str = "events_per_session",
         feature_col: str = "features_used",
     ) -> list[PowerUserSegment]:
-        """Segment users into Lurker/Casual/Core/Power based on L28 activity.
+        """최근 28일(L28) 활동량에 따라 사용자를 Lurker/Casual/Core/Power로 분류함
 
-        Thresholds (sessions_l28):
-        - Lurker: 0–1 session
-        - Casual: 2–6 sessions
-        - Core: 7–14 sessions
-        - Power: 15+ sessions
+        기준(sessions_l28):
+        - Lurker: 0~1회
+        - Casual: 2~6회
+        - Core: 7~14회
+        - Power: 15회 이상
         """
         n_total = len(user_activity_df)
         thresholds = [
@@ -240,13 +240,13 @@ class ProductAnalyticsEngine:
         self,
         dau_mau_ratio: float,
         avg_events_per_session: float,
-        feature_adoption_rates: list[float],  # adoption rate per feature
-        retention_30d: float,  # 30-day retention rate
+        feature_adoption_rates: list[float],  # 기능별 채택률
+        retention_30d: float,  # 30일 유지율
     ) -> ProductHealthScore:
-        """Compute composite product health score."""
-        # Component scores (0–100 each)
-        stickiness_score = min(100.0, dau_mau_ratio / 0.50 * 100)  # benchmark: 50% DAU/MAU = 100
-        depth_score = min(100.0, avg_events_per_session / 20.0 * 100)  # 20 events = 100
+        """제품 종합 건강도 점수를 계산함"""
+        # 구성 점수(각 0~100)
+        stickiness_score = min(100.0, dau_mau_ratio / 0.50 * 100)  # 기준값: DAU/MAU 50%를 100점으로 환산
+        depth_score = min(100.0, avg_events_per_session / 20.0 * 100)  # 이벤트 20건을 100점으로 환산
         breadth_score = min(100.0, float(np.mean(feature_adoption_rates)) * 100) if feature_adoption_rates else 50.0
         retention_score = min(100.0, retention_30d * 100)
 
@@ -288,20 +288,20 @@ class ProductAnalyticsEngine:
         n_users_total: int = 10_000,
         retention_30d: float = 0.40,
     ) -> ProductAnalyticsReport:
-        """Run full product analytics pipeline."""
+        """제품 분석 파이프라인 전체를 실행함"""
         stickiness = self.compute_stickiness(dau_series, wau_series, mau_series)
 
-        # Feature adoption
+        # 기능 채택률
         adoption_curves: list[FeatureAdoptionCurve] = []
         if feature_curves:
             for fname, cumulative in feature_curves.items():
                 ac = self.fit_feature_adoption_scurve(fname, cumulative, n_users_total)
                 adoption_curves.append(ac)
 
-        # Power user segmentation
+        # 고활성 사용자 분류
         segments = self.segment_power_users(usage_df)
 
-        # Session depth stats
+        # 세션 이용 깊이 통계
         sess_col = "events_per_session" if "events_per_session" in usage_df.columns else usage_df.columns[0]
         depth_stats = {
             "mean": round(float(usage_df[sess_col].mean()), 2),
@@ -347,13 +347,13 @@ def generate_synthetic_product_usage(
     n_days: int = 90,
     seed: int = 42,
 ) -> tuple:
-    """Generate synthetic product usage dataset.
+    """합성 제품 사용 데이터셋을 생성함
 
-    Returns: (usage_df, dau_series, wau_series, mau_series, feature_curves)
+    반환값: usage_df, dau_series, wau_series, mau_series, feature_curves
     """
     rng = np.random.default_rng(seed)
 
-    # User-level L28 activity
+    # 사용자별 최근 28일 활동
     sessions = rng.negative_binomial(3, 0.30, n_users)
     events_per_session = rng.negative_binomial(5, 0.25, n_users) + 1
     features_used = rng.integers(1, 7, n_users)
@@ -366,13 +366,13 @@ def generate_synthetic_product_usage(
         }
     )
 
-    # DAU/WAU/MAU time series
+    # DAU/WAU/MAU 시계열
     base_mau = n_users * 0.60
     mau_series = base_mau + rng.normal(0, base_mau * 0.03, n_days // 30 + 1)
     wau_series = mau_series * rng.uniform(0.55, 0.65, len(mau_series))
     dau_series = wau_series * rng.uniform(0.35, 0.45, len(mau_series))
 
-    # Feature adoption curves (30 days each)
+    # 기능별 30일 채택 곡선
     n_feat_days = 30
     feature_names = ["Dashboard", "API Integration", "Custom Reports", "Team Collaboration", "Webhooks"]
     feature_curves = {}

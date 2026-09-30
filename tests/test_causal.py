@@ -1,4 +1,4 @@
-"""Unit tests for Causal Inference Engine (DiD and PSM)."""
+"""인과 추론 엔진(DiD 및 PSM) 테스트"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def test_difference_in_differences() -> None:
     n = 300
     treat = np.random.choice([0, 1], n)
     post = np.random.choice([0, 1], n)
-    # True treatment effect = +20,000
+    # 실제 처리 효과 = +20,000
     y = 50000 + 3000 * treat + 5000 * post + 20000 * (treat * post) + np.random.normal(0, 500, n)
     df = pd.DataFrame({"treat": treat, "post": post, "y": y})
 
@@ -29,12 +29,12 @@ def test_propensity_score_matching() -> None:
     n = 250
     x1 = np.random.normal(0, 1, n)
     x2 = np.random.normal(10, 2, n)
-    # Probability of receiving treatment
+    # 처리 배정 확률
     logit = 0.5 * x1 + 0.2 * (x2 - 10)
     p = 1 / (1 + np.exp(-logit))
     treat = (np.random.random(n) < p).astype(int)
 
-    # True treatment effect on y = +50
+    # y에 대한 실제 처리 효과 = +50
     y = 200 + 50 * treat + 15 * x1 + 8 * x2 + np.random.normal(0, 5, n)
     df = pd.DataFrame({"y": y, "t": treat, "x1": x1, "x2": x2})
 

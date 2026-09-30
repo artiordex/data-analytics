@@ -7,15 +7,15 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Retention Economics & Customer Value Modeling Engine.
+"""리텐션 경제성 및 고객 가치 분석 엔진
 
-Deep-dive into the economic impact of customer retention:
-- Gross Revenue Retention (GRR) and Net Revenue Retention (NRR) cohort decomposition
-- Churn-adjusted LTV (cLTV) with time-varying hazard rates
-- Revenue leakage analysis: MRR waterfall (new, expansion, contraction, churn)
-- Churn reduction ROI simulation: impact of 1pp churn rate improvement on ARR and LTV
-- Contract renewal early warning: days-to-renewal risk scoring
-- Expansion revenue modeling: NRR ceiling and expansion ARR compounding
+고객 유지가 사업에 미치는 경제적 영향을 다음과 같이 분석함:
+- 코호트별 총매출 유지율(GRR) 및 순매출 유지율(NRR) 분해
+- 시간에 따라 달라지는 위험률을 반영한 이탈 조정 LTV(cLTV)
+- 신규·확장·축소·이탈 MRR 워터폴을 통한 매출 누수 분석
+- 이탈률 1%p 개선이 ARR과 LTV에 미치는 영향 및 투자수익 모의실험
+- 갱신일까지 남은 기간에 따른 계약 갱신 조기 경보
+- NRR 한도와 확장 ARR 복리 효과를 반영한 확장 매출 모델링
 """
 
 from __future__ import annotations
@@ -28,22 +28,22 @@ import pandas as pd
 
 @dataclass
 class RetentionCohortMetrics:
-    """개별 코호트의 기간별 순 매출 유지율(NRR) 및 총 매출 유지율(GRR)을 저장함."""
+    """개별 코호트의 기간별 순 매출 유지율(NRR) 및 총 매출 유지율(GRR)을 저장함"""
 
     cohort_label: str
     cohort_size: int
     initial_mrr: float
-    # By period: (period, surviving_customers, surviving_mrr, grr, nrr)
+    # 기간별 항목: 기간, 생존 고객, 생존 MRR, GRR, NRR
     period_data: pd.DataFrame
-    grr_12m: float  # Gross Revenue Retention at 12 months
-    nrr_12m: float  # Net Revenue Retention at 12 months (includes expansion)
+    grr_12m: float  # 12개월 총매출 유지율(GRR)
+    nrr_12m: float  # 확장을 포함한 12개월 순매출 유지율(NRR)
     avg_monthly_churn_rate: float
-    ltv_per_customer: float  # Churn-adjusted LTV
+    ltv_per_customer: float  # 이탈률 반영 LTV
 
 
 @dataclass
 class MRRWaterfallResult:
-    """신규, 확장, 다운그레이드, 이탈로 분해된 MRR 워터폴 결과를 저장함."""
+    """신규, 확장, 다운그레이드, 이탈로 분해된 MRR 워터폴 결과를 저장함"""
 
     period: str
     starting_mrr: float
@@ -58,23 +58,23 @@ class MRRWaterfallResult:
 
 @dataclass
 class ChurnROISimulation:
-    """이탈률 개선 시 발생하는 연간 반복 매출(ARR) 증가 효과를 저장함."""
+    """이탈률 개선 시 발생하는 연간 반복 매출(ARR) 증가 효과를 저장함"""
 
     baseline_monthly_churn_pct: float
     improved_monthly_churn_pct: float
     improvement_bps: float
     baseline_arr: float
     n_months: int
-    arr_delta: float  # ARR gained from churn improvement
-    arr_delta_pct: float  # % uplift in ARR
+    arr_delta: float  # 이탈률 개선으로 늘어난 ARR
+    arr_delta_pct: float  # ARR 증가율
     ltv_delta_per_customer: float
-    payback_months: float | None  # months to recover CSM investment
+    payback_months: float | None  # CSM 투자 회수 개월 수
     csm_investment: float
 
 
 @dataclass
 class RetentionEconomicsReport:
-    """리텐션 코호트, MRR 워터폴 회계 및 이탈 방지 투자 회수율 종합 리포트를 저장함."""
+    """리텐션 코호트, MRR 워터폴 회계 및 이탈 방지 투자 회수율 종합 리포트를 저장함"""
 
     cohort_metrics: list[RetentionCohortMetrics]
     mrr_waterfall: list[MRRWaterfallResult]
@@ -86,7 +86,7 @@ class RetentionEconomicsReport:
 
 
 class RetentionEconomicsEngine:
-    """B2B SaaS 기업의 순매출 유지율과 이탈 방지 활동의 재무적 가치를 모델링함."""
+    """B2B SaaS 기업의 순매출 유지율과 이탈 방지 활동의 재무적 가치를 모델링함"""
 
     def compute_cohort_retention(
         self,
@@ -94,18 +94,18 @@ class RetentionEconomicsEngine:
         initial_customers: int,
         initial_mrr: float,
         monthly_churn_rate: float,
-        monthly_expansion_rate: float = 0.02,  # 2% NRR uplift per month on surviving base
+        monthly_expansion_rate: float = 0.02,  # 생존 고객 기반 월 NRR 2% 증가
         n_months: int = 24,
     ) -> RetentionCohortMetrics:
-        """Simulate cohort retention and revenue metrics over time.
+        """시간에 따른 코호트 리텐션과 매출 지표를 모의실험함
 
-        Args:
-            cohort_label: Cohort identifier.
-            initial_customers: Customers at cohort inception.
-            initial_mrr: MRR at cohort inception.
-            monthly_churn_rate: Fraction of customers churning per month.
-            monthly_expansion_rate: Expansion MRR as fraction of surviving base per month.
-            n_months: Number of periods to simulate.
+        인자:
+            cohort_label: 코호트 식별자
+            initial_customers: 코호트 시작 시 고객 수
+            initial_mrr: 코호트 시작 시 MRR
+            monthly_churn_rate: 월별 이탈 고객 비율
+            monthly_expansion_rate: 잔존 고객 기반 대비 월 확장 MRR 비율
+            n_months: 모의실험 기간 수
         """
         rows = []
         surviving = float(initial_customers)
@@ -124,19 +124,19 @@ class RetentionEconomicsEngine:
                     }
                 )
                 continue
-            # Churn
+            # 이탈
             churned = surviving * monthly_churn_rate
             surviving = max(0.0, surviving - churned)
             mrr_after_churn = surviving * arpu
-            # Expansion
+            # 매출 확장
             expansion = mrr_after_churn * monthly_expansion_rate
             mrr = mrr_after_churn + expansion
-            # Update ARPU from expansion
+            # 매출 확장에 따라 ARPU 갱신
             if surviving > 0:
                 arpu = mrr / surviving
 
-            grr = mrr_after_churn / initial_mrr  # gross: no expansion
-            nrr = mrr / initial_mrr  # net: includes expansion
+            grr = mrr_after_churn / initial_mrr  # 총매출: 확장 매출 제외
+            nrr = mrr / initial_mrr  # 순매출: 확장 매출 포함
             rows.append(
                 {
                     "period": t,
@@ -151,7 +151,7 @@ class RetentionEconomicsEngine:
         grr_12m = float(df[df["period"] == min(12, n_months)]["grr"].values[0])
         nrr_12m = float(df[df["period"] == min(12, n_months)]["nrr"].values[0])
 
-        # Churn-adjusted LTV: ARPU / monthly_churn_rate (geometric series)
+        # 이탈률 반영 LTV: ARPU / 월 이탈률(등비급수)
         ltv = initial_mrr / max(initial_customers, 1) / max(monthly_churn_rate, 0.001)
 
         return RetentionCohortMetrics(
@@ -174,15 +174,15 @@ class RetentionEconomicsEngine:
         churn_mrr: list[float],
         starting_mrr: float = 0.0,
     ) -> list[MRRWaterfallResult]:
-        """Build MRR waterfall from component vectors.
+        """구성 요소별 벡터로 MRR 워터폴을 구성함
 
-        Args:
-            periods: Period labels (e.g. month names).
-            new_mrr: New customer MRR added.
-            expansion_mrr: Expansion MRR from existing customers.
-            contraction_mrr: Contraction MRR (downgrades; positive numbers).
-            churn_mrr: Churned MRR (positive numbers).
-            starting_mrr: MRR at start of first period.
+        인자:
+            periods: 기간 이름(예: 월 이름)
+            new_mrr: 신규 고객으로 발생한 MRR
+            expansion_mrr: 기존 고객의 확장 MRR
+            contraction_mrr: 요금제 하향으로 줄어든 MRR(양수)
+            churn_mrr: 이탈로 줄어든 MRR(양수)
+            starting_mrr: 첫 기간 시작 시점의 MRR
         """
         waterfall: list[MRRWaterfallResult] = []
         current = starting_mrr
@@ -220,21 +220,21 @@ class RetentionEconomicsEngine:
         csm_investment: float = 50000.0,
         n_months: int = 12,
     ) -> ChurnROISimulation:
-        """Simulate ARR and LTV impact of a churn rate improvement.
+        """이탈률 개선에 따른 ARR 및 LTV 영향을 모의실험함
 
-        Args:
-            baseline_monthly_churn_pct: Current monthly churn % (e.g. 2.0 = 2%).
-            improvement_bps: Basis points improvement (e.g. 50 = 0.50pp).
-            baseline_arr: Current ARR.
-            avg_customers: Current customer count.
-            avg_ltv: Current average LTV.
-            csm_investment: Annual CSM team investment to achieve improvement.
-            n_months: Horizon for ARR impact simulation.
+        인자:
+            baseline_monthly_churn_pct: 현재 월 이탈률(예: 2.0은 2%)
+            improvement_bps: 개선 폭(예: 50은 0.50%p)
+            baseline_arr: 현재 ARR
+            avg_customers: 현재 고객 수
+            avg_ltv: 현재 평균 LTV
+            csm_investment: 개선을 위한 연간 고객 성공팀 투자액
+            n_months: ARR 영향 모의실험 기간
         """
         baseline_rate = baseline_monthly_churn_pct / 100.0
         improved_rate = max(0.0, baseline_rate - improvement_bps / 10000.0)
 
-        # Simulate ARR over n_months under both scenarios
+        # 두 시나리오에서 n_months 동안 ARR 모의 계산
         baseline_mrr = baseline_arr / 12.0
         mrr_base = baseline_mrr
         mrr_improved = baseline_mrr
@@ -247,13 +247,13 @@ class RetentionEconomicsEngine:
         arr_delta = arr_improved_end - arr_base_end
         arr_delta_pct = arr_delta / max(baseline_arr, 1.0) * 100
 
-        # LTV delta: LTV = ARPU / churn_rate
-        arpu = avg_ltv * baseline_rate  # back-out ARPU
+        # LTV 변화: LTV = ARPU / 이탈률
+        arpu = avg_ltv * baseline_rate  # ARPU 역산
         ltv_improved = arpu / max(improved_rate, 0.001)
         ltv_delta = ltv_improved - avg_ltv
 
-        # Payback: months until cumulative ARR delta ≥ CSM investment
-        monthly_delta = mrr_improved - mrr_base  # approximate
+        # 투자 회수: 누적 ARR 증가액이 CSM 투자액에 도달하는 개월 수
+        monthly_delta = mrr_improved - mrr_base  # 근삿값
         if monthly_delta > 0:
             payback = csm_investment / (monthly_delta * 12)
         else:
@@ -274,13 +274,13 @@ class RetentionEconomicsEngine:
 
     def full_report(
         self,
-        cohort_specs: list[dict],  # [{label, customers, mrr, churn_rate, expansion_rate}]
+        cohort_specs: list[dict],  # [레이블, 고객 수, MRR, 이탈률, 확장률]
         waterfall_data: dict | None = None,
         churn_improvement_bps: float = 50.0,
         baseline_arr: float = 5_000_000.0,
         avg_customers: int = 500,
     ) -> RetentionEconomicsReport:
-        """Run full retention economics analysis."""
+        """리텐션 경제성 분석 전체를 실행함"""
         cohort_metrics: list[RetentionCohortMetrics] = []
         for spec in cohort_specs:
             cm = self.compute_cohort_retention(
@@ -292,11 +292,11 @@ class RetentionEconomicsEngine:
             )
             cohort_metrics.append(cm)
 
-        # MRR Waterfall
+        # MRR 증감 분석
         if waterfall_data:
             mrr_waterfall = self.build_mrr_waterfall(**waterfall_data)
         else:
-            # Synthetic 6-month waterfall
+            # 6개월 가상 증감표
             months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
             base = baseline_arr / 12
             rng_obj = np.random.default_rng(42)
@@ -309,8 +309,8 @@ class RetentionEconomicsEngine:
                 starting_mrr=base,
             )
 
-        # Churn ROI
-        avg_ltv = baseline_arr / max(avg_customers, 1) * 5  # rough 5-year LTV
+        # 이탈 방지 투자수익률
+        avg_ltv = baseline_arr / max(avg_customers, 1) * 5  # 5년 LTV 근사값
         churn_roi = self.simulate_churn_roi(
             baseline_monthly_churn_pct=2.0,
             improvement_bps=churn_improvement_bps,
@@ -320,13 +320,13 @@ class RetentionEconomicsEngine:
             csm_investment=120_000.0,
         )
 
-        # Portfolio metrics
+        # 포트폴리오 지표
         grrs = [cm.grr_12m for cm in cohort_metrics]
         nrrs = [cm.nrr_12m for cm in cohort_metrics]
         portfolio_grr = float(np.mean(grrs)) if grrs else 0.0
         portfolio_nrr = float(np.mean(nrrs)) if nrrs else 0.0
-        # Expansion CAGR: implied from NRR
-        expansion_cagr = max(0.0, (portfolio_nrr / 100.0) - 1.0) * 12 * 100  # annualized
+        # NRR에서 역산한 매출 확장 CAGR
+        expansion_cagr = max(0.0, (portfolio_nrr / 100.0) - 1.0) * 12 * 100  # 연환산 값
 
         insights = [
             f"포트폴리오 평균 GRR (12M): {portfolio_grr:.1f}% (이상적 기준: ≥ 85%).",
@@ -350,7 +350,7 @@ class RetentionEconomicsEngine:
 
 
 def generate_synthetic_cohort_specs(n_cohorts: int = 4, seed: int = 42) -> list[dict]:
-    """Generate diverse SaaS cohort parameter specs for simulation."""
+    """모의실험을 위한 다양한 SaaS 코호트 모수를 생성함"""
     rng = np.random.default_rng(seed)
     labels = [
         f"Q{i // 3 + 1}{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i % 12]}"
@@ -368,4 +368,4 @@ def generate_synthetic_cohort_specs(n_cohorts: int = 4, seed: int = 42) -> list[
     ]
 
 
-# Python type hint fix
+# Python 타입 힌트 수정

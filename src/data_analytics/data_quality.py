@@ -7,11 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Automated Data Quality & Contract Assertion Framework.
+"""자동 데이터 품질 및 계약 검증 프레임워크
 
-Implements declarative Great Expectations-style data quality suites over DataFrames
-including null checks, uniqueness, range constraints, categorical set validation,
-and Benford's Law anomaly/fraud diagnostics for financial transactions.
+널 여부, 고유성, 범위, 범주형 허용값을 점검하는 선언형 Great Expectations 방식의 데이터 품질 규칙과 금융 거래의 Benford 법칙 이상·사기 진단을 구현함
 """
 
 from __future__ import annotations
@@ -33,7 +31,7 @@ logger = logging.getLogger("data_analytics.data_quality")
 
 @dataclass
 class ExpectationResult:
-    """단일 데이터 품질 단언 규칙(Expectation)의 검증 결과를 저장함."""
+    """단일 데이터 품질 단언 규칙(Expectation)의 검증 결과를 저장함"""
     expectation_type: str
     column: str
     success: bool
@@ -44,7 +42,7 @@ class ExpectationResult:
 
 @dataclass
 class QualitySuiteReport:
-    """데이터 품질 단언 스위트 전체 실행 결과 및 통과율 리포트를 저장함."""
+    """데이터 품질 단언 스위트 전체 실행 결과 및 통과율 리포트를 저장함"""
     dataset_name: str
     total_records: int
     total_expectations: int
@@ -56,7 +54,7 @@ class QualitySuiteReport:
 
 
 class DataQualitySuite:
-    """프로덕션 데이터셋의 결측치, 고유성, 범위, 무결성 제약조건을 자동으로 검증함."""
+    """프로덕션 데이터셋의 결측치, 고유성, 범위, 무결성 제약조건을 자동으로 검증함"""
 
     def __init__(self, dataset_name: str, df: pd.DataFrame) -> None:
         self.dataset_name = dataset_name
@@ -163,18 +161,18 @@ class DataQualitySuite:
         return self
 
     def expect_benford_law_conformance(self, column: str, p_threshold: float = 0.01) -> DataQualitySuite:
-        """Tests whether positive numerical transactions adhere to Benford's Law (fraud/manipulation audit)."""
+        """양수 거래 금액이 Benford 법칙을 따르는지 검사함(사기·조작 감사)"""
         if column not in self.df.columns:
             return self
 
-        # Extract leading first digits (1 to 9)
+        # 첫 자리 숫자(1~9) 추출
         positive_vals = self.df[column].dropna()
         positive_vals = positive_vals[positive_vals > 0].astype(str)
         leading_digits = [int(str(v).lstrip("0.")[0]) for v in positive_vals if str(v).lstrip("0.")]
         leading_digits = [d for d in leading_digits if 1 <= d <= 9]
 
         if len(leading_digits) < 100:
-            # Insufficient sample
+            # 표본 부족
             self.results.append(
                 ExpectationResult(
                     expectation_type="expect_benford_law_conformance",
@@ -190,13 +188,13 @@ class DataQualitySuite:
         observed_counts = np.bincount(leading_digits, minlength=10)[1:10]
         n_obs = len(leading_digits)
 
-        # Theoretical Benford probabilities: P(d) = log10(1 + 1/d)
+        # 벤포드 이론 확률: P(d) = log10(1 + 1/d)
         digits = np.arange(1, 10)
         expected_probs = np.log10(1.0 + 1.0 / digits)
         expected_counts = expected_probs * n_obs
 
         chi2_stat, p_val = stats.chisquare(observed_counts, f_exp=expected_counts)
-        # H0: Follows Benford's Law. If p < threshold, data violates Benford's law (possible fraud/synthetic pattern)
+        # H0: 벤포드 법칙을 따름. p값이 기준 미만이면 위반 가능성 (사기·합성 패턴 의심)
         success = p_val >= p_threshold
 
         self.results.append(
@@ -212,7 +210,7 @@ class DataQualitySuite:
         return self
 
     def run(self, output_dir: Path | None = None) -> QualitySuiteReport:
-        """Compiles results, calculates pass rates, and serializes report."""
+        """결과를 취합하고 통과율을 계산해 보고서를 직렬화함"""
         total_exp = len(self.results)
         passed = sum(1 for r in self.results if r.success)
         failed = total_exp - passed

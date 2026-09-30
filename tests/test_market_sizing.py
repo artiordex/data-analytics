@@ -1,4 +1,4 @@
-"""Unit tests for Market Sizing & Penetration Analytics Engine."""
+"""시장 규모 및 침투율 분석 엔진 테스트"""
 
 import pytest
 import numpy as np
@@ -14,26 +14,26 @@ from data_analytics.market_sizing import (
 
 
 def test_tam_sam_som_calculation():
-    """Verify top-down TAM/SAM/SOM calculation logic and confidence bounds."""
+    """하향식 TAM/SAM/SOM 계산 로직과 신뢰구간을 확인함"""
     engine = MarketSizingEngine()
     tam, sam, som = engine.estimate_tam_sam_som(
         total_market_companies=10_000,
-        avg_deal_size=5_000_000,  # 5M KRW
+        avg_deal_size=5_000_000,  # 500만 원
         serviceable_fraction=0.30,
         obtainable_fraction=0.10,
         currency="KRW",
     )
 
-    assert tam.amount == 50_000_000_000  # 50B
-    assert sam.amount == 15_000_000_000  # 15B
-    assert som.amount == 1_500_000_000   # 1.5B
+    assert tam.amount == 50_000_000_000  # 500억
+    assert sam.amount == 15_000_000_000  # 150억
+    assert som.amount == 1_500_000_000   # 15억
     assert tam.confidence_range[0] < tam.amount < tam.confidence_range[1]
     assert sam.confidence_range[0] < sam.amount < sam.confidence_range[1]
     assert som.confidence_range[0] < som.amount < som.confidence_range[1]
 
 
 def test_icp_segments():
-    """Verify bottom-up ICP segments generation and addressable revenue computation."""
+    """상향식 ICP 세그먼트 생성 및 공략 가능 매출 계산을 확인함"""
     engine = MarketSizingEngine()
     specs = [
         {"name": "Early-Stage Startups", "n_companies": 2000, "avg_contract_value": 3_000_000, "penetration_rate_pct": 5.0, "market_share_pct": 2.0},
@@ -41,14 +41,14 @@ def test_icp_segments():
     ]
     segments = engine.build_icp_segments(specs)
     assert len(segments) == 2
-    # 2000 * 3M * 0.05 = 300,000,000
+    # 2000 * 300만 * 0.05 = 3억
     assert segments[0].addressable_revenue == 300_000_000
-    # 500 * 15M * 0.10 = 750,000,000
+    # 500 * 1,500만 * 0.10 = 7억 5천만
     assert segments[1].addressable_revenue == 750_000_000
 
 
 def test_market_penetration_curve():
-    """Verify Rogers diffusion model penetration curve generation."""
+    """Rogers 확산 모형의 시장 침투 곡선 생성을 확인함"""
     engine = MarketSizingEngine()
     pen_model = engine.model_penetration_curve(
         product_category="Analytics SaaS",
@@ -58,16 +58,16 @@ def test_market_penetration_curve():
         n_years=5,
     )
     assert isinstance(pen_model, MarketPenetrationModel)
-    assert len(pen_model.forecast) == 6  # 0 to 5
+    assert len(pen_model.forecast) == 6  # 0~5
     assert pen_model.current_penetration_pct == 2.0
     assert (pen_model.forecast["penetration_pct"] >= 0).all()
     assert (pen_model.forecast["revenue"] >= 0).all()
 
 
 def test_hhi_computation():
-    """Verify Herfindahl-Hirschman Index and market concentration interpretation."""
+    """Herfindahl-Hirschman 지수 및 시장 집중도 해석을 확인함"""
     engine = MarketSizingEngine()
-    # Concentrated market
+    # 집중 시장
     shares_concentrated = {"Player A": 60.0, "Player B": 25.0, "us": 10.0, "Player D": 5.0}
     comp_c = engine.compute_hhi(shares_concentrated, our_company="us")
     # 3600 + 625 + 100 + 25 = 4350
@@ -77,7 +77,7 @@ def test_hhi_computation():
     assert comp_c.top_player_share == 60.0
     assert comp_c.share_gap_to_leader == 50.0
 
-    # Competitive market
+    # 경쟁 시장
     shares_competitive = {f"P{i}": 10.0 for i in range(9)}
     shares_competitive["us"] = 10.0
     comp_comp = engine.compute_hhi(shares_competitive, our_company="us")
@@ -86,7 +86,7 @@ def test_hhi_computation():
 
 
 def test_full_market_sizing_report():
-    """Verify full end-to-end report synthesis."""
+    """전체 보고서 통합 생성 과정을 확인함"""
     engine = MarketSizingEngine()
     icp_specs = [
         {"name": "Series A-B SaaS", "n_companies": 1200, "avg_contract_value": 12_000_000, "penetration_rate_pct": 8.0, "market_share_pct": 3.0},

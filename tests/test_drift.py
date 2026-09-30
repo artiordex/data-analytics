@@ -1,4 +1,4 @@
-"""Unit tests for Data Drift Detector."""
+"""데이터 변화 감지기 테스트"""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ def test_psi_and_drift_detection() -> None:
 
     cur = pd.DataFrame(
         {
-            "metric_stable": np.random.normal(101, 10, n),  # Stable
-            "metric_drift": np.random.normal(150, 15, n),  # Drifted
+            "metric_stable": np.random.normal(101, 10, n),  # 안정
+            "metric_drift": np.random.normal(150, 15, n),  # 변화 발생
             "cat_stable": np.random.choice(["A", "B"], n, p=[0.58, 0.42]),
         }
     )

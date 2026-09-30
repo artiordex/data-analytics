@@ -1,4 +1,4 @@
-"""Unit and integration tests for Causal Sensitivity Analysis (Rosenbaum & Cinelli-Hazlett)."""
+"""인과 민감도 분석(Rosenbaum 및 Cinelli-Hazlett) 단위·통합 테스트"""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def test_generate_synthetic_study():
 
 def test_rosenbaum_bounds_monotonicity():
     rng = np.random.default_rng(123)
-    # 80 pairs with positive treatment difference
+    # 처리 효과 차이가 양수인 짝 80개
     paired_diffs = rng.normal(12.0, 6.0, 80)
 
     result = CausalSensitivityEngine.rosenbaum_bounds(paired_diffs)
@@ -32,7 +32,7 @@ def test_rosenbaum_bounds_monotonicity():
     assert result.gamma_star_threshold > 1.0
     assert not result.bounds_table.empty
 
-    # Upper bound p-value must increase monotonically with gamma
+    # p값 상한은 gamma가 커질수록 단조 증가해야 함
     p_uppers = result.bounds_table["p_upper"].values
     for i in range(len(p_uppers) - 1):
         assert p_uppers[i] <= p_uppers[i + 1] + 1e-9

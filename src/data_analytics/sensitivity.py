@@ -7,14 +7,13 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""Causal Sensitivity Analysis & Omitted Variable Bias Engine.
+"""인과 민감도 및 누락 변수 편향 분석 엔진
 
-Implements:
-1. Rosenbaum's Bounds (Gamma) for unobserved confounding in matched/paired cohorts.
-2. Cinelli & Hazlett (2020) Omitted Variable Bias (OVB) Sensitivity & Robustness Values (RV).
+다음 방법을 구현함:
+- 매칭·짝 코호트에서 관측되지 않은 교란을 평가하는 Rosenbaum 경계(Gamma)
+- Cinelli·Hazlett(2020)의 누락 변수 편향(OVB) 민감도 및 강건성 값(RV)
 
-Evaluates how strong an unobserved confounder (e.g., latent motivation, brand affinity)
-must be to explain away observed treatment effects.
+관측된 처치 효과를 설명할 만큼 강한 잠재 교란 요인이 필요한지 평가함(예: 숨은 동기, 브랜드 선호도)
 """
 
 from __future__ import annotations
@@ -33,7 +32,7 @@ logger = logging.getLogger("data_analytics.sensitivity")
 
 @dataclass
 class RosenbaumRow:
-    """단일 감도 배수(Gamma)에서의 검정 통계량 및 상한 p-value를 저장함."""
+    """단일 감도 배수(Gamma)에서의 검정 통계량 및 상한 p-value를 저장함"""
     gamma: float
     p_upper: float
     p_lower: float
@@ -43,7 +42,7 @@ class RosenbaumRow:
 
 @dataclass
 class RosenbaumResult:
-    """로젠바움 윌콕슨 부호순위 경계 분석 및 임계 감도 지수 결과를 저장함."""
+    """로젠바움 윌콕슨 부호순위 경계 분석 및 임계 감도 지수 결과를 저장함"""
 
     wilcoxon_stat: float
     n_pairs: int
@@ -54,7 +53,7 @@ class RosenbaumResult:
 
 @dataclass
 class CinelliHazlettResult:
-    """Cinelli-Hazlett 누락 변수 편향(OVB) 민감도 지표 및 강건성 점수를 저장함."""
+    """Cinelli-Hazlett 누락 변수 편향(OVB) 민감도 지표 및 강건성 점수를 저장함"""
 
     treatment_coef: float
     treatment_se: float
@@ -68,7 +67,7 @@ class CinelliHazlettResult:
 
 @dataclass
 class CausalSensitivityResult:
-    """관측 연구 인과 추론 결과의 은닉 편향 저항성 종합 평가를 저장함."""
+    """관측 연구 인과 추론 결과의 은닉 편향 저항성 종합 평가를 저장함"""
 
     rosenbaum: RosenbaumResult
     cinelli_hazlett: CinelliHazlettResult
@@ -76,7 +75,7 @@ class CausalSensitivityResult:
 
 
 class CausalSensitivityEngine:
-    """미관측 교란 변수가 존재할 때 인과 결론이 뒤집힐 수 있는 민감도 임계값을 산출함."""
+    """미관측 교란 변수가 존재할 때 인과 결론이 뒤집힐 수 있는 민감도 임계값을 산출함"""
 
     @classmethod
     def generate_synthetic_study(
@@ -85,7 +84,7 @@ class CausalSensitivityEngine:
         true_effect: float = 14.0,
         seed: int = 42,
     ) -> pd.DataFrame:
-        """Generates realistic observational product data with observed and latent confounders."""
+        """관측된 교란 요인과 잠재 교란 요인이 포함된 현실적인 관측 제품 데이터를 생성함"""
         rng = np.random.default_rng(seed)
 
         user_ids = [f"USR-{1000 + i}" for i in range(n_samples)]
@@ -93,15 +92,15 @@ class CausalSensitivityEngine:
         past_activity = rng.gamma(shape=3.0, scale=10.0, size=n_samples)
         support_tickets = rng.poisson(lam=1.2, size=n_samples)
 
-        # Unobserved latent motivation U
+        # 관측되지 않는 잠재 동기 U
         latent_motivation = rng.normal(0, 1.0, size=n_samples)
 
-        # Treatment probability depends on both observed covariates and latent motivation
+        # 처리 확률은 관측 공변량과 잠재 동기에 따라 결정
         logit = 0.03 * tenure_months + 0.04 * past_activity - 0.3 * support_tickets + 0.5 * latent_motivation - 1.5
         prob = 1.0 / (1.0 + np.exp(-logit))
         treatment = (rng.uniform(0, 1, size=n_samples) < prob).astype(int)
 
-        # Outcome
+        # 결과 변수
         revenue = (
             100.0
             + true_effect * treatment
@@ -130,12 +129,12 @@ class CausalSensitivityEngine:
         gamma_values: Sequence[float] | None = None,
         alpha: float = 0.05,
     ) -> RosenbaumResult:
-        """Calculates Rosenbaum's Wilcoxon signed-rank bounds for unobserved selection bias.
+        """관측되지 않은 선택 편향에 대한 Rosenbaum Wilcoxon 부호순위 경계를 계산함
 
-        Args:
-            paired_differences: Array of Y_treated - Y_control for matched pairs.
-            gamma_values: Sequence of Gamma multipliers to evaluate (default: 1.0 to 3.5).
-            alpha: Significance threshold (default: 0.05).
+        인자:
+            paired_differences: 매칭 쌍의 Y_treated - Y_control 배열
+            gamma_values: 평가할 Gamma 배수 목록(기본값: 1.0~3.5)
+            alpha: 유의수준(기본값: 0.05)
         """
         diffs = np.array([d for d in paired_differences if abs(d) > 1e-9], dtype=float)
         n = len(diffs)
@@ -162,11 +161,11 @@ class CausalSensitivityEngine:
             var_t = float(np.sum((ranks**2) * p_plus * (1.0 - p_plus)))
             se_t = np.sqrt(max(1e-9, var_t))
 
-            # Upper bound on p-value (worst case against positive treatment effect)
+            # 양의 처리 효과에 불리한 경우의 p값 상한
             z_upper = (t_stat - e_t_plus - 0.5) / se_t
             p_upper = float(1.0 - stats.norm.cdf(z_upper))
 
-            # Lower bound
+            # 하한
             e_t_minus = float(np.sum(ranks * p_minus))
             z_lower = (t_stat - e_t_minus - 0.5) / se_t
             p_lower = float(1.0 - stats.norm.cdf(z_lower))
@@ -183,7 +182,7 @@ class CausalSensitivityEngine:
 
         bounds_df = pd.DataFrame(rows)
 
-        # Binary search for critical gamma* where p_upper == alpha
+        # p_upper == alpha가 되는 임계 gamma*를 이분 탐색
         def p_upper_at_g(g_val: float) -> float:
             p_hi = g_val / (1.0 + g_val)
             e_val = np.sum(ranks * p_hi)
@@ -192,7 +191,7 @@ class CausalSensitivityEngine:
             return float(1.0 - stats.norm.cdf(z_val)) - alpha
 
         try:
-            # Check if root lies in [1.0, 10.0]
+            # 근이 [1.0, 10.0] 구간에 있는지 확인
             if p_upper_at_g(1.0) >= 0:
                 gamma_star = 1.0
             elif p_upper_at_g(10.0) <= 0:
@@ -229,7 +228,7 @@ class CausalSensitivityEngine:
         covariate_cols: Sequence[str],
         alpha: float = 0.05,
     ) -> CinelliHazlettResult:
-        """Computes Cinelli & Hazlett (2020) Omitted Variable Bias (OVB) Robustness Values."""
+        """Cinelli·Hazlett(2020) 누락 변수 편향(OVB) 강건성 값을 계산함"""
         data = df.dropna(subset=[treatment_col, outcome_col] + list(covariate_cols)).copy()
         n = len(data)
 
@@ -237,15 +236,15 @@ class CausalSensitivityEngine:
         d = data[treatment_col].values.astype(float)
         x = data[list(covariate_cols)].values.astype(float)
 
-        # Full model: Y ~ D + X
+        # 전체 모형: Y ~ D + X
         xd = np.column_stack([d, x])
         full_reg = LinearRegression().fit(xd, y)
         y_hat = full_reg.predict(xd)
         resid = y - y_hat
-        p_total = xd.shape[1] + 1  # including intercept
+        p_total = xd.shape[1] + 1  # 절편 포함
         df_error = n - p_total
 
-        # Covariance matrix of coefficients
+        # 계수 공분산 행렬
         sigma2 = np.sum(resid**2) / max(1, df_error)
         x_design = np.column_stack([np.ones(n), xd])
         xtx_inv = np.linalg.pinv(x_design.T @ x_design)
@@ -255,21 +254,21 @@ class CausalSensitivityEngine:
         tau_se = float(se_all[1])
         t_stat = tau_hat / max(1e-9, tau_se)
 
-        # Partial R2 of treatment: t^2 / (t^2 + df)
+        # 처리 효과의 부분 R²: t^2 / (t^2 + df)
         partial_r2_d = (t_stat**2) / ((t_stat**2) + df_error)
 
-        # Critical t-value for alpha
+        # alpha 기준 임계 t값
         t_crit = float(stats.t.ppf(1.0 - alpha / 2.0, df=df_error))
 
-        # Robustness Value (RV): strength needed to bring estimate to 0
+        # 강건성 값(RV): 추정치를 0으로 만들기 위해 필요한 교란 강도
         f_0 = abs(t_stat) / np.sqrt(df_error)
         rv_0 = (np.sqrt(f_0**4 + 4.0 * (f_0**2)) - (f_0**2)) / 2.0
 
-        # Robustness Value at alpha (RV_alpha): strength needed to bring estimate to critical t
+        # alpha 기준 강건성 값(RV_alpha): 추정치를 임계 t값까지 낮추는 교란 강도
         f_alpha = max(0.0, (abs(t_stat) - t_crit) / np.sqrt(df_error))
         rv_alpha = (np.sqrt(f_alpha**4 + 4.0 * (f_alpha**2)) - (f_alpha**2)) / 2.0
 
-        # Benchmark observed covariates: partial R2 of each covariate with outcome
+        # 관측 공변량 기준값: 각 공변량과 결과의 부분 R²
         benchmark_r2s: dict[str, float] = {}
         for idx, col in enumerate(covariate_cols):
             coef_idx = idx + 2
@@ -296,11 +295,11 @@ class CausalSensitivityEngine:
         outcome_col: str = "revenue",
         covariate_cols: Sequence[str] | None = None,
     ) -> CausalSensitivityResult:
-        """Runs full joint Rosenbaum Bounds and Cinelli-Hazlett sensitivity evaluation."""
+        """Rosenbaum 경계와 Cinelli-Hazlett 민감도 평가를 함께 수행함"""
         if covariate_cols is None:
             covariate_cols = [c for c in df.columns if c not in (treatment_col, outcome_col, "user_id")]
 
-        # 1. Cinelli-Hazlett OVB
+        # Cinelli-Hazlett 누락변수 편향 분석
         ch_res = cls.cinelli_hazlett_sensitivity(
             df=df,
             treatment_col=treatment_col,
@@ -308,7 +307,7 @@ class CausalSensitivityEngine:
             covariate_cols=covariate_cols,
         )
 
-        # 2. Form paired differences via nearest-neighbor propensity matching for Rosenbaum test
+        # 최근접 성향점수 매칭으로 짝 차이를 계산해 Rosenbaum 검정 수행
         from sklearn.neighbors import NearestNeighbors
 
         w = df[treatment_col].values.astype(int)
@@ -326,7 +325,7 @@ class CausalSensitivityEngine:
 
         rb_res = cls.rosenbaum_bounds(paired_diffs)
 
-        # 3. Formulate Strategic Insights
+        # 전략적 시사점 도출
         insights = []
         insights.append(
             f"Rosenbaum critical threshold Γ* = {rb_res.gamma_star_threshold:.2f}. {rb_res.robustness_rating}."
@@ -337,7 +336,7 @@ class CausalSensitivityEngine:
             f">{ch_res.robustness_value_rv_alpha:.1f}% of residual treatment & outcome variance to make the effect non-significant."
         )
 
-        # Compare against top observed benchmark covariate
+        # 관측 공변량 중 가장 강한 기준값과 비교
         if ch_res.benchmark_covariates:
             top_covar, top_r2 = max(ch_res.benchmark_covariates.items(), key=lambda item: item[1])
             if ch_res.robustness_value_rv_alpha > top_r2:

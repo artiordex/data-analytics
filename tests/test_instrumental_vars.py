@@ -1,4 +1,4 @@
-"""Unit tests for Instrumental Variables (IV) and Two-Stage Least Squares (2SLS) Engine."""
+"""도구변수(IV) 및 2단계 최소제곱법(2SLS) 엔진 테스트"""
 
 from __future__ import annotations
 
@@ -20,17 +20,17 @@ def test_2sls_price_elasticity_and_endogeneity() -> None:
         covariate_cols=["competitor_price", "business_size"],
     )
 
-    # 1. First stage diagnostics
+    # 1단계 진단
     assert res.first_stage.is_weak_instrument is False
     assert res.first_stage.f_statistic > 10.0
     assert res.first_stage.f_p_value < 0.001
 
-    # 2. 2SLS estimate should be negative (demand curve slopes downward)
+    # 2SLS 추정값은 음수여야 함(수요곡선은 하향)
     assert res.iv_2sls_estimate < 0.0
     assert res.ci_95[0] < res.iv_2sls_estimate < res.ci_95[1]
     assert res.iv_2sls_p_value < 0.05
 
-    # 3. Endogeneity check
+    # 내생성 확인
     assert res.hausman_statistic > 0.0
     assert isinstance(res.endogeneity_detected, bool)
     assert "2SLS" in res.summary_text

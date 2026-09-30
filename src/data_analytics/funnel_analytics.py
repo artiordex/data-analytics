@@ -7,14 +7,14 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""SaaS Acquisition Funnel Conversion Analytics Engine.
+"""SaaS 유입 퍼널 전환 분석 엔진
 
-Provides:
-- Step-by-step funnel conversion rates with absolute and cumulative dropoffs
-- Per-cohort (acquisition channel, plan, device) funnel comparison
-- Fisher's Exact Test / Chi-Squared significance testing for stage dropoff differences
-- Funnel bottleneck identification and prescriptive growth recommendations
-- Time-to-convert (T2C) distribution analysis per stage
+다음 분석을 제공함:
+- 절대·누적 이탈을 포함한 단계별 퍼널 전환율
+- 유입 채널·요금제·기기별 코호트 퍼널 비교
+- 단계 이탈 차이에 대한 Fisher 정확 검정 및 카이제곱 유의성 검정
+- 퍼널 병목 식별 및 성장 개선 권고
+- 단계별 전환 소요 시간(T2C) 분포 분석
 """
 
 from __future__ import annotations
@@ -28,20 +28,20 @@ from scipy import stats
 
 @dataclass
 class FunnelStep:
-    """단일 퍼널 단계의 사용자 수, 단계별 전환율 및 누적 유지율을 저장함."""
+    """단일 퍼널 단계의 사용자 수, 단계별 전환율 및 누적 유지율을 저장함"""
 
     name: str
     n_entered: int
     n_converted: int
-    step_conversion_rate: float  # conversion from previous stage
-    cumulative_conversion_rate: float  # from top of funnel
+    step_conversion_rate: float  # 이전 단계 대비 전환율
+    cumulative_conversion_rate: float  # 퍼널 시작 단계 기준
     step_dropoff_count: int
     step_dropoff_pct: float
 
 
 @dataclass
 class FunnelComparisonResult:
-    """두 코호트 간 퍼널 단계별 전환율 차이 및 통계적 유의성 검정 결과를 저장함."""
+    """두 코호트 간 퍼널 단계별 전환율 차이 및 통계적 유의성 검정 결과를 저장함"""
 
     step_name: str
     cohort_a: str
@@ -52,16 +52,16 @@ class FunnelComparisonResult:
     relative_diff_pct: float
     p_value: float
     is_significant: bool
-    test_used: str  # "fisher" or "chi2"
+    test_used: str  # 검정 방법: fisher 또는 chi2
 
 
 @dataclass
 class FunnelReport:
-    """전체 전환 퍼널 요약, 식별된 최대 병목 구간 및 진단 결론을 저장함."""
+    """전체 전환 퍼널 요약, 식별된 최대 병목 구간 및 진단 결론을 저장함"""
 
     funnel_name: str
     steps: list[FunnelStep]
-    overall_conversion_rate: float  # top → bottom of funnel
+    overall_conversion_rate: float  # 퍼널 첫 단계 → 마지막 단계
     biggest_dropoff_step: str
     biggest_dropoff_pct: float
     comparisons: list[FunnelComparisonResult] = field(default_factory=list)
@@ -69,18 +69,18 @@ class FunnelReport:
 
 
 class FunnelAnalyticsEngine:
-    """단계별 이벤트 로그를 분석하여 획득 퍼널의 전환 효율 및 이탈 병목 지점을 진단함."""
+    """단계별 이벤트 로그를 분석하여 획득 퍼널의 전환 효율 및 이탈 병목 지점을 진단함"""
 
     def analyze_funnel(
         self,
-        funnel_counts: list[tuple[str, int]],  # List of (stage_name, user_count)
+        funnel_counts: list[tuple[str, int]],  # (단계명, 사용자 수) 목록
         funnel_name: str = "Acquisition Funnel",
     ) -> FunnelReport:
-        """Analyze a funnel given ordered (stage, count) pairs.
+        """순서가 지정된 (단계, 사용자 수) 쌍으로 퍼널을 분석함
 
-        Args:
-            funnel_counts: Ordered list of (stage_name, n_users) from top to bottom.
-            funnel_name: Name of the funnel.
+        인자:
+            funnel_counts: 최상위부터 순서대로 정렬된 (단계 이름, 사용자 수) 목록
+            funnel_name: 퍼널 이름
         """
         if len(funnel_counts) < 2:
             raise ValueError("Funnel must have at least 2 stages.")
@@ -107,7 +107,7 @@ class FunnelAnalyticsEngine:
                 FunnelStep(
                     name=name,
                     n_entered=n,
-                    n_converted=n,  # "converted" = reached this stage
+                    n_converted=n,  # "converted"는 이 단계에 도달했음을 뜻함
                     step_conversion_rate=round(step_cr, 4),
                     cumulative_conversion_rate=round(cum_cr, 4),
                     step_dropoff_count=dropoff_count,
@@ -116,13 +116,13 @@ class FunnelAnalyticsEngine:
             )
             prev_n = n
 
-        # Overall CR: top -> bottom
+        # 전체 전환율: 첫 단계 → 마지막 단계
         overall_cr = funnel_counts[-1][1] / top_n
 
-        # Bottleneck: step with highest dropoff_pct (excluding first stage)
+        # 병목: 첫 단계를 제외하고 이탈률이 가장 높은 단계
         bottleneck = max(steps[1:], key=lambda s: s.step_dropoff_pct)
 
-        # Insights
+        # 분석 인사이트
         insights = [
             f"전체 퍼널 전환율 (Top→Bottom): {overall_cr * 100:.1f}%",
             f"최대 이탈 단계: '{bottleneck.name}' ({bottleneck.step_dropoff_pct:.1f}% 이탈, {bottleneck.step_dropoff_count:,}명)",
@@ -149,19 +149,18 @@ class FunnelAnalyticsEngine:
         cohort_b: str,
         min_expected: float = 5.0,
     ) -> list[FunnelComparisonResult]:
-        """Compare conversion rates at each stage between two cohorts.
+        """두 코호트 간 각 단계의 전환율을 비교함
 
-        Uses Fisher's Exact Test when expected cell counts < min_expected,
-        otherwise Chi-Squared test.
+        기대 셀 빈도가 min_expected보다 작으면 Fisher 정확 검정을 사용하고, 그 외에는 카이제곱 검정을 사용함
 
-        Args:
-            df: Event-level DataFrame (one row per user per stage reached).
-            user_col: Column of unique user IDs.
-            stage_col: Column of stage names.
-            cohort_col: Column of cohort labels.
-            stage_order: Ordered list of stage names (top to bottom).
-            cohort_a: Name of cohort A.
-            cohort_b: Name of cohort B.
+        인자:
+            df: 이벤트 단위 데이터프레임(도달한 단계별 사용자 한 행)
+            user_col: 고유 사용자 ID 열
+            stage_col: 단계 이름 열
+            cohort_col: 코호트 라벨 열
+            stage_order: 최상위부터 정렬된 단계 이름 목록
+            cohort_a: A 코호트 이름
+            cohort_b: B 코호트 이름
         """
         df_a = df[df[cohort_col] == cohort_a]
         df_b = df[df[cohort_col] == cohort_b]
@@ -184,7 +183,7 @@ class FunnelAnalyticsEngine:
             abs_diff = rate_b - rate_a
             rel_diff = (rate_b - rate_a) / max(rate_a, 1e-6) * 100
 
-            # Contingency table: [[converted, not], [converted, not]]
+            # 분할표: [[전환, 미전환], [전환, 미전환]]
             n_a = prev_a
             n_b = prev_b
             table = [[conv_a, n_a - conv_a], [conv_b, n_b - conv_b]]
@@ -222,15 +221,15 @@ def generate_synthetic_saas_funnel_events(
     channels: list[str] | None = None,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate synthetic SaaS acquisition funnel event log.
+    """합성 SaaS 고객 유입 퍼널 이벤트 로그를 생성함
 
-    Funnel stages: Visit → Signup → Activation → Subscription → Expansion
+    퍼널 단계: 방문 → 가입 → 활성화 → 구독 → 확장
     """
     if channels is None:
         channels = ["Organic SEO", "Paid SEM", "Referral", "Direct"]
 
     rng = np.random.default_rng(seed)
-    # Channel-specific conversion probabilities per stage
+    # 단계별 채널 전환 확률
     channel_stage_probs = {
         "Organic SEO": [1.0, 0.35, 0.60, 0.40, 0.20],
         "Paid SEM": [1.0, 0.25, 0.55, 0.45, 0.15],
@@ -254,19 +253,19 @@ def generate_synthetic_saas_funnel_events(
                     }
                 )
             else:
-                break  # user dropped off
+                break  # 사용자 이탈
 
     return pd.DataFrame(rows)
 
 
-# Convenience: aggregate from event log to funnel_counts format
+# 편의 기능: 이벤트 로그를 funnel_counts 형식으로 집계
 def event_log_to_funnel_counts(
     df: pd.DataFrame,
     stage_col: str,
     stage_order: list[str],
     user_col: str = "user_id",
 ) -> list[tuple[str, int]]:
-    """Convert user-level event log to ordered (stage, unique_user_count) list."""
+    """사용자별 이벤트 로그를 순서가 지정된 (단계, 고유 사용자 수) 목록으로 변환함"""
     result = []
     for stage in stage_order:
         n = df[df[stage_col] == stage][user_col].nunique()

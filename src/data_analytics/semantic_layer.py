@@ -7,10 +7,9 @@
 # 수정일: 2026-09-30
 # =============================================================================
 
-"""DuckDB In-Memory Semantic Metrics Layer & Partitioned Data Lake Engine.
+"""DuckDB 메모리 내 의미 지표 계층 및 파티션 데이터 레이크 엔진
 
-Implements centralized business logic metrics (MRR Decomposition, Cohort Retention,
-Unit Economics) via vectorized DuckDB SQL over Parquet with zero data movement.
+데이터 이동 없이 Parquet 데이터를 DuckDB SQL로 벡터화 처리해 MRR 분해, 코호트 리텐션, 단위 경제성 지표를 중앙에서 계산함
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ logger = logging.getLogger("data_analytics.semantic")
 
 @dataclass
 class UnitEconomicsResult:
-    """시맨틱 레이어에서 집계된 코호트 유닛 이코노믹스 지표를 저장함."""
+    """시맨틱 레이어에서 집계된 코호트 유닛 이코노믹스 지표를 저장함"""
     total_revenue: float
     total_customers: int
     arpu: float
@@ -40,14 +39,14 @@ class UnitEconomicsResult:
 
 
 class SemanticMetricsEngine:
-    """DuckDB 인메모리 엔진을 활용하여 파티셔닝된 데이터 레이크에 일관된 비즈니스 로직을 적용함."""
+    """DuckDB 인메모리 엔진을 활용하여 파티셔닝된 데이터 레이크에 일관된 비즈니스 로직을 적용함"""
 
     @classmethod
     def query_mrr_decomposition(
         cls,
         parquet_path: str | Path | None = None,
     ) -> pd.DataFrame:
-        """Decomposes Monthly Recurring Revenue into New, Expansion, and Churned MRR via DuckDB window SQL."""
+        """DuckDB 윈도우 SQL로 월 반복 매출을 신규·확장·이탈 MRR로 분해함"""
         p = Path(parquet_path) if parquet_path else (SAMPLES_DATA_DIR / "transactions.parquet")
         if not p.exists():
             from data_analytics.generator import generate_datasets
@@ -108,9 +107,9 @@ class SemanticMetricsEngine:
     def calculate_unit_economics(
         cls,
         tx_parquet: str | Path | None = None,
-        marketing_spend_monthly_est: float = 15000000.0,  # 15M KRW / month
+        marketing_spend_monthly_est: float = 15000000.0,  # 월 1,500만 원
     ) -> UnitEconomicsResult:
-        """Calculates SaaS unit economics (CAC, LTV/CAC, Payback period) via DuckDB OLAP."""
+        """DuckDB OLAP으로 SaaS 단위 경제성(CAC, LTV/CAC, 투자 회수 기간)을 계산함"""
         p = Path(tx_parquet) if tx_parquet else (SAMPLES_DATA_DIR / "transactions.parquet")
         if not p.exists():
             from data_analytics.generator import generate_datasets
@@ -132,11 +131,11 @@ class SemanticMetricsEngine:
         total_rev = float(summary["total_revenue"])
         realized_ltv = float(summary["realized_ltv"])
 
-        # Est CAC based on 15 months of operations
+        # 15개월 운영 데이터로 CAC 추정
         estimated_cac = (marketing_spend_monthly_est * 15.0) / max(total_cust, 1)
         ltv_cac = realized_ltv / estimated_cac if estimated_cac > 0 else 0.0
 
-        # Payback period: CAC / (ARPU * Gross Margin 85%)
+        # 회수 기간: CAC / (ARPU * 매출총이익률 85%)
         monthly_arpu = realized_ltv / 12.0
         gross_margin = 0.85
         payback_months = estimated_cac / (monthly_arpu * gross_margin) if monthly_arpu > 0 else 0.0
@@ -166,7 +165,7 @@ class SemanticMetricsEngine:
         source_parquet: str | Path | None = None,
         target_dir: str | Path | None = None,
     ) -> Path:
-        """Partitions monolithic Parquet dataset into Hive-partitioned directory structure."""
+        """단일 Parquet 데이터셋을 Hive 파티션 디렉터리 구조로 분할함"""
         src = Path(source_parquet) if source_parquet else (SAMPLES_DATA_DIR / "transactions.parquet")
         dest = Path(target_dir) if target_dir else (PROCESSED_DATA_DIR / "partitioned_transactions")
         dest.mkdir(parents=True, exist_ok=True)
