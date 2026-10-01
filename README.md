@@ -85,6 +85,7 @@ data-analytics/
 │   ├── feature_store.py        # 시점 정합성 피처 스토어 (DuckDB ASOF Join)
 │   ├── synthetic_control.py    # 합성 대조군(SCM) 볼록 최적화 & 분절 시계열(ITSA)
 │   ├── executive_brief.py      # 경영진 전략 의사결정 브리프 생성기
+│   ├── experiment_diagnostics.py # SRM 배정비율 진단 및 CUPED 효과 보정
 │   ├── benchmark.py            # OLAP 벤치마크 (DuckDB vs Polars vs Pandas)
 │   ├── causal.py               # 이중차분법(DiD) 및 성향점수 매칭(PSM)
 │   ├── clv_btyd.py             # BG/NBD 및 Gamma-Gamma 비계약 CLV 모델
@@ -94,6 +95,7 @@ data-analytics/
 │   ├── exporter.py             # Parquet, Arrow, JSONL, DuckDB 다중 포맷 익스포터
 │   ├── attribution.py          # 마르코프 연쇄 멀티터치 기여도(MTA)
 │   ├── drift.py                # 인구 안정성 지수(PSI) 및 KS 드리프트 감지
+│   ├── model_monitoring.py     # 라벨 유입 후 분류·회귀 성능 및 확률 보정 감시
 │   ├── clustering.py           # K-Means 실루엣 최적화, GMM, PCA 군집화
 │   ├── semantic_layer.py       # DuckDB 시맨틱 MRR 분해, 유닛이코노믹스, 파티셔닝
 │   ├── accelerator.py          # Numba JIT 몬테카를로 VaR/CVaR 가속기
@@ -107,6 +109,7 @@ data-analytics/
 │   ├── ab_test.py              # A/B 가설 검정 및 검정력 계산기
 │   ├── churn_model.py          # Random Forest 이탈 예측
 │   ├── forecasting.py          # Holt-Winters 시계열 매출 예측
+│   ├── forecast_validation.py  # 롤링 오리진 백테스트 및 계절 순진 기준 비교
 │   ├── profiling.py            # 다변량 이상치(Isolation Forest), 왜도/첨도 진단
 │   ├── metrics.py              # MRR, 코호트, 퍼널 산출기
 │   ├── loader.py               # Pandas, Polars, DuckDB, NAS 로더
@@ -133,6 +136,29 @@ data-analytics/
     ├── test_advanced_algorithms.py # 생존분석, 부스팅, Optuna, Pingouin, Numba 테스트
     ├── test_pure_analytics.py      # RFM, AB Test, Churn, Forecast, Profiling 테스트
     └── test_analytics.py           # 코어 메트릭스 및 이벤트 생성기 테스트
+```
+
+### Python API 예시
+
+```python
+from data_analytics import ExperimentDiagnosticsEngine, ForecastValidationEngine, ModelMonitoringEngine
+
+# 실험 배정 비율 확인과 사전 기간 지표 CUPED 보정
+srm = ExperimentDiagnosticsEngine.test_sample_ratio_mismatch({"control": 510, "treatment": 490})
+cuped = ExperimentDiagnosticsEngine.cuped_adjustment(outcomes, pre_period_metric, treatment)
+
+# 임의 예측기를 확장 창 롤링 백테스트와 계절 순진 예측 기준에 비교
+backtest = ForecastValidationEngine.rolling_origin_backtest(
+    revenue, forecast_function, initial_train_size=24, horizon=3, seasonal_period=12
+)
+
+# 라벨이 도착한 기준·현재 구간의 분류 성능과 calibration 비교
+monitoring = ModelMonitoringEngine.compare_binary_windows(
+    reference_predictions,
+    current_predictions,
+    actual_col="actual",
+    probability_col="probability",
+)
 ```
 
 ---

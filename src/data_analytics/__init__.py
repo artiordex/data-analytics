@@ -25,6 +25,9 @@
 - BoostingAnalyticsEngine: CLV 회귀 및 불균형 이탈 예측을 위한 LightGBM·XGBoost
 - BayesianModelTuner: 층화 교차 검증을 활용한 Optuna 베이지안 TPE 최적화
 - AdvancedStatisticalAnalyzer: Pingouin 베이지안 검정(BF10), 이원 분산분석, 부분 상관분석
+- ExperimentDiagnosticsEngine: 표본 비율 불일치(SRM) 진단과 CUPED 실험 효과 보정
+- ForecastValidationEngine: 롤링 오리진 백테스트와 계절 순진 예측 기준 비교
+- ModelMonitoringEngine: 라벨 유입 후 분류·회귀 성능 및 확률 보정 감시
 - NumbaMonteCarloEngine: Numba JIT 기반 10만 회 재무 경로 및 VaR/CVaR 모의실험
 - RFMAnalyzer: 고객 RFM 점수화, 세분화, 생애 가치 분석
 - ABTestingEngine: 가설 검정, 전환율 상승률, 검정력 기반 표본 크기 계산
@@ -140,9 +143,15 @@ from data_analytics.drift import (
     FeatureDriftReport,
 )
 from data_analytics.executive_brief import ExecutiveBriefEngine, ExecutiveKPISnapshot
+from data_analytics.experiment_diagnostics import (
+    CUPEDResult,
+    ExperimentDiagnosticsEngine,
+    SampleRatioMismatchResult,
+)
 from data_analytics.exporter import DataExporter
 from data_analytics.feature_store import FeatureStoreEngine, FeatureViewMeta
 from data_analytics.forecasting import ForecastResult, TimeSeriesForecaster
+from data_analytics.forecast_validation import ForecastMetrics, ForecastValidationEngine, ForecastValidationResult
 from data_analytics.funnel_analytics import (
     FunnelAnalyticsEngine,
     FunnelReport,
@@ -167,6 +176,13 @@ from data_analytics.market_sizing import (
 )
 from data_analytics.mediation import CausalMediationEngine, MediationResult
 from data_analytics.metrics import MetricsCalculator
+from data_analytics.model_monitoring import (
+    BinaryClassificationMetrics,
+    BinaryPerformanceComparison,
+    ModelMonitoringEngine,
+    RegressionMetrics,
+    RegressionPerformanceComparison,
+)
 from data_analytics.network_effects import (
     BassDiffusionResult,
     KFactorResult,
@@ -271,6 +287,8 @@ __all__ = [
     "SAMPLES_DATA_DIR",
     "ABTestResult",
     "ABTestingEngine",
+    "BinaryClassificationMetrics",
+    "BinaryPerformanceComparison",
     "AccountHealth",
     "AdvancedStatisticalAnalyzer",
     "AnomalyRecord",
@@ -299,6 +317,7 @@ __all__ = [
     "CausalSensitivityResult",
     "CauseHazardRatio",
     "CauseSummary",
+    "CUPEDResult",
     "ChurnAlertSummary",
     "ChurnBoostingResult",
     "ChurnEarlyWarningEngine",
@@ -327,6 +346,7 @@ __all__ = [
     "DoublyRobustResult",
     "EngineBenchmarkResult",
     "EstimatorComparison",
+    "ExperimentDiagnosticsEngine",
     "ExecutiveBriefEngine",
     "ExecutiveKPISnapshot",
     "ExpectationResult",
@@ -336,6 +356,9 @@ __all__ = [
     "FeatureViewMeta",
     "FirstStageDiagnostics",
     "ForecastResult",
+    "ForecastMetrics",
+    "ForecastValidationEngine",
+    "ForecastValidationResult",
     "FunnelEventModel",
     "GammaGammaParams",
     "GrangerCausalityResult",
@@ -345,6 +368,7 @@ __all__ = [
     "MSPRTResult",
     "MediationResult",
     "MetricsCalculator",
+    "ModelMonitoringEngine",
     "MonteCarloCLVResult",
     "MonteCarloRiskResult",
     "MultiArmBayesianResult",
@@ -361,6 +385,8 @@ __all__ = [
     "RFMAnalyzer",
     "ReportGenerator",
     "RetentionCurveFit",
+    "RegressionMetrics",
+    "RegressionPerformanceComparison",
     "RosenbaumResult",
     "SCMResult",
     "SaaSScorecard",
@@ -410,6 +436,7 @@ __all__ = [
     "ScenarioPlanningEngine",
     "ScenarioPlanningReport",
     "ScenarioProjection",
+    "SampleRatioMismatchResult",
     "StickinessMetrics",
     "TornadoSensitivity",
     "ViralGrowthReport",
