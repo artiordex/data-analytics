@@ -2,9 +2,9 @@
 # 파일명: executive_brief.py
 # 경로: src/data_analytics/executive_brief.py
 # 목적: 경영진 의사결정용 정밀 분석 브리프 문서를 자동 생성함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-29
 # =============================================================================
 
 """경영진 분석 의사결정 브리프 생성기
@@ -29,7 +29,15 @@ logger = logging.getLogger("data_analytics.executive_brief")
 
 @dataclass
 class ExecutiveKPISnapshot:
-    """경영진 대시보드용 핵심 비즈니스 KPI 및 유닛 이코노믹스 요약을 저장함"""
+    """경영진 대시보드용 핵심 비즈니스 KPI와 데모 기준값을 저장함
+
+    MRR, 성장률, 고객 수 및 realized LTV는 샘플 거래에서 계산함
+    CAC는 기본 월 지출 추정값에 15개월을 곱해 샘플 거래의 고객 수로 나눈 가정 기반 추정치이며 거래에서 마케팅 비용을 관측한 값이 아님 LTV/CAC와 payback은 이 추정 CAC를 사용함
+    `blended_cac`는 원 단위로 표시 반올림하며 LTV/CAC와 payback은 표시 반올림 전의 CAC 추정치에서 계산함
+    NRR, 채널, VaR, 드리프트, Magic Number, Rule of 40, Quick Ratio, 생존·경쟁 위험, 탄력성, 데이터 품질 및 인과 효과 값은 고정 데모 기준값임
+    권고 첫 두 항목은 샘플 기반 LTV와 가정 기반 CAC에서 계산한 LTV/CAC 및 회수 기간으로 선택하고 뒤의 세 항목은 고정 예시 문구임
+    위 출처 구분은 `generate_brief`가 반환하는 snapshot에 적용함 직접 생성 시 필수 값은 호출자가 제공하고 생략한 기본값 필드만 고정 데모값임
+    """
     as_of_date: str
     total_mrr: float
     mrr_growth_mom: float
@@ -58,15 +66,27 @@ class ExecutiveBriefEngine:
 
     @classmethod
     def generate_brief(cls, output_dir: Path | None = None) -> ExecutiveKPISnapshot:
-        """모듈 간 분석을 빠르게 종합해 사업에 영향이 큰 지표를 추출함"""
-        out_dir = output_dir or REPORTS_DIR
+        """샘플 거래에서 활성 고객 수, MRR 및 realized LTV를 집계해 브리프를 작성함
+
+        `output_dir`는 `Path` 또는 `None`이어야 하며 `None`이면 기본 보고서 디렉터리를 사용함
+        다른 자료형은 `TypeError`로 거부하며 디렉터리 생성의 경로·권한 오류는 호출자에게 전파함
+        출력 디렉터리를 만든 뒤 샘플 로드와 분석을 수행하므로 이 단계의 오류에서는 빈 디렉터리가 남을 수 있음
+        Markdown 기록 오류는 호출자에게 전파하며 현재 파일이 일부 기록될 수 있고 스냅샷은 보고서 기록 성공 뒤에만 반환함
+        샘플 거래에서 계산한 값, 고정 데모 기준값 및 권고 문구의 출처를 보고서에 구분해 표시함
+        단위 경제성은 `calculate_unit_economics`의 기본 월 마케팅 지출 추정값 15,000,000원을 사용함
+        CAC는 월 지출 추정값에 15개월을 곱한 뒤 샘플 거래의 고유 고객 수로 나눈 값이며 거래에서 비용을 관측한 값이 아님
+        보고서의 CAC 금액은 원 단위 반올림 표시이며 LTV/CAC와 payback은 반올림 전 추정 CAC를 사용함
+        """
+        if output_dir is not None and not isinstance(output_dir, Path):
+            raise TypeError("output_dir must be a pathlib.Path or None.")
+        out_dir = REPORTS_DIR if output_dir is None else output_dir
         out_dir.mkdir(parents=True, exist_ok=True)
 
         # 데이터 불러오기
         tx_df = DataLoader.load_sample_transactions()
 
         # 의미 기반 MRR·단위 경제성 분석
-        mrr_decomp = SemanticMetricsEngine.query_mrr_decomposition()
+        mrr_decomp = SemanticMetricsEngine.query_mrr_decomposition(transactions=tx_df, require_periods=True)
         latest_mrr_row = mrr_decomp.iloc[-1]
         prev_mrr_row = mrr_decomp.iloc[-2] if len(mrr_decomp) > 1 else latest_mrr_row
 
@@ -74,31 +94,31 @@ class ExecutiveBriefEngine:
         prev_mrr = float(prev_mrr_row["total_mrr"])
         mrr_mom = ((current_mrr - prev_mrr) / prev_mrr) if prev_mrr > 0 else 0.0
 
-        econ = SemanticMetricsEngine.calculate_unit_economics()
+        econ = SemanticMetricsEngine.calculate_unit_economics(transactions=tx_df)
         cac = econ.estimated_cac
-        ltv = econ.total_revenue / max(econ.total_customers, 1)
+        ltv = econ.realized_ltv
         ltv_cac = econ.ltv_to_cac_ratio
         payback = econ.cac_payback_months
         nrr = 108.5  # SaaS 순매출 유지율 비교 기준
 
-        # 정량 기준에 따른 권고
+        # 가정 기반 CAC와 샘플 LTV에 따른 참고 권고
         recommendations = []
         if ltv_cac > 3.0:
             recommendations.append(
-                f"🚀 [자본 효율성 우수] LTV/CAC 배수가 {ltv_cac:.2f}x로 스타트업 벤치마크(3.0x)를 초과 달성 중입니다. 마케팅 유료 광고 지출 확대를 강력 권고합니다."
+                f"[가정 기반 지표 참고] LTV/CAC 추정치 {ltv_cac:.2f}x가 참고 기준(3.0x)을 초과합니다. 실제 마케팅 비용과 CAC를 확인한 뒤 유료 광고 예산 확대 여부를 검토하십시오."
             )
         else:
             recommendations.append(
-                f"⚠️ [유닛 이코노믹스 개선 필요] LTV/CAC 배수({ltv_cac:.2f}x)가 기준치 미달입니다. 유료 채널 최적화 및 상위 플랜 업셀링(Expansion MRR)을 유도하십시오."
+                f"[가정 기반 지표 참고] LTV/CAC 추정치({ltv_cac:.2f}x)가 참고 기준(3.0x) 미만입니다. 실제 마케팅 비용과 CAC를 확인한 뒤 유료 채널 최적화와 상위 플랜 업셀링을 검토하십시오."
             )
 
         if payback > 12.0:
             recommendations.append(
-                f"⏳ [회수 기간 지연] CAC 회수 기간({payback:.1f}개월)이 12개월을 초과합니다. 연간 결제 선납 할인 프로모션 도입을 권고합니다."
+                f"[가정 기반 지표 참고] 추정 CAC 회수 기간({payback:.1f}개월)이 참고 기준(12개월)을 초과합니다. 실제 CAC와 매출총이익률을 확인한 뒤 현금 회수 방안을 검토하십시오."
             )
         else:
             recommendations.append(
-                f"⚡ [빠른 현금 회수] CAC 회수 기간({payback:.1f}개월)이 매우 건전하여 빠른 현금 흐름 재투자가 가능합니다."
+                f"[가정 기반 지표 참고] 추정 CAC 회수 기간({payback:.1f}개월)이 참고 기준(12개월) 이내입니다. 실제 CAC와 매출총이익률을 확인한 뒤 재투자 여부를 검토하십시오."
             )
 
         recommendations.append(
@@ -108,7 +128,7 @@ class ExecutiveBriefEngine:
             "⚔️ [경쟁 위험 Churn 대응] 카드 결제 실패(비자발적 이탈)가 전체 이탈의 27%를 차지하므로, 스마트 던닝(Dunning) 및 카드 갱신 자동 알림을 우선 도입하십시오."
         )
         recommendations.append(
-            "📈 [인과 검증 확정] BSTS 인과 분석 결과 온보딩 플로우 개편이 +19.9%의 유의미한 매출 증분을 입증(p<0.001)하였으므로 전사 100% 롤아웃을 승인하십시오."
+            "[BSTS 데모 해석 예시] 온보딩 개편 효과를 평가할 때 양의 효과에 대한 사후확률과 효과 구간을 함께 확인함"
         )
 
         snapshot = ExecutiveKPISnapshot(
@@ -149,21 +169,22 @@ class ExecutiveBriefEngine:
         content = f"""# 👔 Executive Analytics Intelligence Brief
 
 > **보고 기준일**: {s.as_of_date}  
-> **분석 모듈**: BTYD Econometrics, DuckDB Semantic Layer, Numba VaR, Markov MTA, Causal HTE, Competing Risks, BSTS, 2SLS
+> **데이터 출처 및 해석**: MRR, 성장률, 고객 수 및 realized LTV는 샘플 거래에서 집계함 CAC는 기본 월 지출 추정값 1,500만 원에 15개월을 곱해 샘플 거래의 고유 고객 수로 나눈 가정 기반 추정치이며 거래에서 관측한 비용이 아님 CAC 표시는 원 단위 반올림이며 LTV/CAC 및 payback은 반올림 전 추정 CAC를 사용함 동적 상태와 첫 두 권고는 가정 기반 CAC와 샘플 기반 LTV에서 계산하며 실제 지출 검토를 대체하지 않음 NRR, VaR, 드리프트, 채널, Magic Number, Rule of 40, Quick Ratio, 생존·경쟁 위험, 탄력성, 데이터 품질 및 인과 효과는 고정 데모 기준값임 NRR 상태는 고정 데모값에 기준을 적용하고 나머지 상태·사업 설명은 고정 예시 문구임
+> **표시된 분석 영역**: BTYD Econometrics, DuckDB Semantic Layer, Numba VaR, Markov MTA, Causal HTE, Competing Risks, BSTS, 2SLS
 
 ---
 
 ## 📈 1. Top-Line 성장성 및 SaaS 유닛 이코노믹스
 
-| 핵심 비즈니스 지표 | 실측치 | 스타트업 기준치 | 평가 상태 |
+| 핵심 비즈니스 지표 | 표시값 | 스타트업 기준치 | 상태 표시 |
 |---|---|---|:---:|
 | **총 월간 반복 매출 (Total MRR)** | **₩{s.total_mrr:,.0f}** | - | 정상 순항 |
 | **MRR 전월 대비 성장률 (MoM Growth)** | **{s.mrr_growth_mom:+.1f}%** | > +5.0% | {"초과 달성" if s.mrr_growth_mom >= 5.0 else "개선 필요"} |
 | **순매출 유지율 (Net Revenue Retention)** | **{s.net_revenue_retention:.1f}%** | > 105.0% | {"우수" if s.net_revenue_retention >= 105.0 else "주의"} |
-| **고객 획득 비용 (Blended CAC)** | **₩{s.blended_cac:,.0f}** | - | 적정 범위 |
+| **추정 고객 획득 비용 (15개월 지출 기준 CAC)** | **₩{s.blended_cac:,.0f}** | - | 적정 범위 |
 | **실현 고객 생애 가치 (Realized LTV)** | **₩{s.realized_ltv:,.0f}** | - | 적정 범위 |
-| **LTV / CAC 배수** | **{s.ltv_to_cac_ratio:.2f}x** | > 3.0x | {"우수 (확장 권고)" if s.ltv_to_cac_ratio >= 3.0 else "효율 개선 필요"} |
-| **CAC 회수 기간 (Payback Period)** | **{s.payback_period_months:.1f}개월** | < 12.0개월 | {"건전" if s.payback_period_months <= 12.0 else "지연"} |
+| **LTV / CAC 배수** | **{s.ltv_to_cac_ratio:.2f}x** | > 3.0x | {"가정치 기준 초과" if s.ltv_to_cac_ratio >= 3.0 else "가정치 기준 미달"} |
+| **CAC 회수 기간 (Payback Period)** | **{s.payback_period_months:.1f}개월** | < 12.0개월 | {"가정치 기준 이내" if s.payback_period_months <= 12.0 else "가정치 기준 초과"} |
 | **SaaS 매직 넘버 (Magic Number)** | **{s.magic_number:.2f}** | > 0.75 | Top Quartile (자본 효율적 GTM) |
 | **Rule of 40 (성장률 + FCF 마진)** | **{s.rule_of_40:.1f}%** | >= 40.0% | Elite Venture Scaled |
 | **SaaS Quick Ratio** | **{s.quick_ratio:.1f}x** | > 4.0x | 지속 가능한 견고한 확장 |
@@ -171,18 +192,18 @@ class ExecutiveBriefEngine:
 
 ---
 
-## 🔬 2. 계량경제학 및 인과추론 정밀 진단 (Causal & Econometric Evidence)
+## 🔬 2. 참고용 계량·인과 지표
 
-| 분석 엔진 | 정량 추정치 | 유의성 / 진단 | 비즈니스 시사점 |
+| 분석 영역 | 표시값 | 참고 기준 / 설명 | 데모 해석 |
 |---|---|:---:|---|
-| **2SLS 도구변수 가격 탄력성** | **{s.price_elasticity_2sls:.2f}** | Weak IV 차단 (F > 10) | OLS 동시성 편향 제거: 탄력적 수요 (가격 인하 프로모션 효과적) |
-| **BSTS 반사실적 인과 효과** | **{s.causal_impact_summary}** | p < 0.001 (100% 확신) | 최근 온보딩 UX 개편의 순수 증분 기여도 확증 |
+| **2SLS 도구변수 가격 탄력성** | **{s.price_elasticity_2sls:.2f}** | 고정 데모 기준값 | 가격이 1% 변할 때 예상되는 수요량 변화를 %로 나타내는 예시임 |
+| **BSTS 반사실적 인과 효과** | **{s.causal_impact_summary}** | 고정 데모 기준값 | P(Lift>0)는 모형에서 누적 효과가 양수일 사후확률을 나타냄 |
 | **경쟁 위험(Competing Risks) 편향** | **{s.competing_risks_bias_alert}** | Aalen-Johansen CIF 보정 | 일반 KM 생존분석 적용 시 결제 실패와 자발적 해지의 혼동 방지 |
 | **코호트 유지율 감쇠 곡선** | **{s.best_retention_model}** | R² > 0.95 | 후기 코호트의 잔존율 안정화(Smiling Curve Tail) 포착 |
 
 ---
 
-## 🛡️ 3. 리스크 및 데이터 거버넌스 감사 (Risk & Governance)
+## 🛡️ 3. 참고용 리스크 및 데이터 거버넌스 값
 
 - **95% 신뢰수준 1개월 최대 예상 손실 (VaR 95%)**: **-₩{s.var_95_max_loss:,.0f}** (월 매출의 {s.var_95_max_loss / s.total_mrr * 100:.1f}%)
 - **서빙 데이터 분포 드리프트 진단**: **{s.drift_status}**
@@ -191,7 +212,9 @@ class ExecutiveBriefEngine:
 
 ---
 
-## 🎯 4. 경영진 의사결정 전략 권고사항 (Executive Action Directives)
+## 🎯 4. 데모 의사결정 권고 예시
+
+첫 두 권고는 샘플 기반 LTV와 가정 기반 CAC에서 계산한 LTV/CAC와 회수 기간에 따라 선택하며 실제 비용 검토 전제의 참고 문구임 뒤의 세 문구는 입력 거래에서 계산되지 않은 고정 예시임
 
 {recs_text}
 """

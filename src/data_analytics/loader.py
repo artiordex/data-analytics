@@ -2,9 +2,9 @@
 # 파일명: loader.py
 # 경로: src/data_analytics/loader.py
 # 목적: Pandas, Polars, DuckDB 연계 다중 소스 데이터 로더를 제공함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-29
 # =============================================================================
 
 """Pandas, Polars, DuckDB 및 사내 NAS 연동 다중 소스 데이터 로더"""
@@ -22,6 +22,23 @@ import polars as pl
 from data_analytics.config import NAS_STORAGE_DIR, SAMPLES_DATA_DIR
 
 logger = logging.getLogger("data_analytics.loader")
+
+SAMPLE_TRANSACTION_DRIFT_YEARS = (2025, 2026)
+SAMPLE_TRANSACTION_DRIFT_FEATURES = ("amount", "plan")
+
+
+def split_sample_transaction_drift_periods(transactions: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """샘플 거래의 날짜를 변환해 기준 연도와 현재 연도의 표본을 순서대로 반환함
+
+    입력 프레임의 열과 인덱스를 유지하며 변환한 거래일은 반환 프레임에만 반영함
+    """
+    dated_transactions = transactions.assign(transaction_date=pd.to_datetime(transactions["transaction_date"]))
+    transaction_years = dated_transactions["transaction_date"].dt.year
+    reference_year, current_year = SAMPLE_TRANSACTION_DRIFT_YEARS
+    return (
+        dated_transactions.loc[transaction_years == reference_year].copy(),
+        dated_transactions.loc[transaction_years == current_year].copy(),
+    )
 
 
 class DataLoader:
@@ -87,12 +104,14 @@ class DataLoader:
         return duckdb.sql(query).df()
 
     @classmethod
-    def load_sample_users(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """샘플 사용자 가입 데이터셋을 간편하게 불러옴"""
+    def load_sample_users(
+        cls, engine: Literal["pandas", "polars"] = "pandas", *, generate_if_missing: bool = True
+    ) -> pd.DataFrame | pl.DataFrame:
+        """샘플 사용자 가입 데이터를 읽으며 파일이 없으면 설정에 따라 생성함"""
         parquet_path = SAMPLES_DATA_DIR / "user_signups.parquet"
         csv_path = SAMPLES_DATA_DIR / "user_signups.csv"
         target = parquet_path if parquet_path.exists() else csv_path
-        if not target.exists():
+        if generate_if_missing and not target.exists():
             from data_analytics.generator import generate_datasets
 
             generate_datasets()
@@ -103,12 +122,14 @@ class DataLoader:
         )
 
     @classmethod
-    def load_sample_transactions(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """샘플 거래 데이터셋을 간편하게 불러옴"""
+    def load_sample_transactions(
+        cls, engine: Literal["pandas", "polars"] = "pandas", *, generate_if_missing: bool = True
+    ) -> pd.DataFrame | pl.DataFrame:
+        """샘플 거래 데이터를 읽으며 파일이 없으면 설정에 따라 생성함"""
         parquet_path = SAMPLES_DATA_DIR / "transactions.parquet"
         csv_path = SAMPLES_DATA_DIR / "transactions.csv"
         target = parquet_path if parquet_path.exists() else csv_path
-        if not target.exists():
+        if generate_if_missing and not target.exists():
             from data_analytics.generator import generate_datasets
 
             generate_datasets()
@@ -119,10 +140,12 @@ class DataLoader:
         )
 
     @classmethod
-    def load_sample_funnel(cls, engine: Literal["pandas", "polars"] = "pandas") -> pd.DataFrame | pl.DataFrame:
-        """샘플 퍼널 이벤트 데이터셋을 간편하게 불러옴"""
+    def load_sample_funnel(
+        cls, engine: Literal["pandas", "polars"] = "pandas", *, generate_if_missing: bool = True
+    ) -> pd.DataFrame | pl.DataFrame:
+        """샘플 퍼널 이벤트를 읽으며 파일이 없으면 설정에 따라 생성함"""
         csv_path = SAMPLES_DATA_DIR / "funnel_events.csv"
-        if not csv_path.exists():
+        if generate_if_missing and not csv_path.exists():
             from data_analytics.generator import generate_datasets
 
             generate_datasets()

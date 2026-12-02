@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from ._funnel_counts import unique_users_by_stage
+
 
 @dataclass
 class FunnelStep:
@@ -265,9 +267,8 @@ def event_log_to_funnel_counts(
     stage_order: list[str],
     user_col: str = "user_id",
 ) -> list[tuple[str, int]]:
-    """사용자별 이벤트 로그를 순서가 지정된 (단계, 고유 사용자 수) 목록으로 변환함"""
-    result = []
-    for stage in stage_order:
-        n = df[df[stage_col] == stage][user_col].nunique()
-        result.append((stage, n))
-    return result
+    """사용자별 이벤트 로그를 순서가 지정된 (단계, 고유 사용자 수) 목록으로 변환함
+
+    미관측 단계는 0명이며 결측 사용자 ID는 제외하고 빈 문자열 ID는 고유값으로 셈함
+    """
+    return unique_users_by_stage(df, stage_col, stage_order, user_col)

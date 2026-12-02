@@ -2,15 +2,15 @@
 # 파일명: instrumental_vars.py
 # 경로: src/data_analytics/instrumental_vars.py
 # 목적: 2단계 최소제곱법(2SLS) 도구변수 회귀분석으로 내생성을 해결함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-29
 # =============================================================================
 
 """도구변수(IV) 및 2단계 최소제곱법(2SLS) 엔진
 
 계량 모형에서 내생성, 누락 변수 편향, 역인과성을 해결함(예: 실제 가격 탄력성이나 판촉 효과 추정)
-1단계 F 검정, Stock-Yogo 약한 도구변수 진단, 적절한 2SLS 표준 오차, Durbin-Wu-Hausman 내생성 검정을 구현함
+1단계 F 검정과 약한 도구변수 경험칙, 2SLS 표준오차 보정, Durbin-Wu-Hausman 내생성 검정을 구현함
 """
 
 from __future__ import annotations
@@ -25,14 +25,21 @@ from scipy import stats
 
 logger = logging.getLogger("data_analytics.instrumental_vars")
 
+WEAK_INSTRUMENT_F_THRESHOLD = 10.0
+
 
 @dataclass
 class FirstStageDiagnostics:
-    """도구변수 1단계 회귀의 F-통계량 및 도구변수 유효성 진단 결과를 저장함"""
+    """도구변수 1단계 회귀의 F 검정과 약한 도구변수 진단 결과를 저장함
+
+    `is_weak_instrument`는 반올림 전 F 통계량이 `WEAK_INSTRUMENT_F_THRESHOLD` 미만이면 참임
+    `partial_r_squared`는 절편·공변량으로 설명되지 않은 변동 중 도구변수가 추가로 설명한 비율임
+    기준 잔차제곱합이 0이거나 잔차제곱합을 유한하게 계산할 수 없으면 `NaN`임
+    """
     instrument_names: list[str]
     f_statistic: float
     f_p_value: float
-    is_weak_instrument: bool  # 경험칙: F < 10이면 도구변수가 약함
+    is_weak_instrument: bool
     partial_r_squared: float
 
 
@@ -66,13 +73,24 @@ class InstrumentalVariablesEngine:
         instrument_cols: list[str],
         covariate_cols: list[str] | None = None,
     ) -> TwoStageLeastSquaresResult:
-        """잔차 보정과 진단을 포함한 전체 2SLS 회귀를 실행함"""
+        """잔차 보정과 진단을 포함한 전체 2SLS 회귀를 실행함
+
+        결측 제거 후 30행 이상과 양의 2단계 잔차 자유도가 필요함 위반 시 `ValueError`를 발생시킴
+        """
         clean_df = df.dropna().copy()
         n = len(clean_df)
         if n < 30:
             raise ValueError("Insufficient sample size for 2SLS (minimum 30 rows).")
 
         covariates = covariate_cols or []
+        # 2단계 프레임에서 같은 이름에 다시 대입하면 기존 열을 덮어씀
+        second_stage_column_count = len({"const", endogenous_col, *covariates})
+        residual_degrees_of_freedom = n - second_stage_column_count
+        if residual_degrees_of_freedom <= 0:
+            raise ValueError(
+                "2SLS requires positive residual degrees of freedom "
+                f"(complete rows: {n}, second-stage columns: {second_stage_column_count})."
+            )
         y = clean_df[outcome_col].values.astype(float)
         d = clean_df[endogenous_col].values.astype(float)
 
@@ -99,8 +117,18 @@ class InstrumentalVariablesEngine:
         f_test = fs_model.f_test(", ".join(hypotheses))
         fs_f_stat = float(f_test.fvalue)
         fs_f_p = float(f_test.pvalue)
-        is_weak = fs_f_stat < 10.0  # Stock과 Yogo(2005)의 기준값
-        partial_r2 = float(fs_model.rsquared)
+        is_weak = fs_f_stat < WEAK_INSTRUMENT_F_THRESHOLD
+
+        if covariates:
+            restricted_X = sm.add_constant(clean_df[covariates])
+            restricted_ssr = float(sm.OLS(d, restricted_X).fit().ssr)
+        else:
+            restricted_ssr = float(fs_model.centered_tss)
+        unrestricted_ssr = float(fs_model.ssr)
+        if restricted_ssr > 0.0 and np.isfinite((restricted_ssr, unrestricted_ssr)).all():
+            partial_r2 = max(restricted_ssr - unrestricted_ssr, 0.0) / restricted_ssr
+        else:
+            partial_r2 = float("nan")
 
         first_stage_diag = FirstStageDiagnostics(
             instrument_names=instrument_cols,
@@ -124,8 +152,7 @@ class InstrumentalVariablesEngine:
         # 잔차: e = Y - (alpha + beta_2sls * D + gamma * X)
         actual_X = sm.add_constant(clean_df[[endogenous_col] + covariates])
         true_residuals = y - (actual_X.values @ ss_model.params.values)
-        k = ss_X.shape[1]
-        sigma2 = float(np.sum(true_residuals**2) / (n - k))
+        sigma2 = float(np.sum(true_residuals**2) / residual_degrees_of_freedom)
 
         # 공분산 행렬: sigma2 * (X_hat' X_hat)^(-1)
         X_hat = ss_X.values
@@ -135,9 +162,10 @@ class InstrumentalVariablesEngine:
 
         # t 통계량과 p값
         t_stat = beta_2sls / max(se_2sls, 1e-9)
-        p_val_2sls = float(2.0 * (1.0 - stats.t.cdf(np.abs(t_stat), df=n - k)))
+        # 작은 꼬리 확률을 직접 구해 누적 확률을 뺄 때의 정밀도 손실을 줄임
+        p_val_2sls = float(2.0 * stats.t.sf(abs(t_stat), df=residual_degrees_of_freedom))
 
-        crit_t = float(stats.t.ppf(0.975, df=n - k))
+        crit_t = float(stats.t.ppf(0.975, df=residual_degrees_of_freedom))
         ci_lower = beta_2sls - crit_t * se_2sls
         ci_upper = beta_2sls + crit_t * se_2sls
 

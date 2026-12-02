@@ -2,9 +2,9 @@
 # 파일명: ab_test.py
 # 경로: src/data_analytics/ab_test.py
 # 목적: 통계적 A/B 가설 검정 및 신뢰구간 분석을 수행함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-28
 # =============================================================================
 
 """통계적 A/B 및 가설 검정 엔진"""
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import math
+from numbers import Real
 from typing import NamedTuple
 
 import numpy as np
@@ -23,8 +24,23 @@ from statsmodels.stats.proportion import confint_proportions_2indep, proportions
 logger = logging.getLogger("data_analytics.ab_test")
 
 
+def _validate_open_unit_interval(value: object, parameter_name: str) -> None:
+    """값이 0보다 크고 1보다 작은 실수인지 검사함"""
+    if not isinstance(value, Real) or isinstance(value, np.timedelta64) or not 0.0 < value < 1.0:
+        raise ValueError(f"{parameter_name} must be strictly between 0 and 1.")
+
+
+def validate_significance_level(alpha: object) -> None:
+    """유의수준으로 0보다 크고 1보다 작은 실수가 주어졌는지 검사함
+
+    타입이나 범위가 조건을 벗어나면 `ValueError`를 발생시킴
+    """
+    _validate_open_unit_interval(alpha, "alpha")
+
+
 class ABTestResult(NamedTuple):
     """통계적 가설 검정 및 신뢰구간 분석 결과를 저장함"""
+
     metric_type: str
     group_a_size: int
     group_b_size: int
@@ -54,9 +70,18 @@ class ABTestingEngine:
         alpha: float = 0.05,
         alternative: str = "two-sided",
     ) -> ABTestResult:
-        """전환 실험의 두 비율 Z 검정과 카이제곱 검정을 수행함"""
+        """두 그룹의 전환 수와 표본 수로 전환율 차이를 검정하고 신뢰구간을 반환함
+
+        각 그룹의 표본 수는 양수이며 전환 수는 0 이상 해당 그룹의 표본 수 이하여야 함
+        `alpha`는 0보다 크고 1보다 작은 실수이며 조건에 맞지 않는 입력은
+        `ValueError`로 거부함
+        """
+        validate_significance_level(alpha)
         if nobs_a <= 0 or nobs_b <= 0:
             raise ValueError("Sample sizes must be strictly positive.")
+        for group, conversion_count, sample_size in (("A", count_a, nobs_a), ("B", count_b, nobs_b)):
+            if not 0 <= conversion_count <= sample_size:
+                raise ValueError(f"Group {group} conversions must be between 0 and its sample size, inclusive.")
 
         rate_a = count_a / nobs_a
         rate_b = count_b / nobs_b
@@ -70,7 +95,7 @@ class ABTestingEngine:
             alternative=alternative,
         )
 
-        # 두 비율 차이의 95% 신뢰구간
+        # 두 비율 차이의 양측 신뢰구간을 신뢰수준 1 - alpha에서 계산함
         ci_lower, ci_upper = confint_proportions_2indep(
             count1=count_b,
             nobs1=nobs_b,
@@ -116,9 +141,18 @@ class ABTestingEngine:
         data_b: np.ndarray | list[float] | pd.Series,
         alpha: float = 0.05,
     ) -> ABTestResult:
-        """연속형 지표(매출, ARPU, 페이지 체류 시간)의 가설 검정을 수행함"""
+        """두 그룹의 독립 표본으로 연속형 지표를 검정함
+
+        각 그룹은 유한한 관측값과 결측값을 받으며 결측값을 제외한 관측값이 3개 이상이어야 함
+        유의성 판정에 사용할 `alpha`는 0보다 크고 1보다 작은 실수임
+        무한 관측값, 조건에 맞지 않는 `alpha`, 유한하지 않은 p값에는 `ValueError`를 발생시킴
+        평균 차이의 95% 근사 신뢰구간을 반환함
+        """
+        validate_significance_level(alpha)
         arr_a = np.asarray(data_a, dtype=float)
         arr_b = np.asarray(data_b, dtype=float)
+        if np.isinf(arr_a).any() or np.isinf(arr_b).any():
+            raise ValueError("두 지표 열에는 유한한 숫자 또는 빈 셀이 필요합니다.")
         arr_a = arr_a[~np.isnan(arr_a)]
         arr_b = arr_b[~np.isnan(arr_b)]
 
@@ -149,6 +183,9 @@ class ABTestingEngine:
             test_name = "Welch's Two-Sample t-Test"
             t_stat = float(np.asarray(t_res.statistic).item())
             p_val = float(np.asarray(t_res.pvalue).item())
+
+        if not math.isfinite(p_val):
+            raise ValueError("p-value를 계산할 수 없습니다. 두 그룹의 지표 값과 변동을 확인하세요.")
 
         # 효과 크기: Cohen의 d
         s_pooled = math.sqrt(((n_a - 1) * np.var(arr_a, ddof=1) + (n_b - 1) * np.var(arr_b, ddof=1)) / (n_a + n_b - 2))
@@ -191,17 +228,42 @@ class ABTestingEngine:
         alpha: float = 0.05,
         power: float = 0.80,
     ) -> int:
-        """전환 실험에서 각 그룹에 필요한 최소 표본 크기를 계산함"""
-        p1 = baseline_rate
-        p2 = baseline_rate * (1 + min_detectable_effect_relative)
-        z_alpha = stats.norm.ppf(1 - alpha / 2)
+        """전환 실험에서 각 그룹에 필요한 최소 표본 크기를 계산함
+
+        기준 전환율과 상대 효과를 적용한 목표 전환율은 0 이상 1 이하인 유한한 값임
+        두 전환율의 차이의 제곱은 0보다 커야 함
+        양측 검정의 유의수준 `alpha`와 검정력 `power`는 각각 0보다 크고 1보다 작은 실수임
+        입력 조건을 충족하지 않거나 유한한 표본 수를 계산할 수 없으면
+        `ValueError`를 발생시킴
+        """
+        validate_significance_level(alpha)
+        if not 0.0 <= baseline_rate <= 1.0:
+            raise ValueError("baseline_rate must be between 0 and 1, inclusive.")
+        target_rate = baseline_rate * (1 + min_detectable_effect_relative)
+        if not 0.0 <= target_rate <= 1.0:
+            raise ValueError("Target conversion rate must be between 0 and 1, inclusive.")
+
+        squared_rate_difference = (target_rate - baseline_rate) ** 2
+        if squared_rate_difference == 0.0:
+            raise ValueError("Conversion rate difference is too small to calculate the required sample size.")
+
+        _validate_open_unit_interval(power, "power")
+        upper_tail_probability = alpha / 2
+        if upper_tail_probability == 0.0:
+            raise ValueError("alpha is too small to calculate the two-sided critical value.")
+
+        # 작은 상측 꼬리 확률을 1에서 빼면 1로 반올림될 수 있음
+        z_alpha = stats.norm.isf(upper_tail_probability)
         z_beta = stats.norm.ppf(power)
 
-        p_pooled = (p1 + p2) / 2
+        p_pooled = (baseline_rate + target_rate) / 2
         numerator = (
-            z_alpha * math.sqrt(2 * p_pooled * (1 - p_pooled)) + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))
+            z_alpha * math.sqrt(2 * p_pooled * (1 - p_pooled))
+            + z_beta * math.sqrt(baseline_rate * (1 - baseline_rate) + target_rate * (1 - target_rate))
         ) ** 2
-        denominator = (p2 - p1) ** 2
 
-        sample_size = math.ceil(numerator / denominator)
-        return int(sample_size)
+        with np.errstate(over="ignore"):
+            unrounded_sample_size = numerator / squared_rate_difference
+        if not math.isfinite(unrounded_sample_size):
+            raise ValueError("Required sample size is outside the finite numeric range for the given inputs.")
+        return int(math.ceil(unrounded_sample_size))

@@ -2,9 +2,9 @@
 # 파일명: bsts.py
 # 경로: src/data_analytics/bsts.py
 # 목적: 베이지안 구조 시계열(BSTS) 및 반사실적 인과 효과를 추정함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-29
 # =============================================================================
 
 """베이지안 구조 시계열(BSTS) 및 반사실적 인과 효과 분석 엔진
@@ -211,7 +211,8 @@ class BayesianStructuralTimeSeriesEngine:
         # 실제 누적 상승 효과가 양수일 사후확률
         z_score = total_abs_lift / cum_se
         posterior_prob = float(stats.norm.cdf(z_score))
-        p_val_two_sided = float(2.0 * (1.0 - stats.norm.cdf(abs(z_score))))
+        # 작은 꼬리 확률을 직접 구해 1에서 뺄 때 생기는 정밀도 손실을 줄임
+        p_val_two_sided = float(2.0 * stats.norm.sf(abs(z_score)))
         is_significant = (p_val_two_sided < 0.05) and (posterior_prob > 0.95 or posterior_prob < 0.05)
 
         metrics = CausalImpactMetrics(
@@ -247,7 +248,7 @@ class BayesianStructuralTimeSeriesEngine:
             f"During the post-intervention period of {n_post} periods, the observed response was {actual_post_sum:,.1f}. "
             f"In the absence of the intervention, the expected counterfactual baseline was {cf_post_sum:,.1f} "
             f"[95% CI: {cf_ci_lower_sum:,.1f}, {cf_ci_upper_sum:,.1f}]. "
-            f"The intervention generated an estimated causal lift of +{total_abs_lift:,.1f} "
+            f"The intervention generated an estimated causal lift of {total_abs_lift:+,.1f} "
             f"({rel_lift_pct:+.1f}%), with posterior probability of positive causal effect P(Lift > 0) = {posterior_prob * 100:.1f}% "
             f"(p = {p_val_two_sided:.4f})."
         )

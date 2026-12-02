@@ -2,9 +2,9 @@
 # 파일명: __init__.py
 # 경로: src/data_analytics/__init__.py
 # 목적: 고성능 데이터 분석 및 머신러닝 패키지의 진입점과 공개 API를 정의함
-# 작성자: 개발팀
+# 작성자: AI전략팀
 # 작성일: 2026-09-30
-# 수정일: 2026-09-30
+# 수정일: 2026-11-29
 # =============================================================================
 
 """데이터 분석 패키지(고성능 데이터 분석 및 머신러닝)
@@ -73,7 +73,13 @@ from data_analytics.bsts import (
     BSTSResult,
     CausalImpactMetrics,
 )
-from data_analytics.causal import CausalInferenceEngine, DiDResult, PSMResult
+from data_analytics.causal import (
+    CausalInferenceEngine,
+    DiDResult,
+    PSMControlReuseSummary,
+    PSMNoMatchedPairsError,
+    PSMResult,
+)
 from data_analytics.churn_alert import (
     AccountHealth,
     ChurnAlertSummary,
@@ -133,9 +139,15 @@ from data_analytics.data_quality import (
     QualitySuiteReport,
 )
 from data_analytics.doubly_robust import (
+    AIPWSignificance,
     DoublyRobustEngine,
     DoublyRobustResult,
     EstimatorComparison,
+    IPTWBalanceAssessment,
+    IPTWBalanceCounts,
+    IPTWBalanceReport,
+    PropensityCommonSupport,
+    WelchTestUnavailable,
 )
 from data_analytics.drift import (
     DataDriftDetector,
@@ -287,6 +299,7 @@ __all__ = [
     "SAMPLES_DATA_DIR",
     "ABTestResult",
     "ABTestingEngine",
+    "AIPWSignificance",
     "BinaryClassificationMetrics",
     "BinaryPerformanceComparison",
     "AccountHealth",
@@ -363,6 +376,9 @@ __all__ = [
     "GammaGammaParams",
     "GrangerCausalityResult",
     "HealthTier",
+    "IPTWBalanceAssessment",
+    "IPTWBalanceCounts",
+    "IPTWBalanceReport",
     "ITSAResult",
     "InstrumentalVariablesEngine",
     "MSPRTResult",
@@ -376,11 +392,14 @@ __all__ = [
     "MultivariateAnomalyEngine",
     "NumbaMonteCarloEngine",
     "OLAPBenchmarkSuite",
+    "PSMControlReuseSummary",
+    "PSMNoMatchedPairsError",
     "PSMResult",
     "PartialCorrResult",
     "PipelineRunReport",
     "PipelineStepResult",
     "ProfileReport",
+    "PropensityCommonSupport",
     "QualitySuiteReport",
     "RFMAnalyzer",
     "ReportGenerator",
@@ -407,6 +426,7 @@ __all__ = [
     "UpliftEvaluationResult",
     "UserSignupModel",
     "Visualizer",
+    "WelchTestUnavailable",
     "BassDiffusionResult",
     "ChurnROISimulation",
     "CompetitiveLandscape",

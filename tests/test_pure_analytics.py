@@ -1,3 +1,12 @@
+# =============================================================================
+# 파일명: test_pure_analytics.py
+# 경로: tests/test_pure_analytics.py
+# 목적: 통계 분석, 시계열 예측 및 머신러닝 모형을 검증함
+# 작성자: AI전략팀
+# 작성일: 2026-09-29
+# 수정일: 2026-11-28
+# =============================================================================
+
 """순수 데이터 분석, 통계적 추론, 머신러닝 모형 테스트"""
 
 from __future__ import annotations
@@ -50,6 +59,16 @@ def test_ab_testing_proportions() -> None:
     assert "향상되었습니다" in res.recommendation
 
 
+@pytest.mark.parametrize(
+    "alpha",
+    [0.0, 1.0, -0.01, 1.01, float("nan"), float("inf"), "0.10"],
+    ids=["zero", "one", "negative", "greater-than-one", "nan", "infinity", "numeric-string"],
+)
+def test_ab_testing_proportions_rejects_invalid_alpha(alpha: object) -> None:
+    with pytest.raises(ValueError, match="alpha must be strictly between 0 and 1"):
+        ABTestingEngine.test_proportions(count_a=250, nobs_a=5000, count_b=320, nobs_b=5000, alpha=alpha)
+
+
 def test_ab_sample_size_calculator() -> None:
     size = ABTestingEngine.calculate_required_sample_size(baseline_rate=0.05, min_detectable_effect_relative=0.10)
     assert size > 1000
@@ -81,23 +100,36 @@ def test_churn_predictor_training() -> None:
     assert len(eval_res.feature_importances) > 0
 
 
-def test_time_series_forecaster() -> None:
-    # 12개월 동안 선형 증가 추세
+@pytest.fixture
+def monthly_mrr() -> pd.DataFrame:
     periods = pd.date_range("2025-01-01", periods=12, freq="MS")
-    df = pd.DataFrame(
+    return pd.DataFrame(
         {
             "period": periods,
             "mrr": [1000000 + i * 200000 for i in range(12)],
         }
     )
 
-    decomp = TimeSeriesForecaster.decompose_series(df, period=3)
+
+@pytest.mark.parametrize("periods_ahead", [3, np.int64(2)], ids=["python-int", "numpy-int"])
+def test_time_series_forecaster(monthly_mrr: pd.DataFrame, periods_ahead: int | np.integer) -> None:
+    decomp = TimeSeriesForecaster.decompose_series(monthly_mrr, period=3)
     assert "trend" in decomp.columns
 
-    res = TimeSeriesForecaster.forecast_metric(df, periods_ahead=3)
-    assert len(res.forecast_series) == 3
+    res = TimeSeriesForecaster.forecast_metric(monthly_mrr, periods_ahead=periods_ahead)
+    assert len(res.forecast_series) == periods_ahead
     assert res.trend_direction == "UPWARD"
-    assert res.forecast_series.iloc[0]["forecast_value"] > df.iloc[-1]["mrr"]
+    assert res.forecast_series.iloc[0]["forecast_value"] > monthly_mrr.iloc[-1]["mrr"]
+
+
+@pytest.mark.parametrize(
+    "periods_ahead",
+    [0, -1, 2.0, True, np.bool_(True), np.timedelta64(2, "D")],
+    ids=["zero", "negative", "float", "bool", "numpy-bool", "timedelta"],
+)
+def test_time_series_forecaster_rejects_invalid_periods(monthly_mrr: pd.DataFrame, periods_ahead: object) -> None:
+    with pytest.raises(ValueError, match="periods_ahead must be a positive integer"):
+        TimeSeriesForecaster.forecast_metric(monthly_mrr, periods_ahead=periods_ahead)
 
 
 def test_data_profiler() -> None:
